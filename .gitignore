@@ -4,3 +4,8 @@ weights/
 .env.*
 !.env.example
 !/vision/weights/
+.venv/
+.runtime/
+__pycache__/
+*.pyc
+.claude/

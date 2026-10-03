@@ -1,0 +1,31 @@
+Reference frame (built-in OpenAI GPT image generation):
+Extend the existing profile picture to 9:16. Preserve the stylized 3D blond
+chef's likeness, blue eyes, white chef jacket, and solid teal background.
+Mouth fully closed, stern attentive expression, front-facing and centered,
+waist-up, relaxed arms, 10% headroom. No text, border, or circular crop.
+Normalized video input: character-closed-mouth-720x1280.png.
+
+Talking video:
+Animate this exact reference character in a 9:16 vertical video call shot.
+Keep the camera completely locked: no pan, zoom, tilt, shake, or cut.
+Preserve the frame composition, character identity, jacket, lighting, and
+solid teal background. He speaks with natural varied lip and jaw motion,
+subtle expressive eyebrows and occasional blinks. Restrained body motion.
+Return toward the initial pose at the end. No text or additional objects.
+Deliver a silent 7-second 720x1280 video; blend its last 0.5 seconds into
+the beginning for looping.
+
+Listening video:
+Animate this exact reference character in a 9:16 vertical video call shot.
+Keep the camera completely locked: no pan, zoom, tilt, shake, or cut.
+Preserve the frame composition, character identity, jacket, lighting, and
+solid teal background. His mouth and lips stay completely closed throughout.
+He listens attentively, blinks naturally, and makes one or two small nods.
+Return toward the initial pose at the end. No text or additional objects.
+Deliver a silent 7-second 720x1280 video; blend its last 0.5 seconds into
+the beginning for looping.
+
+Status: Reference frame completed. Video generation pending selection of
+an alternative provider or local animation approach. OpenAI documentation
+lists the Videos API shutdown on 2026-09-24, and the account's Videos API
+availability check returned HTTP 404. No video generation jobs submitted.

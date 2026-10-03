@@ -1,0 +1,2 @@
+Mode: built-in GPT image generation, using supplied character reference.
+Prompt: Square, full-frame polished 3D cartoon portrait preserving the reference chef character, blond hair, blue eyes, furrowed brows, open-mouthed scolding expression, white chef jacket, and pointing gesture. Waist-up, centered, facing camera, with at least 10% clear space above the highest hair tip. Perfectly flat uniform solid teal background. No circle, border, text, logos, or watermark.

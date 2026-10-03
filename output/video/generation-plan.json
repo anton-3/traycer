@@ -1,0 +1,40 @@
+{
+  "status": "complete",
+  "completed_on": "2026-10-03",
+  "provider": "ElevenLabs web app (Image & Video), signed-in Creator plan",
+  "account_tier": "creator",
+  "api_status": "API video generation still requires Pro (402 paid_plan_required); web app was used instead",
+  "reference": "character-closed-mouth-720x1280.png",
+  "model_used": "Gen-4 Turbo (Runway) via ElevenLabs",
+  "model_notes": "Veo 3.1 Fast was tried first and rejected the input image: 'Veo could not generate videos because the input image violates Google's usage guidelines' (support code 15236754), no charge. Gen-4 Turbo accepted the same image. Seedance 2.0 was priced at 17,592 credits per clip and was not used.",
+  "duration_secs": 8,
+  "aspect_ratio": "9:16",
+  "resolution": "720p",
+  "source_fps": 24,
+  "generate_audio": false,
+  "clips": {
+    "talking": "Animate the exact stylized 3D chef in the supplied starting frame. Keep the camera completely locked and the teal background, lighting, framing, face, hair and white chef jacket consistent. He talks with natural varied mouth and jaw motion and expressive eyebrows, keeping his intense, stern expression. Only subtle head motion. His arms and hands stay completely still, hanging down at his sides and out of frame for the entire clip. No hand gestures, no hands visible. Begin and finish with mouth closed in the exact reference pose. No text, cuts, zoom, camera shake, or new objects.",
+    "listening": "Animate the exact stylized 3D chef in the supplied starting frame. Keep the camera completely locked and the teal background, lighting, framing, face, hair and white chef jacket consistent. His mouth remains fully closed for every frame. He listens attentively, blinks naturally two or three times, and makes one or two subtle small nods. Arms remain relaxed. Return to the original pose. No speech or lip movement, text, cuts, zoom, camera shake, or new objects."
+  },
+  "postprocess": {
+    "helper": "make-loop.sh",
+    "final_duration_secs": 7,
+    "blend_secs": 0.5,
+    "audio": "removed (0 audio streams verified with ffprobe)",
+    "format": "H.264 MP4, yuv420p, 30fps, 720x1280, 210 frames"
+  },
+  "submitted_jobs": [
+    {"model": "Veo 3.1 Fast", "clip": "talking", "result": "failed, input image rejected by Google guidelines, not charged"},
+    {"model": "Veo 3.1 Fast", "clip": "listening", "result": "failed, input image rejected by Google guidelines, not charged"},
+    {"model": "Gen-4 Turbo", "clip": "listening", "result": "success, saved as listening-raw.mp4", "charged_credits_approx": 2424},
+    {"model": "Gen-4 Turbo", "clip": "talking (first prompt, 'arms remain relaxed')", "result": "success but raised both hands with finger artifacts; kept as talking-raw-v1-gestures.mp4, not used", "charged_credits_approx": 2424},
+    {"model": "Gen-4 Turbo", "clip": "talking (revised prompt, hands kept down)", "result": "success, saved as talking-raw.mp4", "charged_credits_approx": 2424}
+  ],
+  "outputs": {
+    "talking_raw": "output/video/talking-raw.mp4",
+    "talking_raw_rejected": "output/video/talking-raw-v1-gestures.mp4",
+    "listening_raw": "output/video/listening-raw.mp4",
+    "talking_loop": "output/video/talking-loop.mp4",
+    "listening_loop": "output/video/listening-loop.mp4"
+  }
+}

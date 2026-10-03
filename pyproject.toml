@@ -1,0 +1,23 @@
+[project]
+name = "traycer-relay"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "aiohttp>=3.10",
+    "elevenlabs>=2.70.0",
+    "openai>=3.24.0",
+    "pipecat-ai[elevenlabs,openai,silero]>=1.12,<2",
+    "python-dotenv>=1.2.4",
+    "relaymessenger>=0.1.0",
+    "relaymessenger-pipecat>=0.1.0",
+    "websockets>=15",
+]
+
+[tool.uv.sources]
+relaymessenger-pipecat = { git = "https://github.com/RelayMessenger/Relay-SDK", subdirectory = "python/relaymessenger-pipecat", rev = "5078d833f64bdbb10b2ca9f26445e33179efef82" }
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+]
