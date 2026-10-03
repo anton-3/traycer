@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>Traycer — Simulation</title>
+  <style>/* BUILD:FONTS */
+/* BUILD:CSS */</style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to simulation</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Traycer home">
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="4" y="9" width="28" height="20" rx="8" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="13" width="27" height="20" rx="8" stroke="currentColor" stroke-width="1.5"/><path d="M16 18v10m5-10h9m-9 5h9" stroke="currentColor" stroke-width="1.5"/></svg>
+      <span>traycer</span>
+    </a>
+    <nav class="nav-shell mono" aria-label="Main navigation">
+      <a href="/">Live camera</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/simulation" aria-current="page">Simulation</a>
+      <a class="nav-connect" href="/camera" target="_blank" rel="noopener">Connect camera</a>
+    </nav>
+  </header>
+  <main class="container" id="main">
+    <div class="page-heading">
+      <h1><span>Simulation</span></h1>
+      <div class="page-meta mono">Scenarios · recipes<span class="tag">Simulated data</span></div>
+    </div>
+    <div class="stack">
+      <section class="sim-embed" aria-label="Cafeteria simulation" id="simEmbed" data-sim-url="http://localhost:5173">
+        <div class="placeholder" id="simPlaceholder">
+          <div>
+            <p>Run a lunch service with a proposed menu and watch what comes back.</p>
+            <div class="mono" id="simHint">The simulation runs as its own app. Start it, then load it here.</div>
+            <button class="split-button mono" id="simLoad" type="button">
+              <span class="button-label" aria-hidden="true" data-label="Load simulation"><span>Load simulation</span></span>
+              <span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="two">
+        <section class="section" aria-labelledby="scenarioTitle">
+          <div class="section-head"><h2 id="scenarioTitle">Baseline vs proposed</h2><span class="meta mono">same diners · seed 42</span></div>
+          <table class="scenario num">
+            <thead><tr><th>Full service</th><th>Waste rate</th><th>Mass</th><th>CO<sub>2</sub>e</th></tr></thead>
+            <tbody>
+              <tr><td>Baseline menu</td><td>14%</td><td>10.6 kg</td><td>33.5 kg</td></tr>
+              <tr class="proposed"><td>Proposed menu</td><td>9%</td><td>6.1 kg</td><td>25.5 kg</td></tr>
+            </tbody>
+          </table>
+          <p class="equiv">The proposed menu wastes 4.5 kg less, about 8.0 kg CO<sub>2</sub>e, in this scenario.</p>
+          <p class="note">A projection from simulated diners, not a measured saving. Waste rate is the share of each food served that came back on trays. <a href="/dashboard">Compare with the observed service</a></p>
+        </section>
+        <section class="section" aria-labelledby="inputsTitle">
+          <div class="section-head"><h2 id="inputsTitle">What the scenario uses</h2></div>
+          <div class="facts">
+            <div class="fact"><span>Observed pattern</span><span class="v">Rice back on 14 of 20 trays</span></div>
+            <div class="fact"><span>Proposed change</span><span class="v">120 g scoop, fried-rice special</span></div>
+            <div class="fact"><span>Diners</span><span class="v num">25 inside · 72 trays</span></div>
+            <div class="fact"><span>Preferences</span><span class="v">from menu history</span></div>
+          </div>
+          <p class="note">Assumptions and the emissions factors are listed in the simulation's own panel and under "How these numbers are estimated" on the dashboard.</p>
+        </section>
+      </div>
+
+      <section class="section" aria-labelledby="recipesTitle">
+        <div class="section-head"><h2 id="recipesTitle">Recipes for the next service</h2>
+          <button class="split-button mono" id="generate" type="button">
+            <span class="button-label" aria-hidden="true" data-label="Generate recipes"><span>Generate recipes</span></span>
+            <span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span>
+          </button></div>
+        <div class="recipes" id="recipes"></div>
+        <p id="recipeMsg" role="status" aria-live="polite"></p>
+        <p class="note">Recipes use food that went unserved in the pan, never food that came back on trays. Tray returns are the evidence for the change.</p>
+      </section>
+    </div>
+  </main>
+  <script>/* BUILD:JS */</script>
+</body>
+</html>

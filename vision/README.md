@@ -4,13 +4,16 @@ Phone camera -> JPEG frames over WebSocket -> YOLO-World (open-vocabulary, runs 
 
 ## Run
 
+From the repository root:
+
 ```bash
+python3 frontend/scripts/build.py
 cd vision
 uv sync
 uv run python -m traycer_vision.server
 ```
 
-Open http://localhost:8000 for the annotated viewer. Health: http://localhost:8000/health
+Open http://localhost:8000 for the Traycer live camera site. It includes the annotated feed, real-time classifications, camera status, and tray capture review. The site uses the existing vision endpoints directly; no separate frontend server is needed. The Captures navigation jumps to the review log. Health: http://localhost:8000/health
 
 ## Phone on any network (Option A)
 
@@ -99,3 +102,14 @@ Keys can live in `vision/.env` (`KEY=VALUE` lines, loaded without overriding the
 uv run python scripts/vlm_still.py samples/mockup_tray_cam.jpg --crop 0.36,0.30,0.71,0.72 --hint fries,chicken,rice [--provider openai]
 uv run python scripts/test_vlm.py   # offline tests with fake clients
 ```
+
+## Main website
+
+The main product website lives in [`../frontend/`](../frontend/README.md). Its
+source, styles, fonts, build script, and UI tests are owned there. This service
+serves the generated `frontend/dist/index.html` at `/`; the phone camera utility
+stays in `static/camera.html` at `/camera`.
+
+After frontend edits, run `python3 frontend/scripts/build.py` from the repository
+root and refresh. The running vision service does not need to restart. Build the
+website after a fresh clone before opening `/`.

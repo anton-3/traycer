@@ -34,6 +34,7 @@ from traycer_vision.pipeline import AnnotateFn, Pipeline
 log = logging.getLogger("traycer_vision.server")
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+WEBSITE_INDEX = Path(__file__).resolve().parents[2] / "frontend" / "dist" / "index.html"
 MJPEG_BOUNDARY = "traycerframe"
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
 ACK_INTERVAL_S = 1.0
@@ -176,9 +177,26 @@ def svc_of(conn: HTTPConnection) -> ServiceState:
 # ---------------------------------------------------------------------------
 
 
+def _website_page(name: str) -> FileResponse:
+    page = WEBSITE_INDEX.parent / name
+    if not page.is_file():
+        raise HTTPException(503, "Website not built. Run: python3 frontend/scripts/build.py from the repository root.")
+    return FileResponse(page, headers=NO_CACHE)
+
+
 @app.get("/", include_in_schema=False)
 async def viewer_page() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html", headers=NO_CACHE)
+    return _website_page("index.html")
+
+
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard_page() -> FileResponse:
+    return _website_page("dashboard.html")
+
+
+@app.get("/simulation", include_in_schema=False)
+async def simulation_page() -> FileResponse:
+    return _website_page("simulation.html")
 
 
 @app.get("/camera", include_in_schema=False)
