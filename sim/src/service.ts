@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fallback, type Config, type DecisionContext } from '@traycer/sim-core';
-import { OpenAIProvider, FakeProvider, wireAction } from './llm';
+import { OpenAIProvider, FakeProvider, wireAction, type Backend } from './llm';
 import { settings } from './environment';
 import { archiveVisits } from './archive';
 import type { Connection } from './connection';
@@ -9,10 +9,10 @@ export class Service {
   readonly epoch=randomUUID();private busy=new Set<string>();private closing=false;private archiveBusy=false;private intervals:ReturnType<typeof setInterval>[]=[];
   private tasks=new Set<Promise<void>>();private archiveTask:Promise<void>|undefined;
   private abort=new AbortController();private recovering=false;private nextReconnect=0;private reconnectDelay=500;private stalled=false;readonly errors:string[]=[];
-  constructor(public conn:Connection,readonly runId:string,readonly config:Config,readonly fake=false){}
+  constructor(public conn:Connection,readonly runId:string,readonly config:Config,readonly fake=false,readonly backend?:Backend){}
   private warn(e:unknown){this.errors.push((e as Error).message.slice(0,240));if(this.errors.length>20)this.errors.shift();}
   async start(){await this.conn.reducers.registerWorker({runId:this.runId,epoch:this.epoch});await this.conn.reducers.controlRun({runId:this.runId,command:'resume',value:0});
-    const provider=this.fake?new FakeProvider():new OpenAIProvider(settings().model);
+    const provider=this.fake?new FakeProvider():new OpenAIProvider(this.backend!.model,this.backend!.client,this.backend!.name==='openrouter');
     this.intervals.push(setInterval(()=>{
       if(this.closing||!this.conn.isActive||this.recovering)return;const r=this.conn.db.run.runId.find(this.runId);if(!r||!['running','draining'].includes(r.status))return;
       if(Date.now()-r.lastWall>5000){if(!this.stalled)this.warn(Error('Simulation clock stalled; inspect spacetime logs for reducer errors'));this.stalled=true;}else this.stalled=false;
