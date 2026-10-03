@@ -1,0 +1,138 @@
+# Traycer vision service configuration.
+# Override any key with env var TRAYCER_<SECTION>_<KEY>, e.g. TRAYCER_SOURCE_KIND=file
+
+source:
+  # kind: push | camera | url | file
+  #   push   - frames arrive from the phone browser page over /ws/push (Option A, primary)
+  #   camera - local/Continuity camera by index (cv2.VideoCapture(int))
+  #   url    - MJPEG/RTSP URL (e.g. Android IP Webcam http://PHONE:8080/video)
+  #   file   - recorded clip, loops forever, HUD shows RECORDED
+  kind: push
+  camera_index: 0
+  url: ""
+  file: samples/demo.mp4
+  camera_id: phone-1
+  # Resize incoming frames so the longer side is at most this (0 = no resize)
+  max_side: 1280
+
+detector:
+  model: yolov8s-worldv2.pt      # YOLO-World v2 small; try yolov8m-worldv2.pt if FPS allows
+  device: mps                    # mps | cpu
+  imgsz: 960                     # 960 >> 640 for small food/cups; ~same speed on M5 Pro MPS (see bench_live.py)
+  # Tuned ByteTrack: stock bytetrack.yaml won't start tracks below 0.25 conf, which hides most
+  # YOLO-World food boxes. Resolved relative to cwd, then project root.
+  tracker: traycer_vision/bytetrack_traycer.yaml
+  # Open-vocabulary prompts. Detection.cls is the raw prompt; annotate shows display_names.
+  # Prompts compete per anchor (each box gets its single best prompt), so avoid near-synonyms
+  # except where deliberate (black tray + tray both map to "tray").
+  classes:
+    - black tray                 # far stronger than "tray" on dark cafeteria trays (0.3-0.9 vs <0.1)
+    - tray                       # fallback for light-colored trays
+    - plate
+    - bowl
+    - cup
+    - fork
+    - fries
+    - rice
+    - pasta
+    - chicken
+    - pizza
+    - salad                      # beat "greens"/"leafy greens"/"lettuce salad" on the mockup
+    - bread
+    - sandwich                   # hackathon staples
+    - cookie
+    - burger
+    - hot dog
+    - taco
+    - burrito
+    - wrap
+    - noodles
+    - donut
+    - bagel
+    - muffin
+    - brownie
+    - potato chips               # "chips" alone collides with fries
+    - apple
+    - banana
+    - orange
+    - broccoli
+    - carrots
+    - soda can                   # drinks: exempt from containment (see always_keep)
+    - water bottle
+  # Short label shown on the box chip (prompt -> label). Also used for color lookup,
+  # containment (a prompt displayed as tray/plate/bowl counts as a container) and dedup.
+  display_names:
+    black tray: tray
+    potato chips: chips
+  # Non-container classes allowed outside a tray/plate/bowl (fork and cup are built in).
+  always_keep:
+    - soda can
+    - water bottle
+  # Global floor; per-class overrides below. YOLO-World open-vocab scores run low,
+  # especially for food, so food floors are ~0.15-0.2 and containment does the cleanup.
+  conf: 0.15
+  iou: 0.5
+  conf_per_class:
+    black tray: 0.25
+    tray: 0.25
+    plate: 0.35
+    bowl: 0.20
+    cup: 0.15
+    fork: 0.25
+    fries: 0.15
+    rice: 0.15
+    pasta: 0.15
+    chicken: 0.15
+    pizza: 0.20
+    salad: 0.12
+    bread: 0.20
+    sandwich: 0.20
+    cookie: 0.20
+    burger: 0.20
+    hot dog: 0.20
+    taco: 0.30                   # lookalike-prone (salad/bowl); stricter
+    burrito: 0.35                # lookalike-prone (salad bowls); stricter
+    wrap: 0.30                   # collides with burrito/sandwich; slightly stricter
+    noodles: 0.18
+    donut: 0.20
+    bagel: 0.20
+    muffin: 0.28
+    brownie: 0.28                # collides with cookie; slightly stricter
+    potato chips: 0.20
+    apple: 0.30                  # lookalike-prone (red cups); stricter
+    banana: 0.20
+    orange: 0.30
+    broccoli: 0.18
+    carrots: 0.18
+    soda can: 0.20
+    water bottle: 0.20
+  # Drop food boxes whose center is not inside a tray/plate/bowl box
+  containment: true
+  # Hide a track until it has been seen this many consecutive frames
+  min_track_age: 3
+  # Run inference on at most every Nth captured frame (1 = every frame)
+  stride: 1
+
+annotate:
+  # BGR colors matching the mockup: green tray, blue plate, red cup, orange food
+  colors:
+    tray: [80, 220, 80]
+    plate: [255, 150, 40]
+    bowl: [255, 150, 40]
+    cup: [80, 80, 255]
+    soda can: [80, 80, 255]
+    water bottle: [80, 80, 255]
+    fork: [200, 200, 200]
+    default: [40, 170, 255]
+  box_thickness: 3
+  font_scale: 0.7
+  show_hud: true          # "LIVE CAM 12:24:17 PM" top-left, FPS top-right
+  show_track_id: false
+
+server:
+  host: 0.0.0.0
+  port: 8000
+  mjpeg_quality: 80
+  mjpeg_fps: 15
+  # Max frames/sec accepted from a pushing phone (older frames are dropped anyway)
+  push_max_fps: 15

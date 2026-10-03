@@ -1,0 +1,10 @@
+# ByteTrack tuned for YOLO-World, whose open-vocab scores run low (food often 0.15-0.4).
+# Stock bytetrack.yaml refuses to start a track below 0.25, which would hide most food.
+# Per-class thresholds in config.yaml do the real filtering after tracking.
+tracker_type: bytetrack
+track_high_thresh: 0.15
+track_low_thresh: 0.05
+new_track_thresh: 0.15
+track_buffer: 30
+match_thresh: 0.8
+fuse_score: True
