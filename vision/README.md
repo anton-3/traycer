@@ -80,6 +80,39 @@ Each observation lists the foods whose box center lies inside the tray box (cups
 
 `/health` also reports `observations` and `pending` counts. Quick checks: `uv run python scripts/test_quantity.py`.
 
+## SpacetimeDB mirror
+
+Every change of a tray observation (new tray, VLM rewrite, accept/reject) is mirrored into the SpacetimeDB
+module in [`spacetimedb/`](spacetimedb/) (database `traycer`, tables `service`, `tray_observation`, `food_item`,
+`impact_factor`, `food_total`, `service_total`). `traycer_vision/spacetime.py` does it journal-first and
+write-behind, so the camera pipeline never waits on the database:
+
+1. `TrayObserver` gives each observation a revision (`rev`, +1 per change) and calls `on_change(snapshot, rev)`.
+2. The mirror appends the snapshot to `.runtime/observations.jsonl`, then posts it to the reducer
+   `upsert_observation` over HTTP (`POST /v1/database/traycer/call/upsert_observation`, body `["<json>"]`).
+   The reducer replaces the observation's food rows atomically and recomputes the per-food and per-service
+   totals with the dashboard's counting rules, and ignores a snapshot whose `rev` is not newer.
+3. On startup the service hydrates the open service's rows from SpacetimeDB, merges the journal by `rev`, reloads
+   them into memory (snapshots relink to `snapshots/`), re-sends anything without an ack, and resubmits
+   observations that never got a VLM result. If SpacetimeDB is unreachable it hydrates from the journal alone.
+
+Run it:
+
+```bash
+spacetime start --listen-addr 127.0.0.1:3100                       # the team's local server, once
+cd spacetimedb && ./publish.sh                                      # build + publish (destructive reset: --delete-data=always --yes=delete-data)
+uv run python -m traycer_vision.server                             # mirrors automatically (config.yaml `spacetimedb:`)
+uv run python scripts/stdb_smoke.py                                # insert -> VLM rewrite -> reject against the module
+spacetime sql traycer "SELECT * FROM service_total" -s local3100   # totals the agent and the sim read
+curl -X POST 'localhost:8000/service/start?name=Lunch'             # reset: new service, memory cleared, pages re-fetch
+uv run python scripts/stdb_replay.py                               # rebuild the database from the journal after a wipe
+```
+
+`/health.spacetimedb` reports `connected`, `pending`, `sent`, `failed`, `hydrated`, `service_id` and `last_error`.
+Response handling: 200 ok; 400 or 530 with `traycer:invalid` quarantines the snapshot; other 530 three tries;
+402/404/401/403 hold the backlog; network errors retry forever. `TRAYCER_SPACETIMEDB_ENABLED=0` turns the
+mirror off (the journal still runs). One vision service per checkout: `.runtime/vision.lock` refuses a second.
+
 ## Tuning
 
 `config.yaml` `detector.classes` are the open-vocabulary prompts; `conf_per_class` the thresholds. Test on a still:

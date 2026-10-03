@@ -1,5 +1,5 @@
 {
   "name": "traycer-services", "private": true, "type": "module",
-  "workspaces": ["sim", "sim/spacetimedb", "packages/sim-core"],
+  "workspaces": ["sim", "sim/spacetimedb", "vision/spacetimedb", "packages/sim-core"],
   "scripts": {"test:sim": "npm test --workspace @traycer/sim", "typecheck:sim": "npm run typecheck --workspace @traycer/sim"}
 }
