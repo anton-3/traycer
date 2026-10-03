@@ -1,0 +1,52 @@
+[
+  {
+    "id": "train01",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two dark green trays. Left: white plate with penne pasta in red tomato sauce; small white salad bowl containing leafy salad; clear drinking cup; metal fork. Right: white plate with a roasted chicken drumstick and a separate pile of french fries; red drinking cup; metal fork. Two crumpled napkins beside dishes."
+  },
+  {
+    "id": "train02",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two light gray trays, rotated slightly. Left: white plate with distinct separate piles of cooked white rice, roast chicken chunks, broccoli florets and sliced orange carrots; clear cup and fork. Right: white bowl of rice; small white plate with a sliced bread piece; silver unbranded soda can. Modest portions, visible crumbs."
+  },
+  {
+    "id": "train03",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two dark brown trays vertically offset. Left: white plate with a half-eaten hamburger in a bun and a small pile of potato chips; clear water bottle directly on tray. Right: white plate with one triangular cheese pizza slice, a chocolate chip cookie directly on tray, plain aluminum soda can; a metal fork. Empty areas of tray visible."
+  },
+  {
+    "id": "train04",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two beige trays. Left: white plate holding one bitten bagel and a blueberry muffin; a yellow banana on tray; clear cup. Right: white plate holding one chocolate brownie square and one glazed ring donut; red apple and whole orange on tray; white cup. All foods separated and clearly distinguishable."
+  },
+  {
+    "id": "train05",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two navy blue trays. Left: white bowl of stir-fried thin noodles, white plate with a sandwich triangle, metal fork, clear cup. Right: white plate with two slices of bread, small bowl of leafy salad, a few potato chips beside the bowl directly on the tray, empty red cup. A crumpled napkin and sauce stains."
+  },
+  {
+    "id": "train06",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two dark brown trays. Left: white plate with one hot dog in a bun with mustard, a separate smaller plate with one hard-shell taco with visible shell lettuce and filling, clear cup. Right: white plate with a large foil-free burrito with one bitten end, separate white side plate with a diagonal-cut wrap half showing leafy filling and thin tortilla, silver unbranded soda can. Foods are clearly separated. No other food."
+  },
+  {
+    "id": "train07",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two black trays on pale steel return counter. Left: white plate with just a small leftover portion of red-sauce penne pasta and roast chicken breast strips, an almost empty bowl with some white rice, fork, clear cup. Right: white plate with a partially eaten triangular pizza slice and a small portion of fries, small bowl with leafy salad, red cup. Crumpled beige napkins outside dishes and sauce stains on plates."
+  },
+  {
+    "id": "train08",
+    "split": "train",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two tan trays with only empty dishes: three white plates total, two clear cups, one empty white bowl, three metal forks, crumpled paper napkins and sauce smears. Absolutely no solid food. No fruit, vegetables, bread or edible remnants."
+  },
+  {
+    "id": "val01",
+    "split": "val",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two burgundy trays. Left: a white plate with a small portion of tomato penne pasta, roasted chicken drumstick and broccoli florets, fork, clear cup. Right: white plate with french fries and a distinct small pile of potato chips, small white bowl of white rice, clear water bottle. Crumpled napkin on tray."
+  },
+  {
+    "id": "val02",
+    "split": "val",
+    "prompt": "Use case: photorealistic-natural. A candid realistic 90-degree top-down overhead photograph of a university dining hall tray return station, two fully visible cafeteria trays on stainless steel surface or dark conveyor, mundane uneven indoor lighting. Landscape photo. Food is returned leftovers, moderately eaten but recognizable. Vary the tray arrangement naturally. No graphics, boxes, annotations, text, labels, logos, timestamps or watermarks. Show only the specified food and dishes. Two dark gray trays on a steel return counter. Left: white plate with a partly eaten bagel and a chocolate brownie square, yellow banana on tray, clear cup. Right: white plate with a blueberry muffin and a glazed ring donut, red apple on tray, empty red cup. Two napkins. All foods clearly separated."
+  }
+]

@@ -1,0 +1,37 @@
+path: /Users/alantai/Documents/MHacks/traycer/vision/training/tray_food_v1
+train: images/train
+val: images/val
+names:
+  0: black tray
+  1: tray
+  2: plate
+  3: bowl
+  4: cup
+  5: fork
+  6: fries
+  7: rice
+  8: pasta
+  9: chicken
+  10: pizza
+  11: salad
+  12: bread
+  13: sandwich
+  14: cookie
+  15: burger
+  16: hot dog
+  17: taco
+  18: burrito
+  19: wrap
+  20: noodles
+  21: donut
+  22: bagel
+  23: muffin
+  24: brownie
+  25: potato chips
+  26: apple
+  27: banana
+  28: orange
+  29: broccoli
+  30: carrots
+  31: soda can
+  32: water bottle

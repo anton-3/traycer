@@ -1,0 +1,11 @@
+{
+ "method":"Manual approximate xyxy boxes in normalized 0..1000 units. Food-only evaluation: correct class and IoU >= 0.50; predictions matched once in descending confidence. Duplicate, wrong-class, and unmatched food predictions are false positives. Nonfood classes excluded. Original six development scenes excluded from training and validation; their prior failure analysis informed training scene design, so this is a regression set, not a pristine independent benchmark. One food portion per box; stripped bone, crumbs, sauce and napkins excluded.",
+ "scenes":{
+ "01_clear_portions":[["pasta",145,398,328,665],["salad",343,228,471,382],["rice",570,248,672,380],["fries",588,456,729,687],["chicken",689,482,777,671]],
+ "02_small_leftovers":[["pasta",101,453,208,629],["salad",209,235,287,352],["rice",543,283,595,378],["fries",440,540,568,687]],
+ "03_fast_food":[["burger",60,369,187,578],["fries",164,296,303,599],["cookie",339,524,441,684],["pizza",574,346,774,615],["salad",783,224,936,443]],
+ "04_light_trays":[["bagel",202,393,358,533],["muffin",292,517,410,670],["banana",74,429,273,759],["brownie",608,460,730,625],["donut",697,552,828,712],["apple",822,334,946,479],["orange",855,554,969,698]],
+ "05_crowded_food":[["broccoli",147,305,261,477],["carrots",254,309,355,429],["rice",227,408,372,605],["chicken",162,375,303,581],["noodles",568,239,746,463],["sandwich",801,405,926,594],["potato chips",687,469,805,692]],
+ "06_empty_control":[]
+ }
+}

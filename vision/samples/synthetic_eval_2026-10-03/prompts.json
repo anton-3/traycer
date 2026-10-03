@@ -1,0 +1,29 @@
+{
+  "generator": "Built-in GPT Image (image_gen)",
+  "scenes": [
+    {
+      "id": "01_clear_portions",
+      "prompt": "Use case: photorealistic-natural. Generate a realistic overhead camera photograph for testing a cafeteria food detector. Strictly top-down 90-degree view at a university dining hall tray return conveyor, stainless steel rails and black conveyor slats, used cafeteria trays fully in frame, realistic food textures, mundane fluorescent lighting. Landscape composition. No annotations, bounding boxes, labels, text, timestamps, logos, watermark or UI. Two dark brown rectangular trays side by side. Left tray: white plate with a distinct pile of penne pasta in tomato sauce, small white bowl of leafy salad, red translucent empty cup, metal fork. Right tray: white plate with separate recognizable portions of french fries and a roasted chicken drumstick, small white bowl of white rice, clear empty cup, metal fork. Partly eaten modest portions with space between foods."
+    },
+    {
+      "id": "02_small_leftovers",
+      "prompt": "Use case: photorealistic-natural. Generate a realistic overhead camera photograph for testing a cafeteria food detector. Strictly top-down 90-degree view at a university dining hall tray return conveyor, stainless steel rails and black conveyor slats, used cafeteria trays fully in frame, realistic food textures, mundane fluorescent lighting. Landscape composition. No annotations, bounding boxes, labels, text, timestamps, logos, watermark or UI. Three dark brown rectangular trays side by side. Left tray: white plate with only 5 pieces of penne pasta and sauce smears, small bowl with a few lettuce leaves, red empty cup and fork. Middle tray: white plate with a chicken bone mostly stripped of meat and 6 french fries, small bowl with a small spoonful of white rice, clear cup. Right tray: almost empty white plate with sauce smears only, clear cup, crumpled napkin, metal fork. Food scraps realistically small in the wide scene."
+    },
+    {
+      "id": "03_fast_food",
+      "prompt": "Use case: photorealistic-natural. Generate a realistic overhead camera photograph for testing a cafeteria food detector. Strictly top-down 90-degree view at a university dining hall tray return conveyor, stainless steel rails and black conveyor slats, used cafeteria trays fully in frame, realistic food textures, mundane fluorescent lighting. Landscape composition. No annotations, bounding boxes, labels, text, timestamps, logos, watermark or UI. Two navy blue cafeteria trays side by side. Left tray: white plate holding one recognizable half-eaten hamburger in its bun and a separate pile of french fries; an unbranded soda can and a chocolate chip cookie on the tray. Right tray: white plate holding a triangular cheese pizza slice, a separate white bowl of leafy green salad, clear water bottle, metal fork. No other food."
+    },
+    {
+      "id": "04_light_trays",
+      "prompt": "Use case: photorealistic-natural. Generate a realistic overhead camera photograph for testing a cafeteria food detector. Strictly top-down 90-degree view at a university dining hall tray return conveyor, stainless steel rails and black conveyor slats, used cafeteria trays fully in frame, realistic food textures, mundane fluorescent lighting. Landscape composition. No annotations, bounding boxes, labels, text, timestamps, logos, watermark or UI. Two light beige rectangular cafeteria trays side by side on the dark conveyor. Left tray: a white plate with a partially eaten plain bagel and a blueberry muffin, a whole yellow banana directly on the tray, clear cup. Right tray: white plate with one rectangular chocolate brownie and one glazed ring donut, one whole red apple and one whole orange directly on tray, empty white cup. Slightly uneven light and natural shadows."
+    },
+    {
+      "id": "05_crowded_food",
+      "prompt": "Use case: photorealistic-natural. Generate a realistic overhead camera photograph for testing a cafeteria food detector. Strictly top-down 90-degree view at a university dining hall tray return conveyor, stainless steel rails and black conveyor slats, used cafeteria trays fully in frame, realistic food textures, mundane fluorescent lighting. Landscape composition. No annotations, bounding boxes, labels, text, timestamps, logos, watermark or UI. Two black trays slightly rotated, both fully visible. Left tray: a large white plate with separate portions of steamed broccoli florets, sliced cooked carrots, white rice, and roast chicken pieces; a fork crossing the rice, a clear cup, a crumpled napkin partially overlapping the plate rim. Right tray: a white bowl of stir-fried noodles, a white plate with a triangular sandwich half, several potato chips beside the sandwich, red translucent cup, fork. Realistic partly eaten food with mild occlusion, everything remains recognizable."
+    },
+    {
+      "id": "06_empty_control",
+      "prompt": "Use case: photorealistic-natural. Generate a realistic overhead camera photograph for testing a cafeteria food detector. Strictly top-down 90-degree view at a university dining hall tray return conveyor, stainless steel rails and black conveyor slats, used cafeteria trays fully in frame, realistic food textures, mundane fluorescent lighting. Landscape composition. No annotations, bounding boxes, labels, text, timestamps, logos, watermark or UI. Three dark brown rectangular cafeteria trays side by side. Each has one empty white dinner plate and one empty clear or red translucent drinking cup. One empty small white bowl on the middle tray. Metal forks and crumpled beige paper napkins. Only water droplets and very faint sauce streaks on dishes: absolutely no solid food, no fruit, no vegetables. This is an empty-dish negative control."
+    }
+  ]
+}

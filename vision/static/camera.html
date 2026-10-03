@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Traycer Camera</title>
+<style>
+  :root { --fg:#e8e8e8; --dim:#9a9a9a; --bg:#000; --panel:rgba(20,20,20,.85); --ok:#3ddc84; --warn:#ffb020; --bad:#ff5a5a; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font:14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust:100%; }
+  body { display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden; }
+  #status { padding:calc(env(safe-area-inset-top) + 6px) 12px 6px; background:var(--panel);
+    display:flex; flex-wrap:wrap; gap:4px 14px; font:12px/1.4 ui-monospace, Menlo, monospace; }
+  #status b { font-weight:600; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--dim); margin-right:5px; vertical-align:-1px; }
+  .dot.ok { background:var(--ok); } .dot.warn { background:var(--warn); } .dot.bad { background:var(--bad); }
+  #stage { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; }
+  video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+  #overlay.hidden { display:none; }
+  #msg { color:var(--warn); max-width:32em; white-space:pre-line; }
+  #msg:empty { display:none; }
+  button, select { font:inherit; color:var(--fg); background:#262626; border:1px solid #3a3a3a; border-radius:10px; padding:10px 14px; }
+  button:active { background:#333; }
+  #startBig { font-size:20px; padding:18px 34px; background:#1f6feb; border-color:#1f6feb; color:#fff; border-radius:14px; }
+  #controls { padding:8px 10px calc(env(safe-area-inset-bottom) + 8px); background:var(--panel);
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; }
+  #controls label { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:12px; }
+  #controls select { padding:8px 8px; }
+  a { color:#6cb6ff; }
+  #toggle.running { background:#5a1d1d; border-color:#7a2a2a; }
+</style>
+</head>
+<body>
+  <div id="status">
+    <span><span id="connDot" class="dot"></span><b id="connText">idle</b></span>
+    <span>sent <b id="sent">0</b></span>
+    <span><b id="sentFps">0.0</b> fps</span>
+    <span>server in <b id="ackFps">--</b> fps</span>
+    <span><b id="kbps">0</b> kbps</span>
+    <span id="res"></span>
+  </div>
+
+  <div id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <div id="overlay">
+      <button id="startBig" type="button">Start camera</button>
+      <div id="msg"></div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="toggle" type="button">Start camera</button>
+    <button id="flip" type="button">Rear / Front</button>
+    <label>FPS <select id="fps"><option>5</option><option selected>10</option><option>15</option></select></label>
+    <label>Quality <select id="quality"><option value="0.5">0.5</option><option value="0.7" selected>0.7</option><option value="0.85">0.85</option></select></label>
+    <label>Max px <select id="maxw"><option>640</option><option selected>960</option><option>1280</option></select></label>
+    <a href="/" target="_blank" rel="noopener">Open viewer</a>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  var MAX_BUFFERED = 1024 * 1024;          // skip frames when > ~1 MB is queued on the socket
+  var STATS_WINDOW_MS = 2000;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $("video"), overlay = $("overlay"), msgEl = $("msg");
+  var toggleBtn = $("toggle"), startBig = $("startBig"), flipBtn = $("flip");
+  var fpsSel = $("fps"), qualSel = $("quality"), maxwSel = $("maxw");
+  var canvas = document.createElement("canvas");
+  var ctx = canvas.getContext("2d");
+
+  var stream = null, facing = "environment", running = false, timer = null;
+  var ws = null, wsBackoff = 500, reconnectTimer = null, serverError = null;
+  var framesSent = 0, skipped = 0, sendLog = [], lastAck = null, wakeLock = null;
+
+  // ---- settings persistence (best effort) --------------------------------
+  function loadSettings() {
+    try {
+      var s = JSON.parse(localStorage.getItem("traycerCam") || "{}");
+      if (s.fps) fpsSel.value = s.fps;
+      if (s.quality) qualSel.value = s.quality;
+      if (s.maxw) maxwSel.value = s.maxw;
+      if (s.facing) facing = s.facing;
+    } catch (e) {}
+  }
+  function saveSettings() {
+    try {
+      localStorage.setItem("traycerCam", JSON.stringify({ fps: fpsSel.value, quality: qualSel.value, maxw: maxwSel.value, facing: facing }));
+    } catch (e) {}
+  }
+
+  // ---- UI helpers ----------------------------------------------------------
+  function setConn(text, level) {
+    $("connText").textContent = text;
+    $("connDot").className = "dot " + (level || "");
+  }
+  function showMsg(text) { msgEl.textContent = text || ""; }
+
+  // ---- WebSocket ----------------------------------------------------------
+  function wsUrl() {
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/push";
+  }
+  function connect() {
+    clearTimeout(reconnectTimer);
+    if (!running) return;
+    setConn("connecting", "warn");
+    var sock;
+    try { sock = new WebSocket(wsUrl()); } catch (e) { scheduleReconnect(); return; }
+    sock.binaryType = "arraybuffer";
+    ws = sock;
+    sock.onopen = function () { wsBackoff = 500; serverError = null; setConn("connected", "ok"); };
+    sock.onmessage = function (ev) {
+      if (typeof ev.data !== "string") return;
+      try {
+        var m = JSON.parse(ev.data);
+        if (m.error) { serverError = m.error; setConn("server: " + m.error, "bad"); }
+        if (typeof m.fps_in === "number") lastAck = m;
+      } catch (e) {}
+    };
+    sock.onclose = function () {
+      if (ws !== sock) return;
+      ws = null;
+      scheduleReconnect();
+    };
+    sock.onerror = function () { /* onclose follows */ };
+  }
+  function scheduleReconnect() {
+    if (!running) { setConn("idle"); return; }
+    setConn("reconnecting in " + (wsBackoff / 1000).toFixed(1) + "s", "bad");
+    reconnectTimer = setTimeout(connect, wsBackoff);
+    wsBackoff = Math.min(wsBackoff * 2, 5000);
+  }
+  function disconnect() {
+    clearTimeout(reconnectTimer);
+    if (ws) { var s = ws; ws = null; try { s.close(); } catch (e) {} }
+    setConn("idle");
+  }
+
+  // ---- Camera ---------------------------------------------------------------
+  async function openCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error(window.isSecureContext
+        ? "This browser does not support camera access."
+        : "Camera access needs HTTPS.\nOpen this page through the https:// tunnel URL (cloudflared), not http://.");
+    }
+    closeCamera();
+    var constraints = { audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } };
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    video.srcObject = stream;
+    video.style.transform = facing === "user" ? "scaleX(-1)" : "";
+    await video.play();
+  }
+  function closeCamera() {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null;
+    video.srcObject = null;
+  }
+  function cameraEnded() {
+    if (!stream) return true;
+    var t = stream.getVideoTracks()[0];
+    return !t || t.readyState === "ended";
+  }
+
+  // ---- Capture loop ---------------------------------------------------------
+  function blobToArrayBuffer(blob) {
+    if (blob.arrayBuffer) return blob.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(r.result); };
+      r.onerror = function () { reject(r.error); };
+      r.readAsArrayBuffer(blob);
+    });
+  }
+  function toJpeg(q) {
+    return new Promise(function (resolve) { canvas.toBlob(resolve, "image/jpeg", q); });
+  }
+  async function captureAndSend() {
+    if (!ws || ws.readyState !== WebSocket.OPEN || serverError) return;
+    if (ws.bufferedAmount > MAX_BUFFERED) { skipped++; return; }
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return;
+    var maxSide = parseInt(maxwSel.value, 10);
+    var scale = Math.min(1, maxSide / Math.max(vw, vh));
+    var w = Math.round(vw * scale), h = Math.round(vh * scale);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    ctx.drawImage(video, 0, 0, w, h);
+    $("res").textContent = w + "x" + h;
+    var blob = await toJpeg(parseFloat(qualSel.value));
+    if (!blob) return;
+    var buf = await blobToArrayBuffer(blob);
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(buf);
+    framesSent++;
+    sendLog.push({ t: performance.now(), bytes: buf.byteLength });
+  }
+  function tick() {
+    if (!running) return;
+    var interval = 1000 / parseInt(fpsSel.value, 10);
+    var t0 = performance.now();
+    captureAndSend().catch(function (e) { console.warn("capture failed", e); }).then(function () {
+      if (!running) return;
+      timer = setTimeout(tick, Math.max(0, interval - (performance.now() - t0)));
+    });
+  }
+
+  // ---- Stats --------------------------------------------------------------
+  function updateStats() {
+    var now = performance.now();
+    while (sendLog.length && now - sendLog[0].t > STATS_WINDOW_MS) sendLog.shift();
+    var bytes = sendLog.reduce(function (a, s) { return a + s.bytes; }, 0);
+    $("sent").textContent = framesSent + (skipped ? " (" + skipped + " skipped)" : "");
+    $("sentFps").textContent = (sendLog.length / (STATS_WINDOW_MS / 1000)).toFixed(1);
+    $("kbps").textContent = Math.round(bytes * 8 / 1000 / (STATS_WINDOW_MS / 1000));
+    $("ackFps").textContent = lastAck ? lastAck.fps_in.toFixed(1) : "--";
+  }
+
+  // ---- Wake lock ----------------------------------------------------------
+  async function requestWakeLock() {
+    try {
+      if ("wakeLock" in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", function () { wakeLock = null; });
+      }
+    } catch (e) { /* not fatal */ }
+  }
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+  }
+
+  // ---- Start / stop -------------------------------------------------------
+  async function start() {
+    showMsg("");
+    try {
+      await openCamera();
+    } catch (e) {
+      showMsg((e && e.name === "NotAllowedError")
+        ? "Camera permission denied. Allow camera access for this site and try again."
+        : String((e && e.message) || e));
+      return;
+    }
+    running = true;
+    overlay.classList.add("hidden");
+    toggleBtn.textContent = "Stop";
+    toggleBtn.classList.add("running");
+    requestWakeLock();
+    connect();
+    tick();
+  }
+  function stop() {
+    running = false;
+    clearTimeout(timer);
+    disconnect();
+    closeCamera();
+    releaseWakeLock();
+    overlay.classList.remove("hidden");
+    toggleBtn.textContent = "Start camera";
+    toggleBtn.classList.remove("running");
+  }
+
+  startBig.addEventListener("click", start);
+  toggleBtn.addEventListener("click", function () { running ? stop() : start(); });
+  flipBtn.addEventListener("click", async function () {
+    facing = facing === "environment" ? "user" : "environment";
+    saveSettings();
+    if (!running) return;
+    try { await openCamera(); } catch (e) { showMsg(String(e.message || e)); stop(); }
+  });
+  [fpsSel, qualSel, maxwSel].forEach(function (el) { el.addEventListener("change", saveSettings); });
+
+  document.addEventListener("visibilitychange", async function () {
+    if (document.visibilityState !== "visible" || !running) return;
+    requestWakeLock();
+    try {
+      if (cameraEnded()) await openCamera();
+      else if (video.paused) await video.play();
+    } catch (e) { showMsg(String(e.message || e)); }
+    if (!ws) connect();
+  });
+
+  loadSettings();
+  setInterval(updateStats, 500);
+  if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+    showMsg("Warning: this page is not HTTPS, so the browser will block the camera.\nUse the https:// cloudflared tunnel URL.");
+  }
+})();
+</script>
+</body>
+</html>

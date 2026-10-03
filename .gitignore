@@ -1,0 +1,6 @@
+weights/
+.DS_Store
+.env
+.env.*
+!.env.example
+!/vision/weights/

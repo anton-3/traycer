@@ -1,0 +1,27 @@
+{
+  "generator": "built-in GPT Image",
+  "source": "synthetic; no real dining hall footage",
+  "python": "3.12.13",
+  "torch": "2.14.1",
+  "ultralytics": "8.4.172",
+  "training_scenes": 8,
+  "validation_scenes": 2,
+  "regression_scenes": 6,
+  "hashes": {
+    "training/tray_food_v1/source_images/val02.png": "ed71ef8a6864b160b32550f6f8762ce6983591299bb59a9f05ab38808965dc9f",
+    "training/tray_food_v1/source_images/train04.png": "5dedaedfbf4848ac7af5d67217267b3846e634f63a733cb41a15a6169053e4fa",
+    "training/tray_food_v1/source_images/train05.png": "d01327ba1121ebd7ece7a23e5f31b9e75566896ebfc7e2fb9461cf90e696cb13",
+    "training/tray_food_v1/source_images/val01.png": "fbd1ac8feea318c1c4513b6fbeb35e04bf15cf57a96c2d0506736f9c058d6f0c",
+    "training/tray_food_v1/source_images/train07.png": "398a6c6497f8cdc7af2bce3deb1dbd0dd080a27b5aa4d2d569714138359dbafa",
+    "training/tray_food_v1/source_images/train06.png": "0ba72c69657f8e61024edcf668a93ba10c2213e624ebe9e748c67a10128fe7e2",
+    "training/tray_food_v1/source_images/train02.png": "4203a544441d900db2b1fdd31e9fd6c7ea237e33cb48d60781fb02edfff1f32e",
+    "training/tray_food_v1/source_images/train03.png": "fad0ebae076631f36cbe6ff2f89755d0ee03bb1d1f4e230bf73f7e6c76967378",
+    "training/tray_food_v1/source_images/train01.png": "18a0d108991be5b3a97b6dfb54a6f36b04e444d71332ec6218c6c9de1aecbf30",
+    "training/tray_food_v1/source_images/train08.png": "4b5757801f5a43648cf8289944f6c36e52bbb401cbc97fbd28802a6d8df18ec7",
+    "training/tray_food_v1/annotations.json": "c6c1358d38feefbfa31fe2db8565ca6abf4752073e63cdc7eb601d2c102283e4",
+    "training/tray_food_v1/test_food_annotations.json": "b76dfe48ba74bfac0fef2b521c294cb4ca2f759e0cce2e9cf9dbd470506ef5cc",
+    "training/tray_food_v1/dataset.yaml": "0e33f1a03bd44e1bd6be7efc63bed3deb090684e1f73de902b9febc555af174e",
+    "training/tray_food_v1/baseline_config.yaml": "9b226eeee5ce70b89c77624322c7c0eb3cc41d0c04330aa29e407ce49afb6730",
+    "scripts/finetune_food.py": "6efe7a692781cd8211495b21554f4b54c3f4847e8c5020d7d0e834631edd6529"
+  }
+}
