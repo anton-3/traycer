@@ -4,3 +4,7 @@ __pycache__/
 samples/*.mp4
 samples/*.mov
 runs/
+snapshots/
+.env
+.env.*
+!.env.example

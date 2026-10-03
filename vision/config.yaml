@@ -136,3 +136,73 @@ server:
   mjpeg_fps: 15
   # Max frames/sec accepted from a pushing phone (older frames are dropped anyway)
   push_max_fps: 15
+
+observations:
+  # A tray track becomes an observation after it has been seen continuously
+  # for this long (seconds) and its box has stopped moving.
+  stable_seconds: 2.0
+  # Max box-center movement (fraction of frame) between frames to count as "still"
+  max_motion: 0.01
+  # Also emit an observation when a tray track ends (tray carried away) if it
+  # never became stable, provided it was seen at least this many frames.
+  emit_on_exit_min_frames: 10
+  # Forget a tray track this many seconds after it was last seen
+  track_timeout_seconds: 3.0
+  # A new tray track id appearing where a recently-lost tray was (IoU >= this) is treated
+  # as a tracker id switch and inherits that tray's state (no duplicate observation)
+  relink_iou: 0.5
+  # Ignore tray boxes smaller than this fraction of the frame (partial trays at the edge)
+  min_tray_area: 0.02
+  # Keep this many observations in memory (newest first)
+  keep: 200
+  # Where tray-crop snapshots are written
+  snapshot_dir: snapshots
+  snapshot_pad: 0.03            # padding around the tray box, fraction of frame
+
+quantity:
+  # Box-area heuristic: food box area / container box area -> leftover fraction.
+  # ratio >= full_ratio counts as a full portion (leftover_frac = 1.0); linear below.
+  full_ratio: 0.45
+  levels:                       # leftover_frac thresholds for the coarse label
+    none: 0.08
+    some: 0.40
+    most: 0.75                  # above this -> "full"
+  # Full-portion mass in grams per display name (estimates; label as such in UI)
+  full_portion_grams:
+    fries: 120
+    rice: 180
+    pasta: 200
+    chicken: 150
+    pizza: 140
+    salad: 90
+    bread: 50
+    sandwich: 180
+    cookie: 30
+    burger: 220
+    hot dog: 120
+    taco: 100
+    burrito: 250
+    wrap: 200
+    noodles: 200
+    donut: 60
+    bagel: 100
+    muffin: 110
+    brownie: 60
+    chips: 40
+    apple: 180
+    banana: 120
+    orange: 150
+    broccoli: 80
+    carrots: 70
+    default: 120
+
+vlm:
+  # Optional: one vision-model call per tray observation on the cropped snapshot.
+  # Overrides YOLO's food identification and the box-area leftover estimate.
+  enabled: true                 # one VLM call per tray observation; needs a key in .env
+  provider: auto                # anthropic | openai | auto (first key found)
+  model: claude-sonnet-5-5
+  max_tokens: 2048
+  timeout_seconds: 20
+  max_crop_side: 1024           # downscale the crop before sending
+  concurrency: 2

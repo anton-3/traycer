@@ -116,8 +116,10 @@ class Pipeline:
     """Owns the inference thread and the latest annotated JPEG / observation."""
 
     def __init__(self, cfg: Any, source: FrameSource, detector: DetectorLike | None = None,
-                 annotate_fn: AnnotateFn | None = None) -> None:
+                 annotate_fn: AnnotateFn | None = None, observer: Any | None = None) -> None:
         self.cfg = cfg
+        # Optional duck-typed consumer: observer.update(frame_obs, frame_bgr) after each publish
+        self.observer = observer
         self.source = source
         self.detector: DetectorLike = detector if detector is not None else NullDetector()
         self.annotate_fn: AnnotateFn = annotate_fn if annotate_fn is not None else null_annotate
@@ -211,10 +213,13 @@ class Pipeline:
             dets = self._run_detector(frame)
             self._last_dets = dets or []
             if dets is not None:
-                self._obs.put(FrameObservation(
+                obs = FrameObservation(
                     frame_id=seq, camera_id=self.camera_id, source=self.source.kind,
                     w=w, h=h, fps=self.fps, detections=dets,
-                ))
+                )
+                self._obs.put(obs)
+                if self.observer is not None:
+                    self.observer.update(obs, frame)  # unannotated frame; update() never raises
         annotated = self._annotate(frame, self._last_dets, connected=True)
         self._publish_jpeg(annotated)
 

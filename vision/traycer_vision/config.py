@@ -135,7 +135,8 @@ def _to_container(raw: str, current: list | dict) -> Any:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
         parsed = None
-    if isinstance(parsed, type(current)):
+    want = dict if isinstance(current, dict) else list
+    if isinstance(parsed, want):
         return parsed
     if isinstance(current, dict):
         raise ValueError("expected a JSON object")

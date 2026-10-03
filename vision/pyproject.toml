@@ -4,10 +4,12 @@ version = "0.1.0"
 description = "Traycer live camera + food detection service (phone -> OpenCV/YOLO-World -> browser)"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=1.11.0",
     "clip",
     "fastapi>=0.142.2",
     "lap>=0.5.13",
     "numpy>=2.5.3",
+    "openai>=3.24.0",
     "opencv-python>=5.0.0.93",
     "pydantic>=2.13.5",
     "pyyaml>=6.0.3",

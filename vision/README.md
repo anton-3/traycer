@@ -51,10 +51,51 @@ TRAYCER_SOURCE_KIND=url TRAYCER_SOURCE_URL=http://PHONE_IP:8080/video uv run pyt
 
 See `traycer_vision/schema.py`. Boxes are normalized `[x1, y1, x2, y2]`. Downstream (tray dedup, quantity, SpacetimeDB) should key on `track_id`: a stationary tray keeps one id.
 
+## Tray observations
+
+`traycer_vision/observations.py` (`TrayObserver`) turns per-frame detections into one `TrayObservation` per tray (the hand-off to SpacetimeDB; contract in `schema.py`). Rules, tuned in `config.yaml` `observations:`:
+
+- **stable**: a tray track whose box center stays within `max_motion` (fraction of frame) for `stable_seconds` is emitted once.
+- **exit**: a tray track that disappears for `track_timeout_seconds` without ever becoming stable is emitted from its last frame, if it was seen for at least `emit_on_exit_min_frames` frames.
+- **once per tray**: a track id is emitted at most once. A new track id appearing where a recently lost tray was (IoU >= `relink_iou`) counts as a tracker id switch, not a new tray. Tray boxes smaller than `min_tray_area` (partial trays at the frame edge) are ignored.
+- Plates/bowls with no tray never auto-emit (avoids double counting). Use **Capture tray** (`POST /capture`): it captures the largest tray in the current frame, or the whole frame if there is none.
+
+Each observation lists the foods whose box center lies inside the tray box (cups, forks and `detector.always_keep` drinks are excluded), saves a JPEG crop to `snapshots/<id>.jpg`, and starts as `pending`. If `vlm.enabled` and `traycer_vision/vlm.py` loads, a VLM estimate is attached asynchronously and rewrites `foods` (`method: "vlm"`).
+
+`FoodItem` fields: `cls` (raw prompt), `display` (short label), `conf`, `track_id`, `bbox` (normalized), `area_frac`, `container_cls` (smallest plate/bowl containing the food center, else tray), `container_area_ratio` (food box area / container box area), `leftover_frac` (`min(1, ratio / quantity.full_ratio)`), `leftover_level` (`none`/`some`/`most`/`full` per `quantity.levels`), `est_mass_g`, `method` (`box-area` | `vlm`).
+
+`est_mass_g` is an **estimate**: `leftover_frac` times the configured full-portion weight in `quantity.full_portion_grams` (not a measurement). The box-area heuristic is coarse (a full bowl and a bowl-shaped box look the same); the VLM refines it.
+
+| Path | What |
+| --- | --- |
+| `GET /observations?limit=50&status=pending` | Newest first; `status` = pending, accepted or rejected |
+| `GET /observations/{id}` | One `TrayObservation` |
+| `GET /observations/{id}/snapshot.jpg` | Tray crop |
+| `POST /observations/{id}/accept`, `/reject` | Set status, returns the updated observation |
+| `POST /capture` | Manual observation from the current frame |
+| `WS /ws/observations` | Pushes each new or updated `TrayObservation` (status change, VLM result) |
+
+`/health` also reports `observations` and `pending` counts. Quick checks: `uv run python scripts/test_quantity.py`.
+
 ## Tuning
 
 `config.yaml` `detector.classes` are the open-vocabulary prompts; `conf_per_class` the thresholds. Test on a still:
 
 ```bash
 uv run python scripts/detect_still.py samples/mockup_tray_cam.jpg --out samples/out.jpg
+```
+
+## VLM estimate (optional)
+
+Once per tray observation, `traycer_vision/vlm.py` sends the cropped snapshot (longer side downscaled to `vlm.max_crop_side`) to a vision model with the YOLO food guesses as hints, and gets back `{items: [{name, leftover_fraction, est_mass_g, confidence, notes}], summary}` as a `VlmEstimate` on the observation (`obs.vlm`). Failures show up as `vlm.error` and never block the pipeline.
+
+- `vlm.provider: anthropic` - Claude (`vlm.model`, default `claude-sonnet-5-5`), `ANTHROPIC_API_KEY`, JSON enforced with structured outputs (`output_config.format`).
+- `vlm.provider: openai` - OpenAI chat completions, `OPENAI_API_KEY`, JSON enforced with a strict `json_schema` response format. A Claude id in `vlm.model` is replaced by `gpt-4.1`; set `TRAYCER_VLM_MODEL=...` to pick another OpenAI model.
+- `vlm.provider: auto` - Anthropic if its key is set, else OpenAI, else off.
+
+Keys can live in `vision/.env` (`KEY=VALUE` lines, loaded without overriding the environment; keep it out of git). Enable with `TRAYCER_VLM_ENABLED=1` (optional `TRAYCER_VLM_PROVIDER=auto`, `TRAYCER_VLM_EFFORT=low|medium|high` for Claude, default `low`).
+
+```bash
+uv run python scripts/vlm_still.py samples/mockup_tray_cam.jpg --crop 0.36,0.30,0.71,0.72 --hint fries,chicken,rice [--provider openai]
+uv run python scripts/test_vlm.py   # offline tests with fake clients
 ```

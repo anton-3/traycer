@@ -1,4 +1,4 @@
-"""FastAPI server: phone push ingest, MJPEG stream, detections JSON.
+"""FastAPI server: phone push ingest, MJPEG stream, detections JSON, tray observations.
 
 Run:
     uv run python -m traycer_vision.server          # binds cfg.server.host/port
@@ -21,13 +21,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.requests import HTTPConnection
 
 from traycer_vision.capture import FrameSource, PushSource, make_source
 from traycer_vision.config import Config, load_config
+from traycer_vision.observations import TrayObserver
 from traycer_vision.pipeline import AnnotateFn, Pipeline
 
 log = logging.getLogger("traycer_vision.server")
@@ -47,6 +48,8 @@ class ServiceState:
     source: FrameSource
     pipeline: Pipeline
     detector_name: str
+    observer: TrayObserver
+    vlm_worker: Any | None = None
 
 
 def setup_logging() -> None:
@@ -86,11 +89,32 @@ def load_annotate(cfg: Config) -> AnnotateFn | None:
     return functools.partial(annotate, cfg=cfg)
 
 
+def load_vlm_worker(cfg: Config, observer: TrayObserver) -> Any | None:
+    """Optional VLM estimate per observation (traycer_vision.vlm); registers itself on observer.on_emit."""
+    if not cfg.get("vlm", {}).get("enabled", False):
+        log.info("VLM disabled (vlm.enabled=false); observations use the box-area estimate only")
+        return None
+    try:
+        from traycer_vision.vlm import VlmWorker
+    except Exception as e:
+        log.info("VLM unavailable (%s: %s); observations use the box-area estimate only", type(e).__name__, e)
+        return None
+    try:
+        worker = VlmWorker(cfg, observer)
+    except Exception:
+        log.exception("VlmWorker(cfg, observer) failed; continuing without VLM")
+        return None
+    log.info("VLM worker attached: %s", type(worker).__name__)
+    return worker
+
+
 def build_service(cfg: Config) -> ServiceState:
     source = make_source(cfg)
     detector, detector_name = load_detector(cfg)
-    pipeline = Pipeline(cfg, source, detector=detector, annotate_fn=load_annotate(cfg))
-    return ServiceState(cfg=cfg, source=source, pipeline=pipeline, detector_name=detector_name)
+    observer = TrayObserver(cfg, camera_id=str(cfg.source.get("camera_id", "phone-1")), source_kind=source.kind)
+    pipeline = Pipeline(cfg, source, detector=detector, annotate_fn=load_annotate(cfg), observer=observer)
+    return ServiceState(cfg=cfg, source=source, pipeline=pipeline, detector_name=detector_name,
+                        observer=observer, vlm_worker=load_vlm_worker(cfg, observer))
 
 
 def lan_ip() -> str | None:
@@ -127,6 +151,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         svc.pipeline.stop()
         svc.source.stop()
+        vlm_close = getattr(svc.vlm_worker, "close", None)
+        if callable(vlm_close):
+            try:
+                vlm_close()
+            except Exception:
+                log.exception("VLM worker close failed")
         close = getattr(svc.pipeline.detector, "close", None)
         if callable(close):
             close()
@@ -276,9 +306,89 @@ async def _until_closed(ws: WebSocket) -> None:
         return
 
 
+# ---------------------------------------------------------------------------
+# Tray observations (one per tray; see traycer_vision/observations.py)
+# ---------------------------------------------------------------------------
+
+
+def _obs_json(o: Any) -> Response:
+    return Response(o.model_dump_json(), media_type="application/json", headers=NO_CACHE)
+
+
+@app.get("/observations")
+async def list_observations(conn: Request, limit: int = Query(50, ge=1, le=1000),
+                            status: str | None = Query(None, pattern="^(pending|accepted|rejected)$")) -> Response:
+    items = svc_of(conn).observer.list(limit=limit, status=status)
+    body = "[" + ",".join(o.model_dump_json() for o in items) + "]"
+    return Response(body, media_type="application/json", headers=NO_CACHE)
+
+
+@app.post("/capture")
+async def capture(conn: Request) -> Response:
+    o = await asyncio.to_thread(svc_of(conn).observer.capture_now)
+    if o is None:
+        return JSONResponse({"error": "no frame yet"}, status_code=503, headers=NO_CACHE)
+    return _obs_json(o)
+
+
+@app.get("/observations/{oid}")
+async def get_observation(conn: Request, oid: str) -> Response:
+    o = svc_of(conn).observer.get(oid)
+    if o is None:
+        raise HTTPException(404, "unknown observation")
+    return _obs_json(o)
+
+
+@app.get("/observations/{oid}/snapshot.jpg")
+async def observation_snapshot(conn: Request, oid: str) -> FileResponse:
+    o = svc_of(conn).observer.get(oid)
+    if o is None or not o.snapshot_path or not Path(o.snapshot_path).is_file():
+        raise HTTPException(404, "no snapshot")
+    return FileResponse(o.snapshot_path, media_type="image/jpeg")
+
+
+async def _set_status(conn: Request, oid: str, status: str) -> Response:
+    o = svc_of(conn).observer.set_status(oid, status)
+    if o is None:
+        raise HTTPException(404, "unknown observation")
+    return _obs_json(o)
+
+
+@app.post("/observations/{oid}/accept")
+async def accept_observation(conn: Request, oid: str) -> Response:
+    return await _set_status(conn, oid, "accepted")
+
+
+@app.post("/observations/{oid}/reject")
+async def reject_observation(conn: Request, oid: str) -> Response:
+    return await _set_status(conn, oid, "rejected")
+
+
+@app.websocket("/ws/observations")
+async def ws_observations(ws: WebSocket) -> None:
+    """Pushes each new or updated TrayObservation (status change, VLM result) as JSON."""
+    await ws.accept()
+    observer = svc_of(ws).observer
+    closed = asyncio.create_task(_until_closed(ws))
+    last_seq = observer.seq
+    try:
+        while not closed.done():
+            item = await asyncio.to_thread(observer.wait_for_new, last_seq, WAIT_TIMEOUT_S)
+            if item is None:
+                continue
+            changed, last_seq = item
+            for o in changed:
+                await ws.send_text(o.model_dump_json())
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        closed.cancel()
+
+
 @app.get("/health")
 async def health(conn: Request) -> dict[str, Any]:
     svc = svc_of(conn)
+    counts = svc.observer.counts()
     return {
         "ok": True,
         "source": svc.cfg.source.kind,
@@ -289,6 +399,9 @@ async def health(conn: Request) -> dict[str, Any]:
         "detector": svc.detector_name,
         "frames": svc.pipeline.frames_processed,
         "camera_id": svc.pipeline.camera_id,
+        "observations": counts["total"],
+        "pending": counts["pending"],
+        "vlm": svc.vlm_worker is not None,
     }
 
 

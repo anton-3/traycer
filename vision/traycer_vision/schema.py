@@ -41,3 +41,61 @@ class FrameObservation(BaseModel):
 # Classes that can contain food. A food box must sit inside one of these
 # (see config.yaml `containment`) or it is dropped as a false positive.
 CONTAINER_CLASSES: frozenset[str] = frozenset({"tray", "plate", "bowl"})
+
+
+# ---------------------------------------------------------------------------
+# Tray-level observations (one per tray, the hand-off to SpacetimeDB)
+# ---------------------------------------------------------------------------
+
+LeftoverLevel = Literal["none", "some", "most", "full"]
+ObservationStatus = Literal["pending", "accepted", "rejected"]
+Trigger = Literal["auto", "manual"]
+
+
+class FoodItem(BaseModel):
+    """One food detected on a tray, with a leftover estimate."""
+    cls: str = Field(..., description="Raw detector prompt, e.g. 'french fries'")
+    display: str = Field(..., description="Short label shown in UI, e.g. 'fries'")
+    conf: float = Field(..., ge=0.0, le=1.0)
+    track_id: int | None = None
+    bbox: list[float] = Field(..., min_length=4, max_length=4, description="Normalized frame coords")
+    area_frac: float = Field(..., ge=0.0, le=1.0, description="Food box area / frame area")
+    container_cls: str | None = Field(None, description="plate/bowl/tray the food sits in")
+    container_area_ratio: float | None = Field(None, description="Food box area / container box area")
+    leftover_frac: float | None = Field(None, ge=0.0, le=1.0, description="Estimated fraction of a full portion left")
+    leftover_level: LeftoverLevel | None = None
+    est_mass_g: float | None = Field(None, description="leftover_frac * configured full-portion grams; an estimate")
+    method: str = Field("box-area", description="How leftover_frac was produced: box-area | vlm")
+
+
+class VlmFoodEstimate(BaseModel):
+    name: str
+    leftover_fraction: float = Field(..., ge=0.0, le=1.0)
+    est_mass_g: float | None = None
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    notes: str | None = None
+
+
+class VlmEstimate(BaseModel):
+    provider: str
+    model: str
+    latency_ms: float
+    items: list[VlmFoodEstimate] = Field(default_factory=list)
+    summary: str | None = None
+    error: str | None = None
+
+
+class TrayObservation(BaseModel):
+    """Emitted once per tray track once it is stable (or on manual capture)."""
+    id: str
+    tray_track_id: int | None
+    ts: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="milliseconds"))
+    camera_id: str = "phone-1"
+    source: SourceKind = "live"
+    frame_id: int
+    bbox: list[float] = Field(..., min_length=4, max_length=4, description="Tray box, normalized; whole frame if no tray")
+    foods: list[FoodItem] = Field(default_factory=list)
+    snapshot_path: str | None = Field(None, description="Local path of the JPEG crop; served at /observations/{id}/snapshot.jpg")
+    trigger: Trigger = "auto"
+    status: ObservationStatus = "pending"
+    vlm: VlmEstimate | None = Field(None, description="Filled asynchronously when the VLM is enabled")
