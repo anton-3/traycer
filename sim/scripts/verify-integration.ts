@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { validateConfig, fallback } from '@traycer/sim-core';
+import { loadEnvironment } from '../src/environment';
+import { connect, subscribe, bootstrapOperator } from '../src/connection';
+import { wireAction } from '../src/llm';
+import { Service } from '../src/service';
+loadEnvironment();
+const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+async function until(check:()=>boolean,ms=20000){const end=Date.now()+ms;while(!check()){if(Date.now()>end)throw Error('Integration wait timed out');await sleep(50);}}
+const runId=`integration-${randomUUID().slice(0,8)}`,epoch=randomUUID(),conn=await connect();
+await bootstrapOperator(conn);await subscribe(conn,runId,true);
+const config=validateConfig({population:1,socialProbability:0,requestMs:100,jobMs:1000});
+const viewer=await connect({observer:true});
+try{
+  await subscribe(viewer,runId,true);assert.equal([...viewer.db.workerJobs.iter()].length,0);assert.equal([...viewer.db.workerAttempts.iter()].length,0);
+  await assert.rejects(viewer.reducers.createRun({runId:'unauthorized-test',configJson:JSON.stringify(config)}),/grant required/);
+  await conn.reducers.createRun({runId,configJson:JSON.stringify(config)});
+  await assert.rejects(viewer.reducers.controlRun({runId,command:'resume',value:0}),/grant required/);
+  await conn.reducers.registerWorker({runId,epoch});await conn.reducers.controlRun({runId,command:'speed',value:8});await conn.reducers.controlRun({runId,command:'resume',value:0});
+  await until(()=>[...conn.db.workerJobs.iter()].some(j=>j.runId===runId));
+  const initial=[...conn.db.workerJobs.iter()].find(j=>j.runId===runId)!;
+  const claims=await Promise.allSettled([1,2].map(()=>conn.reducers.claimDecision({runId,epoch,jobId:initial.id})));
+  assert.equal(claims.filter(c=>c.status==='fulfilled').length,1);
+  const j=conn.db.workerJobs.id.find(initial.id)!;
+  const action=wireAction(fallback(JSON.parse(j.contextJson)));
+  const args={runId,epoch,jobId:j.id,generation:j.generation,action,source:'model'};
+  await assert.rejects(conn.reducers.submitDecision({...args,generation:j.generation+1}),/mismatch/);
+  const attempt={runId,epoch,attemptId:randomUUID(),jobId:j.id,tokens:7,latencyMs:1,status:'fixture',model:'fixture',requestId:'fixture',estimated:false};
+  await conn.reducers.recordAttempt(attempt);await conn.reducers.recordAttempt(attempt);
+  assert.equal(JSON.parse(conn.db.run.runId.find(runId)!.metricsJson).tokens,7);
+  await conn.reducers.controlRun({runId,command:'pause',value:0});const time=conn.db.run.runId.find(runId)!.time;
+  await conn.reducers.submitDecision(args);assert.equal(conn.db.workerJobs.id.find(j.id)!.status,'ready');await sleep(650);
+  assert.equal(conn.db.run.runId.find(runId)!.time,time);
+  await conn.reducers.controlRun({runId,command:'resume',value:0});await until(()=>!conn.db.workerJobs.id.find(j.id));
+  await conn.reducers.submitDecision(args);assert.equal(JSON.parse(conn.db.run.runId.find(runId)!.metricsJson).modelDecisions,1);
+  await until(()=>[...conn.db.workerJobs.iter()].some(j=>j.runId===runId&&j.status==='pending'));
+  const timed=[...conn.db.workerJobs.iter()].find(j=>j.runId===runId&&j.status==='pending')!;await conn.reducers.claimDecision({runId,epoch,jobId:timed.id});
+  await until(()=>JSON.parse(conn.db.run.runId.find(runId)!.metricsJson).fallbackDecisions>0);
+  await conn.reducers.controlRun({runId,command:'pause',value:0});await conn.reducers.releaseWorker({runId,epoch});
+  const service=new Service(conn,runId,config,true);await service.start();await service.conn.reducers.controlRun({runId,command:'pause',value:0});service.conn.disconnect();
+  await until(()=>service.conn!==conn&&service.conn.isActive);assert.equal(service.conn.db.run.runId.find(runId)!.status,'paused');
+  await service.conn.reducers.controlRun({runId,command:'resume',value:0});await until(()=>JSON.parse(service.conn.db.run.runId.find(runId)!.metricsJson).exited>=2,30000);
+  await service.stop();service.conn.disconnect();console.log(JSON.stringify({verified:runId,authorization:true,claimRace:true,usageIdempotency:true,pauseBuffer:true,submitIdempotency:true,staleFence:true,watchdog:true,reconnect:true,replacement:true}));
+}finally{viewer.disconnect();if(conn.isActive){await conn.reducers.controlRun({runId,command:'pause',value:0}).catch(()=>{});conn.disconnect();}}

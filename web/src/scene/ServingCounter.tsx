@@ -14,6 +14,7 @@ export function ServingCounter({ layout, stations }: { layout: Layout; stations:
   const cx = (counter.minX + counter.maxX) / 2
   const cz = (counter.minZ + counter.maxZ) / 2
   const top = counter.height
+  const panLength=Math.min(PAN_LENGTH,stations.length>1?Math.abs(stations[0].z-stations[1].z)*.8:PAN_LENGTH)
 
   return (
     <group>
@@ -45,16 +46,16 @@ export function ServingCounter({ layout, stations }: { layout: Layout; stations:
         return (
           <group key={station.foodId} position={[cx - 0.05, top + 0.06, station.z]}>
             <mesh>
-              <boxGeometry args={[width * 0.62, 0.1, PAN_LENGTH]} />
+              <boxGeometry args={[width * 0.62, 0.1, panLength]} />
               <meshStandardMaterial color={THEME.steelDark} metalness={0.4} roughness={0.4} />
             </mesh>
             <mesh position={[0, 0.05, 0]}>
-              <boxGeometry args={[width * 0.52, 0.1, PAN_LENGTH - 0.16]} />
+              <boxGeometry args={[width * 0.52, 0.1, Math.max(.1,panLength - 0.16)]} />
               <meshStandardMaterial color={food.color} roughness={0.8} />
             </mesh>
             {/* A few lumps so the pan reads as food, not paint. */}
             {Array.from({ length: 7 }, (_, i) => (
-              <mesh key={i} position={[((i % 2) - 0.5) * 0.36, 0.1, ((i + 0.5) / 7 - 0.5) * (PAN_LENGTH - 0.4)]}>
+              <mesh key={i} position={[((i % 2) - 0.5) * 0.36, 0.1, ((i + 0.5) / 7 - 0.5) * Math.max(.1,panLength - 0.4)]}>
                 <sphereGeometry args={[0.13, 8, 6]} />
                 <meshStandardMaterial color={food.color} roughness={0.8} />
               </mesh>

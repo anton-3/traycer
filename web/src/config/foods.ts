@@ -28,6 +28,11 @@ export const FOODS: Food[] = [
 
 export const foodById = (id: string): Food => {
   const food = FOODS.find((f) => f.id === id)
-  if (!food) throw new Error(`Unknown food: ${id}`)
+  if (!food) return { id, name: id, wasteLabel: id, color: '#9da888', co2ePerKg: 0, featured: true }
   return food
+}
+
+/** Display metadata from a live configured menu; no invented emissions factors. */
+export function registerLiveFoods(items: { id: string; name: string }[]) {
+  for (const item of items) if (!FOODS.some(f => f.id === item.id)) FOODS.push({ id: item.id, name: item.name, wasteLabel: item.name, color: '#9da888', co2ePerKg: 0, featured: true })
 }

@@ -635,3 +635,12 @@ th.num {
     display: none;
   }
 }
+
+.speech-bubble { max-width: 200px; min-width: 110px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.95); color: #192033; font: 13px/1.35 system-ui; pointer-events: none; }
+.student-inspection { max-height: 55vh; overflow: auto; }
+.memory-log { max-height: 230px; overflow: auto; font-size: 11px; overflow-wrap: anywhere; padding-left: 22px; }
+.memory-log li { margin-bottom: 8px; }
+.connection-error { color: #ffd0b0; font-size: 12px; overflow-wrap: anywhere; }
+.scenario select { max-width: 100%; margin: 8px 0; background: #fff; color: #192033; border-radius: 6px; padding: 6px; }
+.scenario code { display: block; overflow-wrap: anywhere; user-select: all; }
+button:disabled { opacity: .5; cursor: default; }

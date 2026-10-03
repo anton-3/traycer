@@ -20,7 +20,7 @@ function SimDriver() {
   const sinceRefresh = useRef(0)
   useFrame((_, delta) => {
     const { source, playing, speed, refreshHud } = useSim.getState()
-    if (playing) source.advance(delta * speed)
+    if (playing || source.remote) source.advance(delta * speed)
     sinceRefresh.current += delta
     if (sinceRefresh.current >= HUD_REFRESH_SEC) {
       sinceRefresh.current = 0

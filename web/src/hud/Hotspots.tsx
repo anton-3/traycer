@@ -28,6 +28,7 @@ class HeatGrid {
   readonly rows: number
   readonly cells: Float32Array
   processed = 0
+  fingerprint = ''
 
   constructor(
     readonly source: SimulationSource,
@@ -54,11 +55,12 @@ class HeatGrid {
   /** Adds events that arrived since the last call. */
   update() {
     const events = this.source.wasteEvents
+    if(this.source.remote){const key=events.map(e=>`${e.time}:${e.foodId}:${e.grams}:${e.seat.x}:${e.seat.z}`).join('|');if(key===this.fingerprint)return;this.fingerprint=key;this.cells.fill(0);this.processed=0;}
     for (; this.processed < events.length; this.processed++) {
       const e = events[this.processed]
       // Waste shows up both where it was left uneaten and where it was binned.
       this.splat(e.seat, e.grams)
-      this.splat(e.bin, e.grams)
+      if(!this.source.remote)this.splat(e.bin, e.grams)
     }
   }
 }
@@ -134,6 +136,7 @@ export function Hotspots() {
         </div>
       </div>
       <canvas ref={canvasRef} width={width} height={height} />
+      {source.remote&&<p className="footnote">Recent returned waste by dining location; safety completions without a seat use the return location. Relative intensity, retained for one hour.</p>}
       <div className="map-labels">
         <span>Entrance</span>
         <span>Tray return</span>

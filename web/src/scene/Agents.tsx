@@ -1,4 +1,6 @@
 import { useFrame } from '@react-three/fiber'
+import { Html } from '@react-three/drei'
+import { RemoteSimulationSource } from '../data/remote'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { foodById } from '../config/foods'
@@ -7,7 +9,7 @@ import { useSim } from '../store'
 import { THEME } from './theme'
 
 const MAX_AGENTS = 128
-const MAX_FOODS_PER_TRAY = 6
+const MAX_FOODS_PER_TRAY = 12
 const SEATED_DROP = 0.2
 const TABLE_TOP = 0.82
 
@@ -49,7 +51,7 @@ function useHaloTexture() {
   }, [])
 }
 
-const isWalking = (a: Agent) => a.phase !== 'eating' && a.phase !== 'dumping' && a.path.length > 0
+const isWalking = (a: Agent) => (!a.serverId || a.activity === 'walking') && a.phase !== 'eating' && a.phase !== 'dumping' && a.path.length > 0
 
 /** Fraction of a serving still on the tray. Shrinks while the diner eats. */
 function remaining(agent: Agent, eatenFraction: number): number {
@@ -114,10 +116,11 @@ export function Agents() {
       const shown = Math.min(a.tray.length, MAX_FOODS_PER_TRAY)
       for (let k = 0; k < shown; k++) {
         const serving = a.tray[k]
-        const left = remaining(a, serving.eatenFraction)
+        const left = serving.remainingGrams !== undefined ? serving.remainingGrams / serving.servedGrams : remaining(a, serving.eatenFraction)
         if (left < 0.03) continue
-        const lx = ((k % 2) - 0.5) * 0.24
-        const lz = (Math.floor(k / 2) - (Math.ceil(shown / 2) - 1) / 2) * 0.17
+        const cols=shown>6?4:2
+        const lx = ((k % cols) - (cols-1)/2) * (shown>6?.12:.24)
+        const lz = (Math.floor(k / cols) - (Math.ceil(shown / cols) - 1) / 2) * .13
         const size = 0.35 + 0.65 * Math.sqrt(left)
         foodPosition.set(position.x + lx * cos + lz * sin, position.y + 0.035, position.z - lx * sin + lz * cos)
         matrix.compose(foodPosition, NO_ROTATION, scale.set(size, size, size))
@@ -139,12 +142,14 @@ export function Agents() {
     if (foods.current!.instanceColor) foods.current!.instanceColor.needsUpdate = true
   })
 
+  const selectStudent = useSim(s => s.selectStudent)
   return (
     <group>
-      <instancedMesh ref={bodies} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
+      <SpeechBubbles />
+      <instancedMesh onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={bodies} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
         <capsuleGeometry args={[0.26, 0.42, 6, 14]} />
       </instancedMesh>
-      <instancedMesh ref={heads} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
+      <instancedMesh onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={heads} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
         <sphereGeometry args={[0.25, 18, 14]} />
       </instancedMesh>
       <instancedMesh ref={halos} args={[haloGeometry, undefined, MAX_AGENTS]} frustumCulled={false}>
@@ -160,4 +165,14 @@ export function Agents() {
       </instancedMesh>
     </group>
   )
+}
+
+function SpeechBubbles() {
+  const source=useSim(s=>s.source)
+  useSim(s=>s.hud)
+  if(!(source instanceof RemoteSimulationSource))return null
+  return <group>{source.messages.filter(m=>source.time*1000>=m.started&&source.time*1000<m.ends).slice(-6).map(m=>{
+    const a=source.agents.find(a=>a.serverId===m.speaker)
+    return a?<Html key={m.id} position={[a.x,1.8,a.z]} center distanceFactor={30}><div className="speech-bubble">{m.text}</div></Html>:null
+  })}</group>
 }

@@ -18,11 +18,17 @@ export interface Serving {
   servedGrams: number
   /** Fraction of the portion this diner eats, decided when served. */
   eatenFraction: number
+  /** Authoritative remaining mass when subscribed to the agent service. */
+  remainingGrams?: number
 }
 
 export type Phase = 'entering' | 'queue' | 'toSeat' | 'eating' | 'toReturn' | 'dumping' | 'exiting'
 
 export interface Agent {
+  serverId?: string
+  activity?: string
+  explanation?: string
+  name?: string
   id: number
   color: string
   x: number

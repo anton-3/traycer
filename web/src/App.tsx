@@ -1,13 +1,16 @@
 import { AssumptionsDrawer } from './hud/AssumptionsDrawer'
 import { ConversationPanel } from './hud/ConversationPanel'
 import { Header } from './hud/Header'
-import { Hotspots } from './hud/Hotspots'
 import { ScenarioPanel } from './hud/ScenarioPanel'
 import { StatCards } from './hud/StatCards'
 import { WasteBreakdown } from './hud/WasteBreakdown'
 import { CafeteriaScene } from './scene/CafeteriaScene'
+import { LivePanel } from './hud/LivePanel'
+import { StudentPanel } from './hud/StudentPanel'
+import { useSim } from './store'
 
 export function App() {
+  const mode=useSim(s=>s.mode)
   return (
     <div className="app">
       <div className="stage">
@@ -16,7 +19,8 @@ export function App() {
       <div className="hud">
         <div className="hud-column left">
           <Header />
-          <ScenarioPanel />
+          <LivePanel />
+          {mode==='local'&&<ScenarioPanel />}
           <div className="spacer" />
           <WasteBreakdown />
         </div>
@@ -24,7 +28,7 @@ export function App() {
           <StatCards />
           <div className="spacer" />
           <ConversationPanel />
-          <Hotspots />
+          <StudentPanel />
         </div>
       </div>
       <AssumptionsDrawer />

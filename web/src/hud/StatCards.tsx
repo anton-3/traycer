@@ -24,6 +24,7 @@ function RateCard({ label, rate, swatch }: { label: string; rate: number; swatch
 
 export function StatCards() {
   const summary = useSim((s) => s.hud.summary)
+  const remote=useSim(s=>s.mode==='remote')
   const setShowAssumptions = useSim((s) => s.setShowAssumptions)
   return (
     <section className="cards">
@@ -32,7 +33,7 @@ export function StatCards() {
         return stats && <RateCard key={food.id} label={`${food.name} Wasted`} rate={stats.wasteRate} swatch={food.color} />
       })}
       <RateCard label="Overall Waste" rate={summary.wasteRate} swatch="#5b6478" />
-      <button className="panel card card-button" onClick={() => setShowAssumptions(true)} title="See how this is estimated">
+      {!remote&&<button className="panel card card-button" onClick={() => setShowAssumptions(true)} title="See how this is estimated">
         <span className="swatch" style={{ background: '#2f9e6e' }} />
         <div className="card-body">
           <div className="card-label">Est. Emissions</div>
@@ -41,7 +42,7 @@ export function StatCards() {
           </div>
         </div>
         <div className="card-foot">{kg(summary.wastedKg)} wasted. Assumptions</div>
-      </button>
+      </button>}
     </section>
   )
 }

@@ -7,6 +7,7 @@ import type { World } from '../sim/world'
  * mirrors runs stored in SpacetimeDB without touching scene or HUD code.
  */
 export interface SimulationSource {
+  readonly remote?: boolean
   readonly world: World
   readonly agents: readonly Agent[]
   /** Agent id per seat, or -1. Indexed like world.seats. */
@@ -19,6 +20,7 @@ export interface SimulationSource {
   readonly dinersRemaining: number
   /** Move the simulation forward. A remote-backed source can ignore this. */
   advance(simSeconds: number): void
+  dispose?(): void
 }
 
 /** Runs the engine in the browser. */

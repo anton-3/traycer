@@ -1,0 +1,37 @@
+{
+  "name": "@traycer/sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --import tsx src/cli.ts start",
+    "attach": "node --import tsx src/cli.ts attach",
+    "control": "node --import tsx src/cli.ts control",
+    "doctor": "node --import tsx src/cli.ts doctor",
+    "grant": "node --import tsx src/cli.ts grant",
+    "probe:model": "node --import tsx scripts/probe-model.ts",
+    "replay": "node --import tsx src/cli.ts replay",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:build": "spacetime build --module-path spacetimedb",
+    "db:generate": "spacetime generate --module-path spacetimedb --lang typescript --out-dir src/module_bindings --yes",
+    "db:publish": "node --import tsx scripts/publish.ts",
+    "test:integration": "node --import tsx scripts/verify-integration.ts",
+    "report": "node --import tsx scripts/report-run.ts"
+  },
+  "dependencies": {
+    "@traycer/sim-core": "0.1.0",
+    "spacetimedb": "2.10.2",
+    "openai": "^6.0.0",
+    "zod": "^4.0.0",
+    "ink": "^6.0.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "tsx": "^4.20.0",
+    "vitest": "^3.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0"
+  }
+}

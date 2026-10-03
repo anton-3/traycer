@@ -5,6 +5,7 @@ import { AGENT_COLORS, SIM_PARAMS } from './config/sim'
 import { LocalSimulationSource, type SimulationSource } from './data/source'
 import { runToCompletion, type SimConfig } from './sim/engine'
 import { summarize, type Summary } from './sim/metrics'
+import { RemoteSimulationSource } from './data/remote'
 
 /** What the HUD shows. Refreshed a few times a second, not every frame. */
 export interface HudSnapshot {
@@ -18,6 +19,15 @@ export interface HudSnapshot {
 }
 
 interface SimState {
+  mode: 'local' | 'remote'
+  remoteStatus: string
+  remoteAllowed: boolean
+  remoteError: string
+  selectedStudentId: number | null
+  connectLive(): void
+  useLocal(): void
+  setRemoteRun(runId: string): void
+  selectStudent(id: number | null): void
   menuId: string
   seed: number
   speed: number
@@ -65,9 +75,9 @@ function snapshot(source: SimulationSource): HudSnapshot {
     tableOccupancy[seat.tableId] = (tableOccupancy[seat.tableId] ?? 0) + 1
   })
   return {
-    clockLabel: formatClock(source.time),
+    clockLabel: formatClock(source.remote ? source.time / SIM_PARAMS.clockSecondsPerSimSecond : source.time),
     finished: source.finished,
-    summary: summarize(source.stats),
+    summary: source.remote ? { ...summarize(source.stats), co2eKg: 0, foods: summarize(source.stats).foods.map(f => ({...f, co2eKg: 0})) } : summarize(source.stats),
     dinersInside: source.agents.length,
     wasteEventCount: source.wasteEvents.length,
     tableOccupancy,
@@ -87,22 +97,39 @@ function compareMenus(seed: number): Record<string, Summary> {
 
 export const useSim = create<SimState>((set, get) => {
   const start = (menuId: string, seed: number) => {
+    get().source?.dispose?.()
     const source = new LocalSimulationSource(configFor(menuId, seed))
     const cached = comparisonCache.get(seed) ?? null
-    set({ menuId, seed, source, hud: snapshot(source), playing: true, selectedTableId: null, comparison: cached })
+    set({ mode: 'local', remoteStatus: 'offline demo', remoteError: '', menuId, seed, source, hud: snapshot(source), playing: true, selectedTableId: null, selectedStudentId: null, comparison: cached })
     // The headless runs take a moment, so let the new scene paint first.
     if (!cached) {
       setTimeout(() => {
         const comparison = compareMenus(seed)
-        if (get().seed === seed) set({ comparison })
+        if (get().mode === 'local' && get().seed === seed) set({ comparison })
       }, 50)
     }
   }
 
-  const initialSource = new LocalSimulationSource(configFor(MENUS[0].id, SIM_PARAMS.defaultSeed))
-  setTimeout(() => set({ comparison: compareMenus(SIM_PARAMS.defaultSeed) }), 50)
+  const live = () => {
+    const source = new RemoteSimulationSource(() => {
+      if (get().source === source) set({ hud: snapshot(source), playing: source.status === 'running' || source.status === 'draining', speed: source.speed, seed: source.config?.seed??get().seed, remoteStatus: source.status, remoteAllowed: source.allowed, remoteError: source.error || source.controlError })
+    })
+    return source
+  }
+  const remoteControl = (command: string, value = 0) => {
+    const source = get().source
+    if (source instanceof RemoteSimulationSource) void source.control(command, value).catch(e => set({remoteError: e.message}))
+  }
+  const initialMode = import.meta.env.VITE_SIM_MODE === 'local' ? 'local' : 'remote'
+  const initialSource = initialMode === 'remote' ? live() : new LocalSimulationSource(configFor(MENUS[0].id, SIM_PARAMS.defaultSeed))
+  if (initialMode === 'local') setTimeout(() => set({ comparison: compareMenus(SIM_PARAMS.defaultSeed) }), 50)
 
   return {
+    mode: initialMode, remoteStatus: 'connecting', remoteAllowed: false, remoteError: '', selectedStudentId: null,
+    connectLive: () => { get().source.dispose?.(); const source = live(); set({mode: 'remote', source, hud: snapshot(source), comparison: null, playing: false, selectedTableId: null, selectedStudentId: null}) },
+    useLocal: () => start(MENUS[0].id, get().seed),
+    setRemoteRun: (id) => { const source=get().source; if(source instanceof RemoteSimulationSource){source.selectRun(id);set({selectedTableId:null,selectedStudentId:null})} },
+    selectStudent: (selectedStudentId) => set({selectedStudentId,selectedTableId:null}),
     menuId: MENUS[0].id,
     seed: SIM_PARAMS.defaultSeed,
     speed: 1,
@@ -116,9 +143,9 @@ export const useSim = create<SimState>((set, get) => {
     setMenu: (menuId) => start(menuId, get().seed),
     setSeed: (seed) => start(get().menuId, seed),
     restart: () => start(get().menuId, get().seed),
-    togglePlaying: () => set((s) => ({ playing: !s.playing })),
-    setSpeed: (speed) => set({ speed }),
-    selectTable: (selectedTableId) => set({ selectedTableId }),
+    togglePlaying: () => { if(get().mode === 'remote') remoteControl(get().playing ? 'pause' : 'resume'); else set((s) => ({ playing: !s.playing })) },
+    setSpeed: (speed) => { if(get().mode === 'remote') remoteControl('speed', speed); else set({ speed }) },
+    selectTable: (selectedTableId) => set({ selectedTableId, selectedStudentId: null }),
     setShowAssumptions: (showAssumptions) => set({ showAssumptions }),
     refreshHud: () => set({ hud: snapshot(get().source) }),
   }
