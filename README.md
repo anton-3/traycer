@@ -1,78 +1,81 @@
-# Traycer Relay chef
+# Traycer
 
-**Gordon Ramsay** is a fictional AI chef character on Relay:
-https://go.relayapp.im/@gordon_ramsay
+Traycer explores food waste in a cafeteria: detect leftovers on trays, inspect waste, and watch simulated students choose food, eat, talk, and return their trays.
 
-The profile uses `output/imagegen/character-profile-final.png`. Its text
-replies use the OpenAI Responses API with `gpt-4.1-mini` and the persona in
-`persona.txt`. Credentials live in `.env`, excluded from Git. Change
-`OPENAI_MODEL` to select another model available to your OpenAI project.
+## Components
 
-## Run
+- [Web dashboard](web/README.md): React and Three.js cafeteria, student inspection, conversations, and waste totals. Reads live SpacetimeDB state by default; includes an offline demo.
+- [Agent simulation](sim/README.md): Node workers call OpenAI for individual student decisions. SpacetimeDB owns the world and advances it on scheduled ticks. Shared rules live in `packages/sim-core/`.
+- [Vision service](vision/README.md): Python camera ingestion, food detection, tray tracking, and optional vision-model estimates. Includes a viewer and observation review API.
+- Relay chef: fictional Gordon Ramsay character for text, voice, and video calls, implemented in `agent.py` and `call.py`.
 
-Install dependencies with `uv sync`, then run `uv run agent.py`. Only one
-instance can run at a time. The active process keeps running while this
-computer is awake and connected; it is not a cloud deployment.
+The simulation, vision service, and Relay chef run separately. Camera observations and chef tools are not connected to the simulation. Simulated behavior and estimated food mass are not measurements of real diners.
 
-To start in the background:
+## Setup
+
+Use Node.js 24, SpacetimeDB CLI 2.10.2, pnpm, uv, and Python 3.13. Relay video calls also need ffmpeg.
 
 ```sh
-mkdir -p .runtime
-nohup .venv/bin/python -u agent.py > .runtime/agent.log 2>&1 &
+npm ci
+pnpm --dir web install --frozen-lockfile
+uv sync
+(cd vision && uv sync)
 ```
 
-Read `.runtime/agent.log` to check connection and reply status. The PID is
-in `.runtime/agent.pid`; stop that process before restarting. The owner
-greeting is sent once, with its delivery state in `.runtime/owner.json`.
+Create a root `.env` using `.env.example` as a reference. Set `OPENAI_API_KEY` for the simulation, plus Relay and ElevenLabs credentials if using the chef. Keep credentials out of Git and browser environment variables. Simulation commands load the root `.env`; vision uses `vision/.env`.
 
-Tests: `.venv/bin/python -m unittest discover -v`.
+## Run the simulation and dashboard
 
-## Calls
+Local database, in separate terminals from the repository root:
 
-People can voice or video call Gordon from Relay. The same process answers:
-`agent.py` spawns one Pipecat pipeline per ringing `call.created` event
-(`call.py`). On a call the caller's speech goes through ElevenLabs Scribe,
-OpenAI Responses answers with the persona plus spoken-call rules, and
-ElevenLabs `eleven_v4_turbo` speaks it with the "George" voice. The agent's
-camera shows `output/video/talking-loop.mp4` while it speaks and
-`output/video/listening-loop.mp4` otherwise, 720x1280 at 15 fps, through two
-looping ffmpeg readers, so `ffmpeg` must be on the PATH.
+```sh
+npm run db:start --workspace @traycer/sim
+```
 
-`OPENAI_CALL_MODEL` selects the brain on calls (default `OPENAI_MODEL`);
-`ELEVENLABS_VOICE_ID` selects another voice. `eleven_v4_turbo` is not
-accepted by ElevenLabs' text-to-speech WebSocket endpoint, so the HTTP
-streaming service carries it.
+```sh
+SPACETIMEDB_URI=ws://127.0.0.1:3100 npm run db:publish --workspace @traycer/sim
+SPACETIMEDB_URI=ws://127.0.0.1:3100 OPENAI_MODEL=gpt-6-luna npm run start --workspace @traycer/sim -- --run cafeteria --population 20
+```
 
-Turn-taking: the caller is muted until the greeting has been heard in full,
-interrupting Gordon takes two transcribed words (a burst of sound does not),
-and a pause closes the caller's turn after at most 2 seconds of silence when
-the end-of-turn model is unsure (`TURN_SILENCE_SECS` in `call.py`).
+```sh
+VITE_SPACETIMEDB_URI=ws://127.0.0.1:3100 pnpm --dir web dev
+```
 
-Every call writes a trace to `.runtime/agent.log`: `Call <id> ...` lines mark
-who is speaking, what the caller said, and, every five seconds, the Relay
-SDK's media summary (connection states, audio and video packets each way,
-whether the caller's phone is receiving the agent's audio and video). Read it
-with `grep "Call <id>" .runtime/agent.log` when a call is silent or black.
-Relay's `call.ended` event stops an answer in progress, so a declined ring
-does not leave a pipeline trying to join a room that is gone.
+For Maincloud, skip the local server and use:
 
-To ring the owner once after a restart: `.venv/bin/python call_owner.py`.
-Only run it when the owner asked to be called; the agent never places calls
-by itself.
+```sh
+SPACETIMEDB_URI=wss://maincloud.spacetimedb.com npm run db:publish --workspace @traycer/sim
+SPACETIMEDB_URI=wss://maincloud.spacetimedb.com OPENAI_MODEL=gpt-6-luna npm run start --workspace @traycer/sim -- --run cafeteria --population 20
+```
 
-## Behavior
+```sh
+VITE_SPACETIMEDB_URI=wss://maincloud.spacetimedb.com pnpm --dir web dev
+```
 
-Replies are brief, blunt, funny, and practical, with British chef phrasing
-and occasional profanity. The character is identified as fictional AI in
-its Contact Card and introduction. It never claims to be the real person.
+Open http://localhost:5183. The database name defaults to `traycer-agent-sim`. Publishing requires `spacetime login` with an authorized identity. Maincloud hosts the database; the Node worker still runs on your machine. See [simulation instructions](sim/README.md) for controls and browser permissions.
 
-Each chat has its own durable history. Incoming events are saved before
-acknowledgement; prepared replies and stable send keys protect against
-duplicates on retries. Group messages require a mention or addressing Gordon.
+## Run vision and Relay
 
-This version supports text chat and voice or video calls. Traycer camera
-data, dashboard tools, and supplier search are not connected yet. The agent
-does not read the caller's camera.
+Vision viewer on http://localhost:8000:
 
-References: [Relay skill](/Users/aslanwang/.agents/skills/relay/SKILL.md),
-[OpenAI Python SDK](https://developers.openai.com/api/docs/libraries).
+```sh
+(cd vision && uv run python -m traycer_vision.server)
+```
+
+Relay chef:
+
+```sh
+uv run agent.py
+```
+
+Only one chef process can run at a time. It saves chat history and delivery state under `.runtime/`. Calls use ElevenLabs transcription and speech, OpenAI responses, and listening/talking video loops in `output/video/`. `OPENAI_MODEL` defaults to `gpt-4.1-mini` for the chef; `OPENAI_CALL_MODEL` and `ELEVENLABS_VOICE_ID` override call settings. The simulation commands above explicitly select `gpt-6-luna`.
+
+## Checks
+
+```sh
+npm run test:sim
+npm run typecheck:sim
+pnpm --dir web test
+pnpm --dir web build
+uv run python -m unittest discover -v
+```

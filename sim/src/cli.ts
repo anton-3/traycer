@@ -13,7 +13,9 @@ import { Tui } from './tui';
 import { readRecording } from './archive';
 
 loadEnvironment();
-const {values,positionals}=parseArgs({allowPositionals:true,options:{population:{type:'string'},config:{type:'string'},run:{type:'string'},headless:{type:'boolean'},fake:{type:'boolean'},duration:{type:'string'},visits:{type:'string'},speed:{type:'string'},bootstrap:{type:'boolean'},value:{type:'string'},observer:{type:'boolean'},identity:{type:'string'}}});
+const {values,positionals}=parseArgs({allowPositionals:true,options:{population:{type:'string'},config:{type:'string'},run:{type:'string'},headless:{type:'boolean'},fake:{type:'boolean'},duration:{type:'string'},visits:{type:'string'},speed:{type:'string'},bootstrap:{type:'boolean'},value:{type:'string'},observer:{type:'boolean'},identity:{type:'string'},uri:{type:'string'},database:{type:'string'}}});
+if(values.uri)process.env.SPACETIMEDB_URI=values.uri;
+if(values.database)process.env.SPACETIMEDB_DATABASE=values.database;
 const command=positionals[0]??'start';
 async function main(){
   if(command==='grant'){if(!values.identity||!/^[a-fA-F0-9]{64}$/.test(values.identity))throw Error('--identity must be a 64-digit hexadecimal SpacetimeDB identity');const s=settings();execFileSync('spacetime',['call',s.database,'grant_operator',JSON.stringify(values.identity),'--server',s.uri.replace(/^ws:/,'http:').replace(/^wss:/,'https:'),'--no-config'],{stdio:'inherit'});return;}

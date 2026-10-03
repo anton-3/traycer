@@ -17,7 +17,8 @@
     "db:generate": "spacetime generate --module-path spacetimedb --lang typescript --out-dir src/module_bindings --yes",
     "db:publish": "node --import tsx scripts/publish.ts",
     "test:integration": "node --import tsx scripts/verify-integration.ts",
-    "report": "node --import tsx scripts/report-run.ts"
+    "report": "node --import tsx scripts/report-run.ts",
+    "db:start": "spacetime start --listen-addr 127.0.0.1:3100 --data-dir .runtime/database --non-interactive"
   },
   "dependencies": {
     "@traycer/sim-core": "0.1.0",

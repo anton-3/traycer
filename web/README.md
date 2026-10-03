@@ -1,73 +1,60 @@
 # Traycer web
 
-Frontend for Traycer. Right now it contains the cafeteria service simulation
-(tab 3 in `PLAN.md`): a 3D cafeteria where simulated diners queue, eat, and
-return their trays, with a live waste dashboard on top.
+React and Three.js dashboard for the cafeteria simulation. It shows students moving, collecting food, eating, talking, and returning trays, with live waste totals and student inspection.
 
-There is no backend. All data on screen is simulated in the browser and
-labeled as such.
+Live mode reads SpacetimeDB state by default. The browser interpolates movement for rendering; the database and Node worker control behavior. An offline demo uses a separate deterministic browser engine with fixed dialogue and assumed consumption.
 
-## Run
+## Setup
+
+From the repository root:
 
 ```sh
-pnpm install
-pnpm dev        # http://localhost:5183
-pnpm test       # simulation engine tests
-pnpm build      # typecheck + production build
+npm ci
+pnpm --dir web install --frozen-lockfile
 ```
 
-## What is on screen
+The frontend imports generated bindings from `sim/src/module_bindings/` and shared code from `packages/sim-core/`. See [simulation setup](../sim/README.md) to publish the database and start a worker.
 
-- Diners enter, queue at the serving counter, sit, eat, and empty their tray
-  at the return station. Food on each tray shrinks as it is eaten.
-- Stat cards, waste breakdown, and estimated emissions update as trays are
-  returned. Percentages are wasted mass over served mass on returned trays.
-- The hotspot map shows where waste was left (tables) and binned (station).
-- Menu Scenario switches between the baseline and proposed menus and shows
-  full-service totals for both on the same seed, so the live run always ends
-  on the numbers in that table.
-- Clicking a table opens a transcript of what its diners say about the food.
-  Audio is a disabled placeholder for ElevenLabs.
-- "Assumptions" lists every input behind the numbers.
-- Drag to orbit, scroll to zoom, right-drag to pan.
+## Local SpacetimeDB
 
-## Layout of the code
+```sh
+VITE_SPACETIMEDB_URI=ws://127.0.0.1:3100 pnpm --dir web dev
+```
 
-| Path | What it is | Depends on |
-| --- | --- | --- |
-| `src/config/` | Everything tunable: floor plan, foods, menus, behavior parameters, dialogue lines. | nothing |
-| `src/sim/` | The simulation engine. Pure TypeScript, no React or three.js. Deterministic for a given seed. | `config` |
-| `src/data/source.ts` | `SimulationSource`, the only interface the UI reads simulation state through. | `sim` |
-| `src/store.ts` | UI state (menu, seed, speed, selection) and the HUD snapshot. | `data`, `sim` |
-| `src/scene/` | The 3D cafeteria, built from the layout config. | `store`, `config` |
-| `src/hud/` | The DOM panels over the scene. | `store`, `config` |
+## Maincloud SpacetimeDB
 
-## Changing things
+```sh
+VITE_SPACETIMEDB_URI=wss://maincloud.spacetimedb.com pnpm --dir web dev
+```
 
-- **Move or add tables, planters, the counter, the door:** edit
-  `src/config/layout.ts`. The scene, the pathfinding grid, and the minimap all
-  follow. `pnpm test` checks that every seat is still reachable.
-- **Add a food:** add it to `src/config/foods.ts` and to each menu in
-  `src/config/menus.ts`. It gets a serving station, a bin, a breakdown row,
-  and (if `featured`) a stat card.
-- **Change the proposed menu or add a third scenario:** edit `MENUS` in
-  `src/config/menus.ts`.
-- **Tune diner behavior:** `src/config/sim.ts` for timings, `menus.ts` for
-  take rates and how much gets eaten.
-- **Restyle the scene:** colors are in `src/scene/theme.ts`, panel styles in
-  `src/styles.css`.
-- **Connect a backend:** write another `SimulationSource` (for example one
-  that subscribes to SpacetimeDB) and construct it in `src/store.ts` in place
-  of `LocalSimulationSource`. Scene and HUD code do not change.
-- **Add audio:** `src/hud/ConversationPanel.tsx` has the disabled button and
-  `src/sim/conversation.ts` produces the lines to voice.
+Open http://localhost:5183. Use `?run=cafeteria` to select a specific run, or select one in the Live panel. Both modes use `traycer-agent-sim` unless `VITE_SPACETIMEDB_DATABASE` is set. `VITE_SIM_RUN` also selects a run. Restart Vite after changing environment settings.
 
-In dev, `window.traycer.useSim` exposes the store in the browser console.
+When opened on localhost, the dev server automatically grants the browser through your logged-in SpacetimeDB CLI identity. It uses the same `VITE_SPACETIMEDB_URI` and database as the browser. Set `VITE_AUTO_GRANT=false` to disable this. Hosted builds remain read-only until granted permission; the Live panel shows a manual command with the correct endpoint. Tokens are stored in browser local storage. Never put OpenAI or other service keys in `VITE_*` variables.
 
-## Known placeholders
+## Offline demo
 
-- Emissions factors in `foods.ts` are rough per-kg-of-retail-product values,
-  not a vetted source. `PLAN.md` lists choosing real factors as an open item.
-- Menu take rates and eaten fractions are illustrative, not fitted to data.
-- Dialogue lines are fixed templates, not generated.
-- Diners do not avoid each other while walking.
+```sh
+VITE_SIM_MODE=local pnpm --dir web dev
+```
+
+This needs neither SpacetimeDB nor OpenAI. Its menu comparison and emissions factors are illustrative. Live mode does not estimate emissions from the simulation.
+
+## Code
+
+- `src/data/remote.ts`: database subscriptions, reconnection, state projection, and interpolation.
+- `src/data/source.ts`: source interface and offline engine adapter.
+- `src/store.ts`: mode, run selection, controls, and dashboard state.
+- `src/scene/`: 3D cafeteria and students.
+- `src/hud/`: metrics, conversations, student details, and controls.
+- `src/config/` and `src/sim/`: offline demo configuration and rules.
+
+Camera observations, recipes, supplier search, and Relay calls are not connected to this dashboard. Conversation audio remains a placeholder.
+
+## Checks
+
+```sh
+pnpm --dir web test
+pnpm --dir web build
+```
+
+The dev server uses port 5183 and fails if it is occupied. Local SpacetimeDB uses port 3100. The separate vision viewer uses port 8000.

@@ -10,7 +10,7 @@ export function LivePanel(){
       <label>Run <select value={live.runId} onChange={e=>setRemoteRun(e.target.value)} aria-label="Simulation run"><option value="">Select run</option>{live.runs.map(r=><option key={r.id} value={r.id}>{r.id} · {r.status} · {r.active}/{r.target}</option>)}</select></label>
       <label>Student <select value={selectedStudentId??''} onChange={e=>selectStudent(e.target.value?Number(e.target.value):null)} aria-label="Inspect student"><option value="">Click or select a student</option>{live.agents.map(a=><option key={a.serverId} value={a.id}>{a.name} · {a.activity}</option>)}</select></label>
       {live.config&&<p className="footnote">Continuous {live.config.population}-student population. Each student chooses portions, eats in stages, and can talk to nearby students. Click a student to inspect.</p>}
-      {!remoteAllowed&&live.identity&&<details className="footnote"><summary>Enable operator controls</summary><p>An operator can grant this browser access using:</p><code>npm --prefix sim run grant -- --identity {live.identity}</code></details>}
+      {!remoteAllowed&&live.identity&&<details className="footnote"><summary>Enable operator controls</summary><p>{live.accessError||'Local development grants access automatically. For manual access, run:'}</p><code>npm --prefix sim run grant -- --uri {live.uri} --database {live.database} --identity {live.identity}</code></details>}
       {remoteError&&<p className="connection-error" role="alert">{remoteError}</p>}
     </>}
   </section>

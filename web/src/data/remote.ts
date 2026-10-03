@@ -10,6 +10,9 @@ import type { SimulationSource } from './source'
 
 export class RemoteSimulationSource implements SimulationSource {
   readonly remote=true
+  readonly uri=import.meta.env.VITE_SPACETIMEDB_URI??'ws://127.0.0.1:3100'
+  readonly database=import.meta.env.VITE_SPACETIMEDB_DATABASE??'traycer-agent-sim'
+  accessError=''
   world:World=buildWorld(LAYOUT,MENUS[0]);agents:Agent[]=[];seatOccupant:number[]=[];wasteEvents:WasteEvent[]=[];
   stats:SimStats={dinersEntered:0,traysReturned:0,byFood:{}};time=0;finished=false;dinersRemaining=0;
   status='connecting';connected=false;allowed=false;error='';controlError='';identity='';runId='';speed=1;
@@ -22,13 +25,23 @@ export class RemoteSimulationSource implements SimulationSource {
   private attempt=0;
   constructor(private changed:()=>void){this.poll=setInterval(()=>{this.hydrate();this.changed()},200);this.connect();}
   private connect(){
-    const uri=import.meta.env.VITE_SPACETIMEDB_URI??`ws://${location.hostname}:3100`,database=import.meta.env.VITE_SPACETIMEDB_DATABASE??'traycer-agent-sim';
+    const {uri,database}=this;
     const key=`traycer:identity:${uri}:${database}`,generation=++this.generation;
     let token:string|undefined;try{token=localStorage.getItem(key)??undefined}catch{/* storage may be disabled */}
     this.conn=DbConnection.builder().withUri(uri).withDatabaseName(database).withToken(token).onConnect((conn,identity,token)=>{
       if(this.disposed||generation!==this.generation){conn.disconnect();return}this.identity=identity.toHexString();try{localStorage.setItem(key,token)}catch{/* session identity still works */}
-      conn.subscriptionBuilder().onApplied(()=>{this.frames.clear();this.connected=true;this.error='';this.attempt=0;this.hydrate();this.changed()}).onError(ctx=>{this.error=String(ctx.event);this.changed()}).subscribe(['SELECT * FROM sim_run','SELECT * FROM sim_student','SELECT * FROM sim_inspection','SELECT * FROM sim_tray_item','SELECT * FROM sim_message','SELECT * FROM sim_waste_event','SELECT * FROM my_access']);
+      conn.subscriptionBuilder().onApplied(()=>{this.frames.clear();this.connected=true;this.error='';this.attempt=0;this.hydrate();this.changed();if(!this.allowed)void this.grantLocalAccess(generation)}).onError(ctx=>{this.error=String(ctx.event);this.changed()}).subscribe(['SELECT * FROM sim_run','SELECT * FROM sim_student','SELECT * FROM sim_inspection','SELECT * FROM sim_tray_item','SELECT * FROM sim_message','SELECT * FROM sim_waste_event','SELECT * FROM my_access']);
     }).onConnectError((_ctx,error)=>this.lost(error,generation)).onDisconnect((_ctx,error)=>this.lost(error,generation)).build();
+  }
+  private async grantLocalAccess(generation:number){
+    if(!import.meta.env.DEV||import.meta.env.VITE_AUTO_GRANT==='false')return;
+    try{
+      const response=await fetch('/__traycer/operator',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({identity:this.identity,uri:this.uri,database:this.database})});
+      const result=await response.json();if(!response.ok)throw Error(result.error??'Automatic access failed');
+      if(this.disposed||generation!==this.generation)return;
+      this.accessError='';this.hydrate();this.changed();
+    }catch(error){if(!this.disposed&&generation===this.generation){this.accessError=(error as Error).message;this.changed()}}
   }
   private lost(error:unknown,generation:number){if(this.disposed||generation!==this.generation)return;this.connected=false;this.status='disconnected';this.error=(error as Error)?.message??'Connection lost';this.changed();if(!this.reconnect)this.reconnect=setTimeout(()=>{this.reconnect=undefined;this.connect()},Math.min(10000,500*2**this.attempt++));}
   selectRun(id:string){this.requestedRun=id;this.runId='';this.controlError='';this.frames.clear();this.worldKey='';this.hydrate();this.changed()}
