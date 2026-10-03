@@ -1,4 +1,25 @@
-# Traycer Relay chef
+# Traycer
+
+## Repository layout
+
+- [`frontend/`](frontend/README.md): main website, including the live camera page and future dashboard pages
+- [`vision/`](vision/README.md): camera ingest, food detection, and HTTP/WebSocket APIs
+- Root Python files: Relay chef agent and voice/video calls
+
+## Run the website
+
+```sh
+python3 frontend/scripts/build.py
+cd vision
+uv sync
+uv run python -m traycer_vision.server
+```
+
+Open http://localhost:8000. The website is served by the vision service and connects
+to its camera and detection endpoints. Frontend sources and assets live in
+`frontend/`; rebuild after editing and refresh the browser.
+
+## Traycer Relay chef
 
 **Gordon Ramsay** is a fictional AI chef character on Relay:
 https://go.relayapp.im/@gordon_ramsay
