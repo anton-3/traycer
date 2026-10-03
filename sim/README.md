@@ -22,7 +22,7 @@ npm ci
 spacetime login
 ```
 
-Use Node.js 24 and SpacetimeDB CLI 2.10.2. Set `OPENAI_API_KEY` in the root `.env`. `sim/.env.example` lists simulation settings, but the loader reads the root `.env`, not `sim/.env`.
+Use Node.js 24 and SpacetimeDB CLI 2.10.2. Set `OPENAI_API_KEY` in the root `.env`. If it is unset, the simulation falls back to OpenRouter using `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`; `start` fails immediately if that model is unset or not in OpenRouter's model list. `sim/.env.example` lists simulation settings, but the loader reads the root `.env`, not `sim/.env`.
 
 Export settings in each terminal that runs simulation commands:
 
