@@ -1,15 +1,16 @@
 # Traycer
 
-Traycer explores food waste in a cafeteria: detect leftovers on trays, inspect waste, and watch simulated students choose food, eat, talk, and return their trays.
+Traycer is a food waste project with a live camera website, a cafeteria agent simulation, and a fictional chef on Relay.
 
-## Components
+## Project parts
 
-- [Web dashboard](web/README.md): React and Three.js cafeteria, student inspection, conversations, and waste totals. Reads live SpacetimeDB state by default; includes an offline demo.
-- [Agent simulation](sim/README.md): Node workers call OpenAI for individual student decisions. SpacetimeDB owns the world and advances it on scheduled ticks. Shared rules live in `packages/sim-core/`.
-- [Vision service](vision/README.md): Python camera ingestion, food detection, tray tracking, and optional vision-model estimates. Includes a viewer and observation review API.
-- Relay chef: fictional Gordon Ramsay character for text, voice, and video calls, implemented in `agent.py` and `call.py`.
+- [Website](frontend/README.md): camera feed, tray capture and review, waste dashboard, and a simulation page. The pages are served by the vision service.
+- [Agent simulation](sim/README.md): a separate 3D cafeteria app. Node workers ask OpenAI to make individual student decisions; SpacetimeDB stores and advances the world. Shared rules are in `packages/sim-core/`.
+- [Vision service](vision/README.md): Python camera ingest, food detection, tray tracking, and optional vision-model estimates.
+- [Web simulation app](web/README.md): React and Three.js live or offline simulation dashboard. The website's simulation page can load this app in an iframe.
+- Relay chef: the fictional Gordon Ramsay character implemented in `agent.py` and `call.py`.
 
-The simulation, vision service, and Relay chef run separately. Camera observations and chef tools are not connected to the simulation. Simulated behavior and estimated food mass are not measurements of real diners.
+These services run separately. Camera observations and Relay tools are not connected to the simulation. Simulated behavior and estimated food mass do not measure real diners or waste.
 
 ## Setup
 
@@ -22,57 +23,60 @@ uv sync
 (cd vision && uv sync)
 ```
 
-Create a root `.env` using `.env.example` as a reference. Set `OPENAI_API_KEY` for the simulation, plus Relay and ElevenLabs credentials if using the chef. Keep credentials out of Git and browser environment variables. Simulation commands load the root `.env`; vision uses `vision/.env`.
+Build the camera website:
 
-## Run the simulation and dashboard
+```sh
+python3 frontend/scripts/build.py
+```
 
-Local database, in separate terminals from the repository root:
+Put credentials in the root `.env`, based on `.env.example`. Set `OPENAI_API_KEY` for the simulation and the relevant Relay and ElevenLabs credentials for the chef. Vision-specific keys can go in `vision/.env`. Keep credentials out of Git and browser environment variables.
+
+## Run the camera website
+
+```sh
+(cd vision && uv run python -m traycer_vision.server)
+```
+
+Open http://localhost:8000. This serves the camera website and the vision API. See [website instructions](frontend/README.md) for the port 8010 proxy option.
+
+## Run the simulation
+
+Start local SpacetimeDB in one terminal:
 
 ```sh
 npm run db:start --workspace @traycer/sim
 ```
+
+Publish the module and start the worker in another terminal:
 
 ```sh
 SPACETIMEDB_URI=ws://127.0.0.1:3100 npm run db:publish --workspace @traycer/sim
 SPACETIMEDB_URI=ws://127.0.0.1:3100 OPENAI_MODEL=gpt-6-luna npm run start --workspace @traycer/sim -- --run cafeteria --population 20
 ```
 
+Start the simulation dashboard in a third terminal:
+
 ```sh
 VITE_SPACETIMEDB_URI=ws://127.0.0.1:3100 pnpm --dir web dev
 ```
 
-For Maincloud, skip the local server and use:
+For Maincloud, skip the local database and use `wss://maincloud.spacetimedb.com` for `SPACETIMEDB_URI` and `VITE_SPACETIMEDB_URI`. The Maincloud module is already published. Keep the Node worker running on your computer. Open http://localhost:5183/?run=cafeteria. The local website dev server grants browser access automatically through the logged-in SpacetimeDB CLI identity.
 
-```sh
-SPACETIMEDB_URI=wss://maincloud.spacetimedb.com npm run db:publish --workspace @traycer/sim
-SPACETIMEDB_URI=wss://maincloud.spacetimedb.com OPENAI_MODEL=gpt-6-luna npm run start --workspace @traycer/sim -- --run cafeteria --population 20
-```
+See [simulation instructions](sim/README.md) for database publishing, access, controls, and verification.
 
-```sh
-VITE_SPACETIMEDB_URI=wss://maincloud.spacetimedb.com pnpm --dir web dev
-```
-
-Open http://localhost:5183. The database name defaults to `traycer-agent-sim`. Publishing requires `spacetime login` with an authorized identity. Maincloud hosts the database; the Node worker still runs on your machine. See [simulation instructions](sim/README.md) for controls and browser permissions.
-
-## Run vision and Relay
-
-Vision viewer on http://localhost:8000:
-
-```sh
-(cd vision && uv run python -m traycer_vision.server)
-```
-
-Relay chef:
+## Run the Relay chef
 
 ```sh
 uv run agent.py
 ```
 
-Only one chef process can run at a time. It saves chat history and delivery state under `.runtime/`. Calls use ElevenLabs transcription and speech, OpenAI responses, and listening/talking video loops in `output/video/`. `OPENAI_MODEL` defaults to `gpt-4.1-mini` for the chef; `OPENAI_CALL_MODEL` and `ELEVENLABS_VOICE_ID` override call settings. The simulation commands above explicitly select `gpt-6-luna`.
+Only one instance can run at a time. The chef uses `gpt-4.1-mini` by default; calls also need ElevenLabs credentials and ffmpeg. The simulation commands above explicitly set `gpt-6-luna`.
 
 ## Checks
 
 ```sh
+node frontend/tests/live-camera.cjs
+node frontend/tests/dashboard.cjs
 npm run test:sim
 npm run typecheck:sim
 pnpm --dir web test

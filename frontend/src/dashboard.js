@@ -1,0 +1,325 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[ch]);
+
+  // Factors per kg as served. Sources are listed under "How these numbers are estimated".
+  const CO2E = { rice: 1.3, fries: 1.5, pasta: 1.0, chicken: 7.5, pizza: 3.5, salad: 0.7, bread: 1.0, sandwich: 3.5, cookie: 3.5, default: 3.5 };
+  const LANDFILL_PER_KG = 0.55;
+  const PRICE = { rice: 0.9, fries: 4, pasta: 1.3, chicken: 12.6, pizza: 6.5, salad: 9, bread: 4, default: 6 };
+  const WATER = { rice: 890, fries: 1080, pasta: 830, chicken: 5800, pizza: 1680, salad: 237, bread: 1608, default: 1000 };
+  const PORTION = { fries: 120, rice: 180, pasta: 200, chicken: 150, pizza: 140, salad: 90, bread: 50, sandwich: 180, cookie: 30, default: 120 };
+  const LEVEL_FRAC = { none: 0.05, some: 0.25, most: 0.6, full: 0.9 };
+  const COLORS = { rice: 'var(--f-rice)', fries: 'var(--f-fries)', pasta: 'var(--f-pasta)', chicken: 'var(--f-chicken)', pizza: 'var(--f-pizza)', salad: 'var(--f-salad)', bread: 'var(--f-bread)' };
+  const color = name => COLORS[name] || 'var(--f-other)';
+  const factor = (table, name) => table[name] ?? table.default;
+  const BIN_MS = 5 * 60 * 1000;
+  const SERVICE_MS = 90 * 60 * 1000;
+
+  // ---- aggregation (pure; exercised by tests/dashboard.cjs) ----
+  function foodGrams(food) {
+    if (Number.isFinite(food.est_mass_g)) return Math.max(0, food.est_mass_g);
+    const frac = Number.isFinite(food.leftover_frac) ? food.leftover_frac : LEVEL_FRAC[food.leftover_level];
+    return Number.isFinite(frac) ? frac * factor(PORTION, food.display) : 0;
+  }
+  function summarize(observations, options = {}) {
+    const counted = observations.filter(o => o.status !== 'rejected');
+    const pending = counted.filter(o => o.status === 'pending').length;
+    const byFood = {};
+    let grams = 0, co2e = 0, cost = 0, water = 0;
+    for (const o of counted) {
+      const seen = new Set();
+      for (const f of o.foods || []) {
+        const name = String(f.display || f.cls || 'other').toLowerCase();
+        const g = foodGrams(f);
+        const entry = byFood[name] || (byFood[name] = { name, grams: 0, trays: 0, leftover: 0 });
+        entry.grams += g;
+        if (!seen.has(name)) {
+          seen.add(name);
+          entry.trays += 1;
+          const frac = Number.isFinite(f.leftover_frac) ? f.leftover_frac : LEVEL_FRAC[f.leftover_level] ?? 0;
+          if (frac >= 0.5) entry.leftover += 1;
+        }
+        grams += g;
+        co2e += g / 1000 * factor(CO2E, name);
+        cost += g / 1000 * factor(PRICE, name);
+        water += g / 1000 * factor(WATER, name);
+      }
+    }
+    const times = counted.map(o => Date.parse(o.ts)).filter(Number.isFinite);
+    const start = options.serviceStart ?? (times.length ? Math.floor(Math.min(...times) / (15 * 60 * 1000)) * 15 * 60 * 1000 : null);
+    const bins = [];
+    if (start != null) {
+      const count = Math.max(1, Math.min(36, Math.ceil(((options.now ?? Date.now()) - start) / BIN_MS)));
+      for (let i = 0; i < count; i++) bins.push({ t: start + i * BIN_MS, grams: 0, byFood: {} });
+      for (const o of counted) {
+        const i = Math.floor((Date.parse(o.ts) - start) / BIN_MS);
+        if (i < 0 || i >= bins.length) continue;
+        for (const f of o.foods || []) {
+          const name = String(f.display || f.cls || 'other').toLowerCase();
+          const g = foodGrams(f);
+          bins[i].grams += g;
+          bins[i].byFood[name] = (bins[i].byFood[name] || 0) + g;
+        }
+      }
+    }
+    return {
+      trays: counted.length, pending, grams, co2e, landfill: grams / 1000 * LANDFILL_PER_KG, cost, water,
+      perTray: counted.length ? grams / counted.length : 0,
+      foods: Object.values(byFood).sort((a, b) => b.grams - a.grams || a.name.localeCompare(b.name)),
+      bins, start,
+    };
+  }
+
+  // ---- fixtures (shown only when the vision service cannot be reached) ----
+  function fixtures() {
+    // A service that started 73 minutes ago, so the last fixture tray lands in the current five-minute bin.
+    const base = new Date(Date.now() - 73 * 60000);
+    const at = (min, foods, status = 'accepted', id) => ({
+      id: id || 'fx' + min, ts: new Date(base.getTime() + min * 60000).toISOString(), status, trigger: 'auto', foods: foods.map(([display, g, frac]) => ({ cls: display, display, conf: 0.8, leftover_frac: frac, est_mass_g: g })),
+    });
+    const trays = [];
+    const menu = [[['rice', 95, 0.6], ['fries', 51, 0.45]], [['pasta', 49, 0.35], ['salad', 60, 0.7]], [['chicken', 55, 0.3], ['bread', 20, 0.4]], [['rice', 110, 0.7], ['salad', 40, 0.5]], [['fries', 70, 0.6]], [['pizza', 38, 0.25], ['salad', 85, 0.9]], [['pasta', 112, 0.6]], [['rice', 80, 0.5], ['chicken', 30, 0.2]], [['fries', 62, 0.55], ['rice', 60, 0.35]], [['salad', 64, 0.75], ['pasta', 96, 0.55]]];
+    for (let i = 0; i < 20; i++) trays.push(at(4 + i * 3.4 + (i % 3), menu[i % menu.length], i === 18 ? 'pending' : 'accepted', 'fx' + (i + 1)));
+    return trays;
+  }
+
+  // ---- rendering ----
+  const state = { observations: new Map(), fixture: false, health: null };
+  const fmtKg = g => g >= 1000 ? (g / 1000).toFixed(2) + ' kg' : Math.round(g) + ' g';
+  const hhmm = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const clock = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+  function sparkline(id, points) {
+    const svg = $(id);
+    const w = 92, h = 44;
+    if (!points.length || points.every(v => v === points[0])) { svg.innerHTML = `<path d="M2,${h - 6}H${w - 2}"/>`; return; }
+    const min = Math.min(...points), max = Math.max(...points), span = (max - min) || 1;
+    const xy = points.map((v, i) => [(i / (points.length - 1)) * (w - 6) + 3, h - 6 - ((v - min) / span) * (h - 14)]);
+    const d = xy.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    const last = xy[xy.length - 1];
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = `<path class="area" d="${d} V${h - 2} H${xy[0][0].toFixed(1)} Z"/><path d="${d}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3"/>`;
+  }
+  function renderKpis(s) {
+    $('kTrays').textContent = s.trays;
+    $('kTraysNote').textContent = s.pending ? `${s.pending} pending review` : 'This service';
+    $('kMass').innerHTML = s.grams >= 1000 ? `${(s.grams / 1000).toFixed(2)}<small>kg</small>` : `${Math.round(s.grams)}<small>g</small>`;
+    $('kMassNote').textContent = s.trays ? `${Math.round(s.perTray)} g per tray` : 'Estimated from the camera';
+    $('kCo2').innerHTML = `${(s.co2e + s.landfill).toFixed(1)}<small>kg</small>`;
+    $('kCost').textContent = '$' + s.cost.toFixed(2);
+    const bins = s.bins.slice(-12);
+    const grams = bins.map(b => b.grams);
+    let running = 0;
+    const trays = bins.map(b => { running += Object.keys(b.byFood).length ? 1 : 0; return running; });
+    sparkline('sTrays', trays);
+    sparkline('sMass', grams);
+    sparkline('sCo2', bins.map(b => Object.entries(b.byFood).reduce((sum, [n, g]) => sum + g / 1000 * (factor(CO2E, n) + LANDFILL_PER_KG), 0)));
+    sparkline('sCost', bins.map(b => Object.entries(b.byFood).reduce((sum, [n, g]) => sum + g / 1000 * factor(PRICE, n), 0)));
+    const deltas = state.fixture ? { kTraysDelta: ['▲ 2', ''], kMassDelta: ['▼ 12.4%', 'good'], kCo2Delta: ['▼ 9.8%', 'good'], kCostDelta: ['▼ 7.1%', 'good'] } : {};
+    for (const id of ['kTraysDelta', 'kMassDelta', 'kCo2Delta', 'kCostDelta']) {
+      const [text, cls] = deltas[id] || ['', ''];
+      $(id).textContent = text ? `${text} vs last service` : '';
+      $(id).className = 'delta num ' + cls;
+    }
+  }
+
+  function renderBins(s) {
+    const svg = $('bins');
+    $('binsEmpty').hidden = s.bins.length > 0 && s.trays > 0;
+    svg.innerHTML = '';
+    if (!s.bins.length) return;
+    const W = Math.max(320, svg.clientWidth || 800), H = Math.max(260, svg.clientHeight || 260), padL = 34, padT = 34, padB = 28, plot = H - padT - padB;
+    const prev = state.fixture ? s.bins.map((b, i) => b.grams * (0.9 + ((i * 7) % 5) / 10)) : null;
+    const maxV = Math.max(120, ...s.bins.map(b => b.grams), ...(prev || [])) * 1.15;
+    const slot = (W - padL) / s.bins.length, bw = Math.max(6, Math.min(22, slot * (prev ? 0.36 : 0.56)));
+    const nowIndex = s.bins.length - 1;
+    let out = '';
+    const steps = 3;
+    for (let i = 1; i <= steps; i++) {
+      const v = Math.round(maxV / steps * i / 10) * 10, y = padT + plot - v / maxV * plot;
+      out += `<line class="grid" x1="${padL}" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><text x="0" y="${(y + 4).toFixed(1)}">${v}</text>`;
+    }
+    const bar = (x, v, cls) => { const h = Math.max(1.5, v / maxV * plot), y = padT + plot - h, r = Math.min(4, bw / 2); return `<path class="${cls}" d="M${x.toFixed(1)},${(y + r).toFixed(1)}a${r},${r} 0 0 1 ${r},-${r}h${(bw - 2 * r).toFixed(1)}a${r},${r} 0 0 1 ${r},${r}V${padT + plot}H${x.toFixed(1)}Z"/>`; };
+    s.bins.forEach((b, i) => {
+      const x0 = padL + i * slot + (slot - (prev ? bw * 2 + 4 : bw)) / 2;
+      if (prev) out += bar(x0, prev[i], 'prev');
+      const x1 = prev ? x0 + bw + 4 : x0;
+      out += bar(x1, b.grams, i === nowIndex ? 'now' : 'cur');
+      if (i === nowIndex && b.grams > 0) { const cx = x1 + bw / 2, nearEdge = cx > W - 40; out += `<text class="now-label" x="${(nearEdge ? x1 + bw : cx).toFixed(1)}" y="${(padT + plot - b.grams / maxV * plot - 10).toFixed(1)}" text-anchor="${nearEdge ? 'end' : 'middle'}">${Math.round(b.grams)} g</text>`; }
+    });
+    out += `<line class="base" x1="${padL}" x2="${W}" y1="${padT + plot}" y2="${padT + plot}"/>`;
+    const every = s.bins.length > 12 ? 3 : s.bins.length > 6 ? 2 : 1;
+    s.bins.forEach((b, i) => { if (i % every === 0) out += `<text x="${(padL + i * slot + 2).toFixed(1)}" y="${H - 8}">${clock(b.t)}</text>`; });
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
+    svg.innerHTML = out;
+    $('legendPrev').hidden = !prev;
+    $('perTray').innerHTML = s.trays ? `${Math.round(s.perTray)}<small>g per tray</small>${state.fixture ? '<span class="delta">▼ 12%</span>' : ''}` : '—';
+  }
+
+  function renderFoods(s) {
+    const foods = s.foods.filter(f => f.grams > 0);
+    const total = foods.reduce((sum, f) => sum + f.grams, 0);
+    const svg = $('donut');
+    let out = '', start = -90;
+    const r = 78, cx = 95, cy = 95;
+    foods.forEach(f => {
+      const deg = f.grams / total * 360;
+      // Keep small slices visible without letting stroke caps overlap their neighbors.
+      const gap = Math.min(2, deg / 4);
+      const a0 = (start + gap / 2) * Math.PI / 180, a1 = (start + deg - gap / 2) * Math.PI / 180;
+      out += `<path d="M${(cx + r * Math.cos(a0)).toFixed(2)},${(cy + r * Math.sin(a0)).toFixed(2)}A${r},${r} 0 ${deg - gap > 180 ? 1 : 0},1 ${(cx + r * Math.cos(a1)).toFixed(2)},${(cy + r * Math.sin(a1)).toFixed(2)}" fill="none" stroke="${color(f.name)}" stroke-width="16" stroke-linecap="butt"/>`;
+      start += deg;
+    });
+    svg.innerHTML = foods.length === 1
+      ? `<circle cx="95" cy="95" r="78" fill="none" stroke="${color(foods[0].name)}" stroke-width="16"/>`
+      : total ? out : `<circle cx="95" cy="95" r="78" fill="none" stroke="var(--line)" stroke-width="16"/>`;
+    $('donutTotal').textContent = total ? fmtKg(total) : '—';
+    $('foodMeta').textContent = foods.length ? `${foods.length} ${foods.length === 1 ? 'food' : 'foods'}` : '';
+    $('foodRows').innerHTML = foods.slice(0, 7).map(f => `<div class="row"><i class="swatch round" style="--c:${color(f.name)}"></i><span class="name">${escape(f.name)}</span><small>${fmtKg(f.grams)} · ${Math.round(f.grams / total * 100)}%</small></div>`).join('') || '<div class="empty-note">No food identified yet.</div>';
+    const rated = foods.filter(f => f.trays).slice(0, 4);
+    $('rates').hidden = !rated.length;
+    $('rateRows').innerHTML = rated.map(f => `<div class="rate"><div class="rate-row"><span>${escape(f.name)}</span><small>${f.leftover} of ${s.trays}</small></div><div class="bar" aria-hidden="true"><span style="--c:${color(f.name)};width:${s.trays ? Math.round(f.leftover / s.trays * 100) : 0}%"></span></div></div>`).join('');
+  }
+
+  function renderTimeline(s, observations) {
+    const start = s.start ?? Date.now();
+    const end = start + SERVICE_MS, now = Math.min(Date.now(), end);
+    $('axis').innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="mono">${clock(start + i * 15 * 60000)}</span>`).join('');
+    $('nowLine').style.setProperty('--x', `${((now - start) / SERVICE_MS * 100).toFixed(2)}%`);
+    $('nowLabel').textContent = clock(now);
+    $('timelineMeta').textContent = `${clock(start)} – ${clock(end)}`;
+    const recent = observations.filter(o => o.status !== 'rejected').slice(-16);
+    const lanes = [44, 92, 140, 188];
+    const chips = recent.map((o, i) => {
+      const t = Date.parse(o.ts);
+      const x = Math.max(0, Math.min(94, (t - start) / SERVICE_MS * 100));
+      const names = [...new Set((o.foods || []).map(f => String(f.display || f.cls).toLowerCase()))];
+      return `<div class="tray-chip${o._new ? ' new' : ''}" style="--x:${x.toFixed(2)}%;--y:${lanes[i % lanes.length]}px" title="${escape(names.join(', ') || 'no food identified')} · ${escape(hhmm(t))}"><span class="dots">${names.slice(0, 3).map(n => `<i style="--c:${color(n)}"></i>`).join('') || `<i style="--c:var(--f-other)"></i>`}</span><b>${escape(o.label)}</b></div>`;
+    });
+    const line = $('nowLine');
+    line.classList.toggle('flip', (now - start) / SERVICE_MS > 0.82);
+    $('timeline').querySelectorAll('.tray-chip').forEach(c => c.remove());
+    line.insertAdjacentHTML('beforebegin', chips.join(''));
+  }
+
+  function renderTrays(observations) {
+    const list = observations.filter(o => o.status !== 'rejected').slice(-4).reverse();
+    $('traysEmpty').hidden = list.length > 0;
+    $('latestMeta').textContent = observations.length ? `${observations.length} this service` : '';
+    $('trayList').innerHTML = list.map(o => {
+      const foods = (o.foods || []).map(f => `${escape(f.display || f.cls)} ${Number.isFinite(foodGrams(f)) ? '~' + Math.round(foodGrams(f)) + ' g' : ''}`).join(' · ');
+      const img = state.fixture ? `<div class="ph" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="18" height="11" rx="4"/><circle cx="10" cy="12.5" r="2.5"/></svg></div>` : `<img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Tray ${escape(o.label)}">`;
+      const status = o.status === 'accepted' ? 'Accepted' : o.status === 'pending' ? 'Pending review' : 'Rejected';
+      return `<div class="tray${o._new ? ' new' : ''}">${img}<div><div class="id">${escape(o.label)}</div><div class="foods mono">${foods || 'No food identified'}</div></div><div class="right"><span class="pill ${escape(o.status)}">${status}</span><time class="mono">${escape(hhmm(Date.parse(o.ts)))}</time></div></div>`;
+    }).join('');
+  }
+
+  function renderImpact(s) {
+    const total = s.co2e + s.landfill;
+    $('fTotal').textContent = total.toFixed(1);
+    $('fEmbodied').innerHTML = `${s.co2e.toFixed(1)}<small>kg CO₂e</small>`;
+    $('fLandfill').innerHTML = `+${s.landfill.toFixed(1)}<small>kg CO₂e</small>`;
+    $('fProductionBar').style.width = `${total ? s.co2e / total * 100 : 0}%`;
+    $('fLandfillBar').style.width = `${total ? s.landfill / total * 100 : 0}%`;
+    $('fMiles').textContent = `≈ ${(total / 0.39).toFixed(0)} miles of driving`;
+    $('fWater').innerHTML = `${Math.round(s.water).toLocaleString()}<small>L</small>`;
+    $('fShowers').textContent = `≈ ${Math.round(s.water / 76)} showers`;
+    $('fMass').innerHTML = s.grams >= 1000 ? `${(s.grams / 1000).toFixed(2)}<small>kg</small>` : `${Math.round(s.grams)}<small>g</small>`;
+    $('fMeals').textContent = `≈ ${(s.grams / 420).toFixed(1)} meals by weight`;
+    $('fCost').textContent = '$' + s.cost.toFixed(2);
+  }
+
+  const changes = [
+    { food: 'rice', title: 'Rice: 120 g scoop instead of 158 g', evidence: '14 of 20 trays · about 60% left', expected: 'Expected −0.4 kg food, −0.5 kg CO₂e per service', on: true },
+    { food: 'fries', title: 'Fries: 85 g portion by default', evidence: '11 of 20 trays · about 45% left', expected: 'Expected −0.3 kg food, −0.4 kg CO₂e per service', on: false },
+    { food: 'salad', title: 'Salad: dress to order, 6 oz bowl', evidence: '9 of 20 trays · about 70% left', expected: 'Expected −0.15 kg food, −0.1 kg CO₂e per service', on: false },
+  ];
+  function renderChanges(s) {
+    const byName = Object.fromEntries(s.foods.map(f => [f.name, f]));
+    $('changes').innerHTML = changes.map((c, i) => {
+      const live = byName[c.food];
+      const evidence = live && s.trays ? `${live.leftover} of ${s.trays} trays came back with more than half left` : c.evidence;
+      return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e mono">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="split-button small mono${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-pressed="${c.on}"><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
+    }).join('');
+  }
+  $('changes').addEventListener('click', event => {
+    const button = event.target.closest('button[data-i]');
+    if (!button) return;
+    changes[+button.dataset.i].on = !changes[+button.dataset.i].on;
+    renderChanges(lastSummary);
+  });
+
+  let lastSummary = summarize([]);
+  function render() {
+    const observations = [...state.observations.values()].sort((a, b) => a.ts.localeCompare(b.ts));
+    observations.forEach((o, i) => { o.label = `T-${String(i + 1).padStart(3, '0')}`; });
+    const s = summarize(observations);
+    lastSummary = s;
+    renderKpis(s); renderBins(s); renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderImpact(s); renderChanges(s);
+    observations.forEach(o => { o._new = false; });
+    const h = state.health;
+    $('serviceMeta').textContent = state.fixture ? 'Lunch service · service offline' : h ? `Lunch service · ${h.connected ? (h.mode === 'recorded' ? 'Recorded feed' : 'Live') : 'Camera disconnected'}` : 'Connecting…';
+    $('sourceTag').hidden = !state.fixture;
+  }
+
+  async function request(path, options = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(path, { cache: 'no-store', ...options, signal: controller.signal });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || data.detail || 'Request failed.');
+      return data;
+    } finally { clearTimeout(timer); }
+  }
+  function connectSocket(path, onMessage) {
+    let backoff = 500;
+    const connect = () => {
+      let ws;
+      try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${path}`); } catch { return; }
+      ws.onopen = () => { backoff = 500; };
+      ws.onmessage = event => { try { onMessage(JSON.parse(event.data)); } catch (error) { console.warn('Could not display update:', error.message); } };
+      ws.onclose = () => { setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
+    };
+    connect();
+  }
+  function upsert(o) {
+    if (!o?.id) return;
+    if (!state.observations.has(o.id)) o._new = true;
+    state.observations.set(o.id, o);
+    render();
+  }
+  async function load() {
+    try {
+      const [items, health] = await Promise.all([request('/observations?limit=1000'), request('/health')]);
+      state.fixture = false;
+      state.health = health;
+      items.forEach(o => state.observations.set(o.id, o));
+      render();
+    } catch {
+      if (!state.observations.size) {
+        state.fixture = true;
+        fixtures().forEach(o => state.observations.set(o.id, o));
+        render();
+        if (!(matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+          // Fixture mode: a tray lands every ten seconds so the motion can be reviewed.
+          const pool = [[['pasta', 56, 0.4], ['bread', 14, 0.3]], [['fries', 62, 0.55], ['chicken', 26, 0.3]], [['rice', 103, 0.65], ['salad', 68, 0.8]]];
+          let k = 0;
+          setInterval(() => { const foods = pool[k++ % pool.length]; upsert({ id: 'fxn' + k, ts: new Date().toISOString(), status: 'accepted', foods: foods.map(([display, g, frac]) => ({ cls: display, display, conf: .8, leftover_frac: frac, est_mass_g: g })) }); }, 10000);
+        }
+      }
+    }
+  }
+  if (typeof window !== 'undefined' && location.protocol !== 'file:') {
+    connectSocket('/ws/observations', upsert);
+    setInterval(async () => { try { state.health = await request('/health'); if (state.fixture) { state.fixture = false; state.observations.clear(); load(); } else render(); } catch { if (!state.fixture) { state.health = null; render(); } } }, 5000);
+  }
+  document.querySelectorAll('.pills button').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+  if ('ResizeObserver' in window) new ResizeObserver(() => renderBins(lastSummary)).observe($('bins'));
+  load();
+  if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures };
+})();
