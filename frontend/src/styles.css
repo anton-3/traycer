@@ -36,8 +36,8 @@ button:focus-visible,a:focus-visible { outline: 3px solid var(--green); outline-
 .skip-link { position: fixed; z-index: 20; top: 8px; left: 8px; padding: 12px 18px; border-radius: 8px; background: white; transform: translateY(-150%); }
 .skip-link:focus { transform: none; }
 .site-header { max-width: 1524px; margin: auto; padding: 30px var(--pad) 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; animation: header-load-in .6s .1s both var(--ease); }
-.brand { display: inline-flex; align-items: center; gap: 9px; font-size: 30px; letter-spacing: -.04em; }
-.brand svg { width: 34px; height: 34px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 600; letter-spacing: -.04em; }
+.brand svg { width: 40px; height: auto; flex: none; }
 .nav-shell { min-height: 54px; display: flex; align-items: center; gap: 1px; padding: 4px 4px 4px 12px; border: 1px solid rgba(34,47,48,.05); border-radius: 12px; background: rgba(255,255,255,.8); backdrop-filter: blur(14px); }
 .nav-shell a { display: inline-flex; align-items: center; height: 39px; padding: 8px 17px; border-radius: 8px; transition: background .6s var(--ease),color .6s var(--ease); }
 .nav-shell a:hover { background: var(--cream); }
