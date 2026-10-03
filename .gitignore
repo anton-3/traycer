@@ -9,3 +9,4 @@ weights/
 __pycache__/
 *.pyc
 .claude/
+output/video/talking-raw-v1-gestures.mp4

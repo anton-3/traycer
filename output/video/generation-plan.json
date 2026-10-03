@@ -27,12 +27,11 @@
     {"model": "Veo 3.1 Fast", "clip": "talking", "result": "failed, input image rejected by Google guidelines, not charged"},
     {"model": "Veo 3.1 Fast", "clip": "listening", "result": "failed, input image rejected by Google guidelines, not charged"},
     {"model": "Gen-4 Turbo", "clip": "listening", "result": "success, saved as listening-raw.mp4", "charged_credits_approx": 2424},
-    {"model": "Gen-4 Turbo", "clip": "talking (first prompt, 'arms remain relaxed')", "result": "success but raised both hands with finger artifacts; kept as talking-raw-v1-gestures.mp4, not used", "charged_credits_approx": 2424},
+    {"model": "Gen-4 Turbo", "clip": "talking (first prompt, 'arms remain relaxed')", "result": "success but raised both hands with finger artifacts; rejected, not used", "charged_credits_approx": 2424},
     {"model": "Gen-4 Turbo", "clip": "talking (revised prompt, hands kept down)", "result": "success, saved as talking-raw.mp4", "charged_credits_approx": 2424}
   ],
   "outputs": {
     "talking_raw": "output/video/talking-raw.mp4",
-    "talking_raw_rejected": "output/video/talking-raw-v1-gestures.mp4",
     "listening_raw": "output/video/listening-raw.mp4",
     "talking_loop": "output/video/talking-loop.mp4",
     "listening_loop": "output/video/listening-loop.mp4"
