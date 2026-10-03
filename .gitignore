@@ -10,3 +10,9 @@ __pycache__/
 *.pyc
 .claude/
 output/video/talking-raw-v1-gestures.mp4
+node_modules/
+.vite/
+sim/.runtime/
+sim/spacetimedb/dist/
+sim/archives/
+*.log

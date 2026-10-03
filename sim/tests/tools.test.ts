@@ -1,0 +1,4 @@
+import { expect,it } from 'vitest';
+import { createState,advance } from '@traycer/sim-core';
+import { parseAction,toolsFor } from '../src/llm';
+it('builds strict configurable menu tools and validates cross-field totals',()=>{const s=createState('tool',{population:1,menu:[{id:'soup',name:'Soup',description:'Hot soup',maxGrams:100,tags:[]}]});while(!Object.keys(s.jobs).length)advance(s,50);const c=Object.values(s.jobs)[0].context;expect(toolsFor(c)[0].strict).toBe(true);expect(parseAction('choose_food',JSON.stringify({portions:[{foodId:'soup',grams:50}],explanation:'hungry'}),c).portions![0].foodId).toBe('soup');expect(()=>parseAction('choose_food',JSON.stringify({portions:[{foodId:'soup',grams:0}],explanation:'none'}),c)).toThrow();expect(()=>parseAction('choose_food',JSON.stringify({portions:[{foodId:'rice',grams:50}],explanation:'wrong'}),c)).toThrow();});
