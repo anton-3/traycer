@@ -1,6 +1,16 @@
-(() => {
+(mount => {
+  if (globalThis.TraycerNavigation) globalThis.TraycerNavigation.register('/dashboard', mount);
+  else mount(null);
+})(scope => {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = id => scope ? scope.root.querySelector('#' + id) : document.getElementById(id);
+  const setTimeout = scope ? scope.timeout : globalThis.setTimeout;
+  const clearTimeout = scope ? scope.clearTimeout : globalThis.clearTimeout;
+  const setInterval = scope ? scope.interval : globalThis.setInterval;
+  const fetch = scope ? scope.fetch : globalThis.fetch;
+  const WebSocket = scope ? scope.WebSocket : globalThis.WebSocket;
+  const ResizeObserver = scope ? scope.ResizeObserver : globalThis.ResizeObserver;
+  const listen = scope ? scope.listen : (target, type, callback) => target.addEventListener(type, callback);
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[ch]);
@@ -246,7 +256,7 @@
       return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e mono">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="split-button small mono${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-pressed="${c.on}"><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
     }).join('');
   }
-  $('changes').addEventListener('click', event => {
+  listen($('changes'), 'click', event => {
     const button = event.target.closest('button[data-i]');
     if (!button) return;
     changes[+button.dataset.i].on = !changes[+button.dataset.i].on;
@@ -318,8 +328,8 @@
     connectSocket('/ws/observations', upsert);
     setInterval(async () => { try { state.health = await request('/health'); if (state.fixture) { state.fixture = false; state.observations.clear(); load(); } else render(); } catch { if (!state.fixture) { state.health = null; render(); } } }, 5000);
   }
-  document.querySelectorAll('.pills button').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+  (scope ? scope.root : document).querySelectorAll('.pills button').forEach(b => listen(b, 'click', () => { (scope ? scope.root : document).querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
   if ('ResizeObserver' in window) new ResizeObserver(() => renderBins(lastSummary)).observe($('bins'));
   load();
   if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures };
-})();
+});
