@@ -1,0 +1,42 @@
+[
+  {
+    "id": "train01",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-2c21c751-c88f-4fbf-bc15-db20c8f25f02.png"
+  },
+  {
+    "id": "train02",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-a3154d1f-634a-4108-a980-0e01ff741b57.png"
+  },
+  {
+    "id": "train03",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-622f6cbc-2f96-468e-8504-5c3e4b1cf232.png"
+  },
+  {
+    "id": "train04",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-95fa43f4-795a-4953-bbfa-1550f1c895da.png"
+  },
+  {
+    "id": "train05",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-c332148a-436d-455e-817d-963950c3e0b0.png"
+  },
+  {
+    "id": "train06",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-21621240-a29c-4e3b-840d-b7c6925ef2ea.png"
+  },
+  {
+    "id": "train07",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-5ea6614a-08a5-42a8-95e2-bbcbd5dd1410.png"
+  },
+  {
+    "id": "train08",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-55f094a4-7b58-413d-902d-4cd88f9966fc.png"
+  },
+  {
+    "id": "val01",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-e497774f-e69a-4eff-a540-cc7845db6dc1.png"
+  },
+  {
+    "id": "val02",
+    "source": "/Users/alantai/.codex/generated_images/01a10317-4827-7ae3-9726-60bd501806d2/exec-e7094967-42bb-49d0-85b5-e452394467ca.png"
+  }
+]

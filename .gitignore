@@ -3,3 +3,4 @@ weights/
 .env
 .env.*
 !.env.example
+!/vision/weights/

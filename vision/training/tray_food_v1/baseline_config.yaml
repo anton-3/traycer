@@ -1,0 +1,186 @@
+source:
+  kind: push
+  camera_index: 0
+  url: ''
+  file: samples/demo.mp4
+  camera_id: phone-1
+  max_side: 1280
+detector:
+  model: yolov8s-worldv2.pt
+  device: mps
+  imgsz: 960
+  tracker: traycer_vision/bytetrack_traycer.yaml
+  classes:
+  - black tray
+  - tray
+  - plate
+  - bowl
+  - cup
+  - fork
+  - fries
+  - rice
+  - pasta
+  - chicken
+  - pizza
+  - salad
+  - bread
+  - sandwich
+  - cookie
+  - burger
+  - hot dog
+  - taco
+  - burrito
+  - wrap
+  - noodles
+  - donut
+  - bagel
+  - muffin
+  - brownie
+  - potato chips
+  - apple
+  - banana
+  - orange
+  - broccoli
+  - carrots
+  - soda can
+  - water bottle
+  display_names:
+    black tray: tray
+    potato chips: chips
+  always_keep:
+  - soda can
+  - water bottle
+  conf: 0.15
+  iou: 0.5
+  conf_per_class:
+    black tray: 0.25
+    tray: 0.25
+    plate: 0.35
+    bowl: 0.2
+    cup: 0.15
+    fork: 0.25
+    fries: 0.15
+    rice: 0.15
+    pasta: 0.15
+    chicken: 0.15
+    pizza: 0.2
+    salad: 0.12
+    bread: 0.2
+    sandwich: 0.2
+    cookie: 0.2
+    burger: 0.2
+    hot dog: 0.2
+    taco: 0.3
+    burrito: 0.35
+    wrap: 0.3
+    noodles: 0.18
+    donut: 0.2
+    bagel: 0.2
+    muffin: 0.28
+    brownie: 0.28
+    potato chips: 0.2
+    apple: 0.3
+    banana: 0.2
+    orange: 0.3
+    broccoli: 0.18
+    carrots: 0.18
+    soda can: 0.2
+    water bottle: 0.2
+  containment: true
+  min_track_age: 3
+  stride: 1
+annotate:
+  colors:
+    tray:
+    - 80
+    - 220
+    - 80
+    plate:
+    - 255
+    - 150
+    - 40
+    bowl:
+    - 255
+    - 150
+    - 40
+    cup:
+    - 80
+    - 80
+    - 255
+    soda can:
+    - 80
+    - 80
+    - 255
+    water bottle:
+    - 80
+    - 80
+    - 255
+    fork:
+    - 200
+    - 200
+    - 200
+    default:
+    - 40
+    - 170
+    - 255
+  box_thickness: 3
+  font_scale: 0.7
+  show_hud: true
+  show_track_id: false
+server:
+  host: 0.0.0.0
+  port: 8000
+  mjpeg_quality: 80
+  mjpeg_fps: 15
+  push_max_fps: 15
+observations:
+  stable_seconds: 2.0
+  max_motion: 0.01
+  emit_on_exit_min_frames: 10
+  track_timeout_seconds: 3.0
+  relink_iou: 0.5
+  min_tray_area: 0.02
+  keep: 200
+  snapshot_dir: snapshots
+  snapshot_pad: 0.03
+quantity:
+  full_ratio: 0.45
+  levels:
+    none: 0.08
+    some: 0.4
+    most: 0.75
+  full_portion_grams:
+    fries: 120
+    rice: 180
+    pasta: 200
+    chicken: 150
+    pizza: 140
+    salad: 90
+    bread: 50
+    sandwich: 180
+    cookie: 30
+    burger: 220
+    hot dog: 120
+    taco: 100
+    burrito: 250
+    wrap: 200
+    noodles: 200
+    donut: 60
+    bagel: 100
+    muffin: 110
+    brownie: 60
+    chips: 40
+    apple: 180
+    banana: 120
+    orange: 150
+    broccoli: 80
+    carrots: 70
+    default: 120
+vlm:
+  enabled: false
+  provider: anthropic
+  model: claude-sonnet-5-5
+  max_tokens: 2048
+  timeout_seconds: 20
+  max_crop_side: 1024
+  concurrency: 2

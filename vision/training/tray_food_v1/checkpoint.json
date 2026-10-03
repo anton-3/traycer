@@ -1,0 +1,33 @@
+{
+  "checkpoint": "/Users/alantai/Documents/MHacks/traycer/vision/weights/tray-food-world-v1.pt",
+  "sha256": "444209dacd8aadd1bd6d5b712a8a5559519e6f8080c78f318f921aa0755d153a",
+  "baseline_sha256": "9b2c17ab6124a913e9b3a5c170617920d91b0f01111a8479da69f00e2cf27792",
+  "best_epoch": 70,
+  "completed_epochs": 80,
+  "training_elapsed_seconds": 176.675,
+  "selection": "validation mAP50-95 only, two synthetic scenes",
+  "deployment_status": "candidate saved; application default and running server not changed",
+  "still": {
+    "tp": 22,
+    "fp": 1,
+    "fn": 6,
+    "precision": 0.9565217391304348,
+    "recall": 0.7857142857142857,
+    "f1": 0.8627450980392157
+  },
+  "tracked": {
+    "tp": 20,
+    "fp": 1,
+    "fn": 8,
+    "precision": 0.9523809523809523,
+    "recall": 0.7142857142857143,
+    "f1": 0.8163265306122449
+  },
+  "known_limitations": [
+    "Six food portions missed in still inference; eight missed by repeated-frame tracking",
+    "Clear fries misclassified as pasta",
+    "Pizza, bagel and crowded rice/chicken/sandwich missed",
+    "Soda can missed; water bottle remains cup; empty bowl becomes cup",
+    "Real dining hall performance and moving-video tracking untested"
+  ]
+}
