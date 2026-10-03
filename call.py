@@ -8,21 +8,33 @@ eleven_v4_turbo is refused by ElevenLabs' text-to-speech WebSocket endpoint
 (HTTP 400 unsupported_model), so the HTTP streaming service carries the same model.
 """
 import asyncio
+import contextlib
 import logging
 import os
 import shutil
 from pathlib import Path
 
 import aiohttp
+from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
+from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame,
     BotStoppedSpeakingFrame,
     CancelFrame,
     EndFrame,
+    ErrorFrame,
+    InterimTranscriptionFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
     LLMRunFrame,
     OutputImageRawFrame,
     StartFrame,
+    TranscriptionFrame,
+    TTSStartedFrame,
+    TTSStoppedFrame,
+    UserStartedSpeakingFrame,
+    UserStoppedSpeakingFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -35,6 +47,12 @@ from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.elevenlabs.stt import ElevenLabsRealtimeSTTService
 from pipecat.services.elevenlabs.tts import ElevenLabsHttpTTSService
 from pipecat.services.openai.responses.llm import OpenAIResponsesHttpLLMService
+from pipecat.turns.user_mute.mute_until_first_bot_complete_user_mute_strategy import (
+    MuteUntilFirstBotCompleteUserMuteStrategy,
+)
+from pipecat.turns.user_start.min_words_user_turn_start_strategy import MinWordsUserTurnStartStrategy
+from pipecat.turns.user_stop.turn_analyzer_user_turn_stop_strategy import TurnAnalyzerUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 from relaymessenger_pipecat import RelayParams, RelayTransport
 
@@ -44,6 +62,10 @@ TALKING = VIDEO / 'talking-loop.mp4'
 LISTENING = VIDEO / 'listening-loop.mp4'
 WIDTH, HEIGHT, FPS = 720, 1280, 15  # 9:16 fills a phone
 TTS_MODEL = 'eleven_v4_turbo'
+# When the end-of-turn model keeps judging a pause as mid-sentence, the turn closes after
+# this much silence anyway. Pipecat's default of 3 s left the caller waiting 8 s for a
+# recipe (call 01a10349, 2026-10-03).
+TURN_SILENCE_SECS = 2.0
 DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb'  # "George", a British premade voice on every plan
 FFMPEG = os.environ.get('FFMPEG', shutil.which('ffmpeg') or 'ffmpeg')
 LOG = logging.getLogger('gordon.call')
@@ -73,42 +95,167 @@ def ringing_call_id(event):
     return str(call['id'])
 
 
+def ended_call_id(event):
+    """The Call a ``call.ended`` event is about; otherwise None."""
+    if event.get('event_type') != 'call.ended':
+        return None
+    call = event.get('data', {}).get('call', {})
+    return str(call['id']) if call.get('id') is not None else None
+
+
 class CallAnswerer:
     """Starts one call task per ringing event and keeps the tasks alive.
 
     Never await call work inside ``on_event``: the SDK acknowledges the event when
     ``on_event`` returns, and the Call must be joined within the 32-second ring.
+
+    ``run(call_id, ended)`` receives an event that is set when Relay reports the
+    Call ended, so an answer in progress for a Call that was declined or cancelled
+    stops at once instead of trying to join a room that no longer exists.
     """
 
     def __init__(self, run):
         self._run = run
         self._seen = set()
+        self._ended = {}
         self.tasks = set()
 
     def answer(self, event):
-        call_id = ringing_call_id(event)
-        if call_id is None or event['event_id'] in self._seen:
+        if event['event_id'] in self._seen:
             return None
         self._seen.add(event['event_id'])
-        task = asyncio.create_task(self._guarded(call_id))
+        ended_id = ended_call_id(event)
+        if ended_id is not None:
+            ended = self._ended.get(ended_id)
+            if ended is not None:
+                ended.set()
+            return None
+        call_id = ringing_call_id(event)
+        if call_id is None:
+            return None
+        ended = self._ended.setdefault(call_id, asyncio.Event())
+        task = asyncio.create_task(self._guarded(call_id, ended))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
         return task
 
-    async def _guarded(self, call_id):
+    async def _guarded(self, call_id, ended):
         LOG.info('Answering call_id=%s', call_id)
         try:
-            await self._run(call_id)
+            await self._run(call_id, ended)
             LOG.info('Call finished call_id=%s', call_id)
         except Exception as exc:
             # Do not log exception bodies: provider errors can contain keys.
             LOG.error('Call failed call_id=%s error=%s status=%s',
                       call_id, type(exc).__name__, getattr(exc, 'status_code', None))
+        finally:
+            self._ended.pop(call_id, None)
 
     async def close(self):
         for task in list(self.tasks):
             task.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
+
+
+class CallTrace(FrameProcessor):
+    """One INFO line per call milestone, so a call can be audited from agent.log.
+
+    Transcripts are the caller's words and are logged in full; model output is not,
+    only its timing, since the voice carries it to the caller anyway.
+    """
+
+    TRACED = {
+        UserStartedSpeakingFrame: 'caller started speaking',
+        UserStoppedSpeakingFrame: 'caller stopped speaking',
+        LLMFullResponseStartFrame: 'model started replying',
+        LLMFullResponseEndFrame: 'model finished replying',
+        TTSStartedFrame: 'voice started',
+        TTSStoppedFrame: 'voice stopped',
+        BotStartedSpeakingFrame: 'character audible',
+        BotStoppedSpeakingFrame: 'character silent',
+    }
+
+    def __init__(self, call_id):
+        super().__init__()
+        self._call_id = call_id
+
+    def describe(self, frame):
+        if isinstance(frame, TranscriptionFrame):
+            return f'heard: {frame.text!r}'
+        if isinstance(frame, ErrorFrame):
+            return f'error: {type(frame).__name__}'  # never the body; provider errors can carry keys
+        if isinstance(frame, InterimTranscriptionFrame):
+            return None
+        for kind, label in self.TRACED.items():
+            if isinstance(frame, kind):
+                return label
+        return None
+
+    async def process_frame(self, frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        line = self.describe(frame)
+        if line:
+            LOG.info('Call %s %s', self._call_id, line)
+        await self.push_frame(frame, direction)
+
+
+def describe_room_state(frame):
+    """One line for a Relay roomState: the call status and what reaches each participant."""
+    participants = []
+    for person in frame.get('participants', []):
+        receiving = person.get('receiving') or []
+        flags = [
+            'connected' if person.get('connected') else 'not connected',
+            'receiving ' + ('+'.join(receiving) if receiving else 'nothing'),
+        ]
+        if person.get('video') is True:
+            flags.append('camera on')
+        participants.append(f"{person.get('kind')}: {', '.join(flags)}")
+    return f"status={frame.get('call', {}).get('status')} " + ' | '.join(participants)
+
+
+class CallMonitor:
+    """Logs what Relay's call transport sees, so a silent or black call can be read from agent.log.
+
+    The SDK's diagnostics say whether media connected, how many audio and video packets
+    left and arrived, whether the agent's audio is held, and whether the person's phone
+    is receiving the agent's tracks; none of that is visible from the pipeline.
+    """
+
+    def __init__(self, call_id, transport, interval=5.0):
+        self._call_id = call_id
+        self._transport = transport
+        self._interval = interval
+
+    async def run(self):
+        while self._transport.call is None:
+            await asyncio.sleep(0.1)
+        call = self._transport.call
+        self._attach(call)
+        try:
+            while True:
+                await asyncio.sleep(self._interval)
+                self.snapshot(call)
+        finally:
+            self.snapshot(call, final=True)
+
+    def _attach(self, call):
+        call_id = self._call_id
+        call.on('connected', lambda: LOG.info('Call %s media connected', call_id))
+        call.on('restarted', lambda event: LOG.warning(
+            'Call %s media restarted reason=%s restarts=%s delay_ms=%s replaced: %s',
+            call_id, event.reason, event.restarts, event.delay_ms, event.summary))
+        call.on('room_state', lambda frame: LOG.info('Call %s room %s', call_id, describe_room_state(frame)))
+        call.on('remote_video', lambda on: LOG.info('Call %s caller camera %s', call_id, 'on' if on else 'off'))
+        call.on('error', lambda error: LOG.warning(
+            'Call %s transport error=%s code=%s', call_id, type(error).__name__, getattr(error, 'code', None)))
+        call.on('ended', lambda frame: LOG.info('Call %s room ended reason=%s', call_id, frame.get('reason')))
+        call.on('close', lambda event: LOG.info('Call %s room socket closed code=%s', call_id, getattr(event, 'code', None)))
+
+    def snapshot(self, call, final=False):
+        LOG.info('Call %s media%s: %s; agent audio subscribed=%s; camera %s',
+                 self._call_id, ' final' if final else '', call.diagnostics().summary,
+                 call.subscribed, call.video_stats().outbound)
 
 
 class LoopCamera(FrameProcessor):
@@ -124,6 +271,7 @@ class LoopCamera(FrameProcessor):
         self._size = (width, height)
         self._fps = fps
         self.speaking = False
+        self.frames = 0
         self._task = None
 
     def observe(self, frame):
@@ -162,9 +310,13 @@ class LoopCamera(FrameProcessor):
                 talking, listening = [await p.stdout.readexactly(frame_bytes) for p in players]
                 image = talking if self.speaking else listening
                 await self.push_frame(OutputImageRawFrame(image=image, size=self._size, format='RGB'))
+                self.frames += 1
+                if self.frames == 1:
+                    LOG.info('Camera is pushing frames')
         except asyncio.IncompleteReadError:
             LOG.error('Camera clip ended unexpectedly; the call continues without video')
         finally:
+            LOG.info('Camera stopped after %d frames', self.frames)
             for p in players:
                 if p.returncode is None:
                     p.kill()
@@ -177,6 +329,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
         api_key=token,
         call_id=call_id,
         base_url=base_url,
+        on_warning=lambda message: LOG.warning('Call %s transport warning: %s', call_id, message),
         params=RelayParams(
             audio_in_enabled=True, audio_out_enabled=True,
             video_out_enabled=True, video_out_is_live=True,
@@ -205,17 +358,31 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
         ),
     )
     context = LLMContext()
+    # Raw voice activity cut every reply off within half a second on a speakerphone
+    # (call 01a10341, 2026-10-03): the caller is muted until the greeting has been
+    # heard in full, and interrupting the character takes two transcribed words,
+    # not a burst of sound. One word still starts a turn while the character is silent.
     aggregators = LLMContextAggregatorPair(
-        context, user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer()))
+        context,
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(),
+            user_mute_strategies=[MuteUntilFirstBotCompleteUserMuteStrategy()],
+            user_turn_strategies=UserTurnStrategies(
+                start=[MinWordsUserTurnStartStrategy(min_words=2)],
+                stop=[TurnAnalyzerUserTurnStopStrategy(turn_analyzer=LocalSmartTurnAnalyzerV3(
+                    params=SmartTurnParams(stop_secs=TURN_SILENCE_SECS)))],
+            ),
+        ))
     worker = PipelineWorker(
         Pipeline([transport.input(), stt, aggregators.user(), llm, tts, LoopCamera(),
-                  transport.output(), aggregators.assistant()]),
+                  CallTrace(call_id), transport.output(), aggregators.assistant()]),
         params=PipelineParams(audio_in_sample_rate=16_000, audio_out_sample_rate=24_000),
         cancel_on_idle_timeout=False,
     )
 
     @transport.event_handler('on_first_participant_joined')
     async def on_first_participant_joined(transport, participant_id):
+        LOG.info('Call %s caller joined; greeting', call_id)
         context.add_message(GREETING_CUE)
         await worker.queue_frame(LLMRunFrame())
 
@@ -228,11 +395,38 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
 
 
 async def run_call(call_id, *, token, openai_key, elevenlabs_key, persona, model,
-                   voice=DEFAULT_VOICE, base_url='https://api.relayapp.im'):
+                   voice=DEFAULT_VOICE, base_url='https://api.relayapp.im', ended=None):
+    """Answer one Call and run its pipeline until the Call ends.
+
+    ``ended`` is set by the agent when Relay's ``call.ended`` event arrives; the
+    pipeline is then cancelled whether it is still joining or already talking.
+    """
     async with aiohttp.ClientSession() as session:
-        _, worker, _ = build(call_id, token=token, openai_key=openai_key,
-                             elevenlabs_key=elevenlabs_key, session=session, persona=persona,
-                             model=model, voice=voice, base_url=base_url)
+        transport, worker, _ = build(call_id, token=token, openai_key=openai_key,
+                                     elevenlabs_key=elevenlabs_key, session=session, persona=persona,
+                                     model=model, voice=voice, base_url=base_url)
         runner = WorkerRunner(handle_sigint=False)
         await runner.add_workers(worker)
-        await runner.run()
+
+        async def stop_when_ended():
+            await ended.wait()
+            LOG.info('Call %s ended per Relay; stopping', call_id)
+            # A worker still setting up ignores the runner's cancel until the join
+            # times out (20 s), so the join itself is aborted: closing the room makes
+            # the transport's connect fail at once and the SDK release its media.
+            for _ in range(40):
+                if transport.call is not None:
+                    transport.call.room.close()
+                    break
+                await asyncio.sleep(0.05)
+            await runner.cancel('call ended')
+
+        helpers = [asyncio.create_task(CallMonitor(call_id, transport).run())]
+        if ended is not None:
+            helpers.append(asyncio.create_task(stop_when_ended()))
+        try:
+            await runner.run()
+        finally:
+            for helper in helpers:
+                helper.cancel()
+            await asyncio.gather(*helpers, return_exceptions=True)

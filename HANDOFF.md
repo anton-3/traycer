@@ -44,9 +44,49 @@ extension, using the signed-in ElevenLabs web app.
   1.12, `relaymessenger-pipecat` from the Relay-SDK git repo at commit
   `5078d833`. Note `uv` replaced the PyPI `relaymessenger` with the git build
   at the same commit; the existing tests still pass.
-- `call_owner.py` rings the owner once. Tests: 8 pass with
+- `call_owner.py` rings the owner once. Tests: 11 pass with
   `.venv/bin/python -m unittest discover -v`.
 - Design: `docs/superpowers/specs/2026-10-03-relay-calls-design.md`.
+
+## Status: calls verified live (October 3, 2026, evening)
+
+The owner's first two test calls were silent and black. What the logs showed
+and what changed, so the next person does not repeat the investigation:
+
+- **Media path proven.** `CallMonitor` in `call.py` now logs the Relay SDK's
+  diagnostics every 5 s and on every room event. On call `01a10341` it showed
+  the agent's audio and H.264 video leaving (`out: ... rtp`, `frames_sent`)
+  and the owner's phone `receiving audio+video`; the owner confirmed both the
+  voice and the camera loops. Pass `on_warning` to `RelayTransport` (done) or
+  the SDK's stall warnings are silently dropped.
+- **The earlier silent calls.** Call `01a1032d` ended with Pipecat's
+  "timed out after 10.0s writing audio to the transport": the WebRTC sender
+  stopped pulling audio mid-call, and call `01a1032b` logged an aioice TURN
+  `channel_bind` timeout. aiortc warns when a sender dies, but
+  `logging.getLogger('aiortc').setLevel(ERROR)` was hiding it; `agent.py` now
+  filters only the `aiortc.codecs.h264` decode noise from the caller's camera.
+  The exact cause was not reproduced; the next occurrence will be in the log.
+- **Turn-taking.** Raw voice activity interrupted every reply within 0.1 to
+  0.5 s on a speakerphone, so the caller heard nothing and said "Hello?"
+  (call `01a10341`). `build()` now mutes the caller until the first reply
+  completes (`MuteUntilFirstBotCompleteUserMuteStrategy`), starts an
+  interruption only on two transcribed words
+  (`MinWordsUserTurnStartStrategy(min_words=2)`), and caps the end-of-turn
+  silence at `TURN_SILENCE_SECS` = 2.0 (Pipecat's default of 3 s made the
+  caller wait 8 s for an answer on call `01a10349`). Verified on `01a10349`:
+  full replies, a three-word "No, thank you" interrupted correctly, a
+  one-word burst did not.
+- **Declined rings.** A `call.ended` event now stops the answer: `run_call`
+  closes the Relay room, which makes the join fail at once, then cancels the
+  runner. Before this a declined ring kept a pipeline joining a dead room for
+  Pipecat's 20 s setup timeout.
+- Outbound rings placed with `call_owner.py` twice ended within a second
+  (`call.ended` right after `call.created`) while the owner was dialing in
+  themselves; inbound calls worked every time. Do not ring the owner unless
+  they asked: they experienced an unexpected ring as "Gordon called me back".
+- Agent process at handoff: see `.runtime/agent.pid`; started with
+  `PIPECAT_LOG_LEVEL=DEBUG`, which makes the per-call log large (about 80 KB
+  per three calls). INFO is enough for the `Call <id>` trace.
 
 The rest of this file is the original handoff, kept for history.
 

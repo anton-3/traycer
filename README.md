@@ -43,7 +43,22 @@ looping ffmpeg readers, so `ffmpeg` must be on the PATH.
 accepted by ElevenLabs' text-to-speech WebSocket endpoint, so the HTTP
 streaming service carries it.
 
+Turn-taking: the caller is muted until the greeting has been heard in full,
+interrupting Gordon takes two transcribed words (a burst of sound does not),
+and a pause closes the caller's turn after at most 2 seconds of silence when
+the end-of-turn model is unsure (`TURN_SILENCE_SECS` in `call.py`).
+
+Every call writes a trace to `.runtime/agent.log`: `Call <id> ...` lines mark
+who is speaking, what the caller said, and, every five seconds, the Relay
+SDK's media summary (connection states, audio and video packets each way,
+whether the caller's phone is receiving the agent's audio and video). Read it
+with `grep "Call <id>" .runtime/agent.log` when a call is silent or black.
+Relay's `call.ended` event stops an answer in progress, so a declined ring
+does not leave a pipeline trying to join a room that is gone.
+
 To ring the owner once after a restart: `.venv/bin/python call_owner.py`.
+Only run it when the owner asked to be called; the agent never places calls
+by itself.
 
 ## Behavior
 

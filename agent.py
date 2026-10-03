@@ -92,18 +92,18 @@ async def main():
              me['handle'], os.environ['OPENAI_MODEL'], call_model, me.get('calls_enabled'))
     wake = asyncio.Event()
 
-    async def answer_call(call_id):
+    async def answer_call(call_id, ended):
         await run_call(call_id, token=token, openai_key=os.environ['OPENAI_API_KEY'],
                        elevenlabs_key=os.environ['ELEVENLABS_API_KEY'], persona=PERSONA,
                        model=call_model, voice=os.environ.get('ELEVENLABS_VOICE_ID', DEFAULT_VOICE),
-                       base_url=origin)
+                       base_url=origin, ended=ended)
 
     answerer = CallAnswerer(answer_call)
 
     async def on_event(event, context):
         state.accept(event)  # Commit before returning and letting the SDK ACK.
         LOG.info('Event accepted id=%s type=%s', event['event_id'], event['event_type'])
-        answerer.answer(event)  # Joins a ringing call as its own task; never awaited here.
+        answerer.answer(event)  # Joins a ringing call as its own task, stops it on call.ended; never awaited here.
         wake.set()
 
     async def on_full_sync(context):
@@ -201,6 +201,11 @@ if __name__ == '__main__':
     logging.getLogger('httpx').setLevel(logging.WARNING)
     logging.getLogger('httpx2').setLevel(logging.WARNING)
     logging.getLogger('openai').setLevel(logging.WARNING)
+    # aiortc decodes the caller's camera even though the pipeline never reads it, and warns per
+    # undecodable packet. Only that is noise: a sender that dies warns through aiortc too.
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(lambda record: not (record.name == 'aiortc.codecs.h264' and record.levelno < logging.ERROR))
+    logging.getLogger('aioice').setLevel(logging.WARNING)
     try:
         asyncio.run(main())
     except KeyboardInterrupt:

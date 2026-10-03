@@ -2,14 +2,20 @@ import asyncio
 import unittest
 
 import aiohttp
-from pipecat.frames.frames import BotStartedSpeakingFrame, BotStoppedSpeakingFrame, StartFrame
+from pipecat.frames.frames import (BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame,
+                                   InterimTranscriptionFrame, StartFrame, TranscriptionFrame)
 
-from call import CallAnswerer, LoopCamera, build, call_persona, ringing_call_id, CALL_ADDENDUM
+from call import (CallAnswerer, CallTrace, LoopCamera, build, call_persona, describe_room_state,
+                  ended_call_id, ringing_call_id, CALL_ADDENDUM)
 
 
 def ringing(event_id, call_id, status='ringing', event_type='call.created'):
     return {'event_id': event_id, 'event_type': event_type,
             'data': {'call': {'id': call_id, 'status': status}}}
+
+
+def ended(event_id, call_id):
+    return ringing(event_id, call_id, status='ended', event_type='call.ended')
 
 
 class RoutingTests(unittest.TestCase):
@@ -18,6 +24,8 @@ class RoutingTests(unittest.TestCase):
         self.assertIsNone(ringing_call_id(ringing('e2', 'c1', status='in-progress')))
         self.assertIsNone(ringing_call_id(ringing('e3', 'c1', event_type='call.updated')))
         self.assertIsNone(ringing_call_id({'event_id': 'e4', 'event_type': 'message.received', 'data': {}}))
+        self.assertEqual(ended_call_id(ended('e5', 'c1')), 'c1')
+        self.assertIsNone(ended_call_id(ringing('e6', 'c1')))
 
     def test_call_persona_keeps_the_persona_and_adds_the_spoken_rules(self):
         persona = call_persona('You are Gordon.\n')
@@ -30,7 +38,7 @@ class AnswererTests(unittest.IsolatedAsyncioTestCase):
         answered = []
         second_started = asyncio.Event()
 
-        async def run(call_id):
+        async def run(call_id, ended):
             answered.append(call_id)
             if call_id == 'c1':
                 await asyncio.wait_for(second_started.wait(), 1)
@@ -49,6 +57,21 @@ class AnswererTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('the call failed', ''.join(logs.output))
         self.assertEqual(answerer.tasks, set())
 
+    async def test_call_ended_stops_an_answer_in_progress(self):
+        stopped = []
+
+        async def run(call_id, ended):
+            await asyncio.wait_for(ended.wait(), 1)
+            stopped.append(call_id)
+
+        answerer = CallAnswerer(run)
+        task = answerer.answer(ringing('e1', 'c1'))
+        self.assertIsNone(answerer.answer(ended('e2', 'unknown')))  # a call that was never answered
+        self.assertIsNone(answerer.answer(ended('e3', 'c1')))
+        await task
+        self.assertEqual(stopped, ['c1'])
+        self.assertEqual(answerer.tasks, set())
+
 
 class CameraTests(unittest.TestCase):
     def test_camera_shows_talking_only_while_the_bot_speaks(self):
@@ -61,6 +84,30 @@ class CameraTests(unittest.TestCase):
         self.assertEqual(camera.active_clip, 'talking.mp4')
         self.assertTrue(camera.observe(BotStoppedSpeakingFrame()))
         self.assertEqual(camera.active_clip, 'listening.mp4')
+
+
+class TraceTests(unittest.TestCase):
+    def test_trace_logs_milestones_and_transcripts_but_never_error_bodies(self):
+        trace = CallTrace('c1')
+        self.assertEqual(trace.describe(BotStartedSpeakingFrame()), 'character audible')
+        self.assertEqual(trace.describe(TranscriptionFrame('my sauce split', 'u', '0')), "heard: 'my sauce split'")
+        self.assertIsNone(trace.describe(InterimTranscriptionFrame('my sau', 'u', '0')))
+        self.assertIsNone(trace.describe(StartFrame()))
+        described = trace.describe(ErrorFrame(error='401 key sk-secret'))
+        self.assertIn('error', described)
+        self.assertNotIn('sk-secret', described)
+
+
+class MonitorTests(unittest.TestCase):
+    def test_room_state_says_what_each_participant_receives(self):
+        frame = {'call': {'status': 'in-progress'}, 'participants': [
+            {'kind': 'agent', 'connected': True, 'receiving': ['audio']},
+            {'kind': 'user', 'connected': True, 'receiving': [], 'video': True},
+        ]}
+        self.assertEqual(describe_room_state(frame),
+                         'status=in-progress agent: connected, receiving audio | '
+                         'user: connected, receiving nothing, camera on')
+        self.assertEqual(describe_room_state({}), 'status=None ')
 
 
 class BuildTests(unittest.IsolatedAsyncioTestCase):
