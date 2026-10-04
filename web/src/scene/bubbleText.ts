@@ -1,19 +1,28 @@
 import type { Action, Message, Student } from '../../../packages/sim-core/src/types'
 import type { Agent } from '../sim/engine'
+import { draw } from '../../../packages/sim-core/src/config'
 
 const shortName = (name: string) => name.length > 20 ? `${name.slice(0, 19).trimEnd()}…` : name
 
-function portionsText(action: Action, foodName: (id: string) => string): string {
+function portionsText(action: Action, foodName: (id: string) => string, batchKey: string): string {
   const portions = action.portions?.filter(p => p.grams > 0) ?? []
+  if (action.kind === 'eat') {
+    // Key the sample to the student and batch, so repeated renders don't flicker.
+    const sample = portions.length > 2
+      ? portions.map((p, index) => ({ p, index, rank: draw(0, `${batchKey}:${p.foodId}`) }))
+        .sort((a, b) => a.rank - b.rank).slice(0, 2).sort((a, b) => a.index - b.index).map(({ p }) => p)
+      : portions
+    return sample.map(p => `${p.grams} g of ${shortName(foodName(p.foodId).toLowerCase())}`).join(' and ')
+  }
   const text = portions.map(p => `${p.grams} g ${shortName(foodName(p.foodId).toLowerCase())}`).join(' + ')
   return text.length <= 42 ? text : `${portions.reduce((total, p) => total + p.grams, 0)} g across ${portions.length} foods`
 }
 
 /** Deliberately bounded labels, rather than truncating model explanations. */
-export function describeAction(action: Action, foodName: (id: string) => string): string {
+export function describeAction(action: Action, foodName: (id: string) => string, batchKey = ''): string {
   switch (action.kind) {
-    case 'choose_food': return `Picked ${portionsText(action, foodName) || 'my portions'}`
-    case 'eat': return `Eating ${portionsText(action, foodName) || 'lunch'}`
+    case 'choose_food': return `Picked ${portionsText(action, foodName, batchKey) || 'my portions'}`
+    case 'eat': return `Eating ${portionsText(action, foodName, batchKey) || 'lunch'}`
     case 'finish_meal': return 'Finished lunch'
     case 'invite_nearby': return 'Inviting someone to chat'
     case 'respond_to_invitation': return action.join ? 'Joining the conversation' : 'Declining the invitation'
@@ -39,11 +48,11 @@ export function studentThought(student: Student, nowMs: number, foodName: (id: s
   const decision = [...student.memory].reverse().find(m => m.type === 'decision')
   if (decision && nowMs >= decision.time && nowMs - decision.time < 3000) {
     const { action } = decision.detail as { action: Action }
-    return describeAction(action, foodName)
+    return describeAction(action, foodName, `${student.id}:${decision.time}`)
   }
   if (student.conversationId) return 'Listening to the conversation'
   if (student.activity === 'eating' && student.eating) {
-    return describeAction({ kind: 'eat', explanation: '', portions: student.eating.portions }, foodName)
+    return describeAction({ kind: 'eat', explanation: '', portions: student.eating.portions }, foodName, `${student.id}:${student.eating.started}`)
   }
   switch (student.phase) {
     case 'entering': return 'Heading in for lunch'

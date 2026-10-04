@@ -1,4 +1,3 @@
-import type { ThreeEvent } from '@react-three/fiber'
 import type { Layout, TableSpec } from '../config/layout'
 import type { Seat } from '../sim/world'
 import { useSim } from '../store'
@@ -28,22 +27,11 @@ function Chair({ seat }: { seat: Seat }) {
 }
 
 function Table({ table, seats }: { table: TableSpec; seats: Seat[] }) {
-  const selected = useSim((s) => s.selectedTableId === table.id)
   const occupied = useSim((s) => s.hud.tableOccupancy[table.id] ?? 0)
-  const selectTable = useSim((s) => s.selectTable)
   const hasGroup = occupied >= GROUP_SIZE
 
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation()
-    if (useSim.getState().selectedStudentId !== null) return
-    selectTable(selected ? null : table.id)
-  }
-  const setCursor = (cursor: string) => () => {
-    document.body.style.cursor = cursor
-  }
-
   return (
-    <group onClick={onClick} onPointerOver={setCursor('pointer')} onPointerOut={setCursor('auto')}>
+    <group>
       <group position={[table.x, 0, table.z]}>
         <mesh position={[0, TABLE_HEIGHT, 0]} castShadow receiveShadow>
           <boxGeometry args={[table.width, 0.08, table.depth]} />
@@ -57,11 +45,11 @@ function Table({ table, seats }: { table: TableSpec; seats: Seat[] }) {
             </mesh>
           )),
         )}
-        {/* Floor ring: bright when selected, faint when a group is there to listen to. */}
-        {(selected || hasGroup) && (
+        {/* A faint floor ring indicates a group without making tables selectable. */}
+        {hasGroup && (
           <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[table.width * 0.78, table.width * 0.78 + (selected ? 0.12 : 0.05), 48]} />
-            <meshBasicMaterial color={selected ? '#3b82f6' : '#8b93b8'} transparent opacity={selected ? 0.9 : 0.5} />
+            <ringGeometry args={[table.width * 0.78, table.width * 0.78 + 0.05, 48]} />
+            <meshBasicMaterial color="#8b93b8" transparent opacity={0.5} />
           </mesh>
         )}
       </group>

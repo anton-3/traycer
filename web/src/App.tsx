@@ -34,7 +34,19 @@ export function App() {
         </div>
       </div>
       <AssumptionsDrawer />
-      {agentId !== null && <button className="leave-agent-view" onClick={() => leaveAgentView(null)} title="Return to cafeteria (Esc)"><span aria-hidden="true">↗</span> Back to cafeteria <kbd>Esc</kbd></button>}
+      {agentId !== null && <button
+        className="leave-agent-view"
+        onPointerDown={event => event.stopPropagation()}
+        onPointerUp={event => {
+          event.stopPropagation()
+          if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+            event.preventDefault()
+            leaveAgentView(null)
+          }
+        }}
+        onClick={() => leaveAgentView(null)}
+        title="Return to cafeteria (Esc)"
+      ><span aria-hidden="true">↗</span> Back to cafeteria <kbd>Esc</kbd></button>}
     </div>
   )
 }
