@@ -143,7 +143,14 @@ export const useSim = create<SimState>((set, get) => {
 
   return {
     demo: cachedDemo(),
-    loadDemo: async () => {const demo=await loadDemo();if(demo){set({demo});if(get().mode==='remote'&&demo.previewRunId)get().setRemoteRun(demo.previewRunId);else if(get().mode==='local')start(get().menuId,get().seed)}},
+    loadDemo: async () => {
+      // A requested live run takes precedence over the dashboard's saved preview.
+      if (get().mode === 'remote' && (new URLSearchParams(location.search).get('run') || import.meta.env.VITE_SIM_RUN)) {
+        set({demo: null})
+        return
+      }
+      const demo=await loadDemo();if(demo){set({demo});if(get().mode==='remote'&&demo.previewRunId)get().setRemoteRun(demo.previewRunId);else if(get().mode==='local')start(get().menuId,get().seed)}
+    },
     mode: initialMode, remoteStatus: 'connecting', remoteAllowed: false, remoteError: '', selectedStudentId: null,
     connectLive: () => { get().source.dispose?.(); const source = live(); set({mode: 'remote', source, hud: snapshot(source), comparison: null, playing: false, selectedTableId: null, selectedStudentId: null}) },
     useLocal: () => start(MENUS[0].id, get().seed),

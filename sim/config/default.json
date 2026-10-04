@@ -1,1 +1,10 @@
-{"population":20,"seed":42}
+{
+  "population": 20,
+  "seed": 42,
+  "menu": [
+    {"id":"pizza","name":"Pizza","description":"Cheese pizza with tomato sauce and a crisp crust.","maxGrams":300,"tags":["vegetarian"]},
+    {"id":"rice","name":"Rice","description":"Plain fluffy rice.","maxGrams":300,"tags":["vegan"]},
+    {"id":"salad","name":"Salad","description":"Fresh mixed greens with tomatoes, cucumbers, and a light dressing.","maxGrams":300,"tags":["vegan"]},
+    {"id":"hot_dog","name":"Hot dog","description":"A beef hot dog served in a soft bun with optional mustard and ketchup.","maxGrams":300,"tags":["meat"]}
+  ]
+}
