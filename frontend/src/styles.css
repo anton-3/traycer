@@ -335,7 +335,6 @@ details.assumptions .body { margin-top: 12px; color: var(--sage); font-size: 13p
 .service-strip > a { flex: none; min-height: 44px; align-items: center; font-size: 13px; font-weight: 600; display: inline-flex; gap: 12px; color: var(--slate); }
 .workspace-page .kpis { gap: 14px; }
 .workspace-page .kpi { padding: 23px 22px 21px; position: relative; overflow: hidden; }
-.workspace-page .kpi:first-child { background: #cdbceb; }
 .workspace-page .kpi .value { margin-top: 16px; font-size: clamp(36px,3.4vw,48px); }
 .workspace-page .section-head h2 { font-size: clamp(25px,2.15vw,32px); }
 .workspace-page .section-head .meta { font-size: 12px; line-height: 1.6; }
