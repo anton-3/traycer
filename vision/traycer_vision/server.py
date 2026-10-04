@@ -566,7 +566,11 @@ def main() -> None:
 
     setup_logging()
     cfg = load_config()
-    uvicorn.run(app, host=str(cfg.server.host), port=int(cfg.server.port), log_level="info")
+    # The phone reaches us through Cloudflare over campus Wi-Fi, where the uplink stalls for tens of seconds at a
+    # time. uvicorn's default pong deadline (20 s) closed healthy phone sockets with 1011 during those stalls
+    # (observed lifetimes were exact multiples of 20 s); give the pong a minute so TCP can ride the stall out.
+    uvicorn.run(app, host=str(cfg.server.host), port=int(cfg.server.port), log_level="info",
+                ws_ping_interval=20.0, ws_ping_timeout=60.0)
 
 
 if __name__ == "__main__":

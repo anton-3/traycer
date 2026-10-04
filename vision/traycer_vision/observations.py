@@ -35,6 +35,7 @@ capture_now() counts every dish in the captured region once and stops their auto
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 import uuid
@@ -144,6 +145,11 @@ class TrayObserver:
         self.snapshot_pad = float(_get(ocfg, "snapshot_pad", 0.03))
         snap = Path(str(_get(ocfg, "snapshot_dir", "snapshots"))).expanduser()
         self.snapshot_dir = snap if snap.is_absolute() else PROJECT_DIR / snap
+        vcfg = _get(cfg, "vlm") or {}
+        self.auto_review = bool(_get(vcfg, "auto_review", False))
+        self.review_min_confidence = float(_get(vcfg, "review_min_confidence", 0.85))
+        if not math.isfinite(self.review_min_confidence) or not 0 <= self.review_min_confidence <= 1:
+            raise ValueError("vlm.review_min_confidence must be between 0 and 1")
 
         self.names = quantity.display_names(cfg)
         keep = _get(_get(cfg, "detector"), "always_keep") or []
@@ -277,9 +283,10 @@ class TrayObserver:
                      len(o.foods), ", ".join(f.display for f in o.foods) or "-")
             self._add(o)
         for oid in absorbed:
-            if self._status_of(oid) == "pending":  # a staff decision (accepted/rejected) stands
-                log.info("observation %s absorbed by the tray it now sits on: rejected (superseded)", oid)
-                self.set_status(oid, "rejected")
+            # Staff decisions stand. Automatic acceptance must still allow a later
+            # tray to absorb its dish; check and update together under the lock.
+            self.set_status(oid, "rejected", reviewed_by="system",
+                            reason="Superseded by the tray containing this dish.", only_unreviewed=True)
 
     def _covered(self, d: Detection, tray_boxes: list[list[float]], tracked: list[Detection]) -> bool:
         """A dish whose center is inside any tray box, or inside a clearly larger dish (bowl on a plate)."""
@@ -499,14 +506,22 @@ class TrayObserver:
             o = self._by_id.get(oid)
             return o.model_copy(deep=True) if o is not None else None
 
-    def set_status(self, oid: str, status: ObservationStatus | str) -> TrayObservation | None:
+    def set_status(self, oid: str, status: ObservationStatus | str, *, reviewed_by: str = "manual",
+                   reason: str | None = None, only_unreviewed: bool = False) -> TrayObservation | None:
         if status not in STATUSES:
             raise ValueError(f"status must be one of {sorted(STATUSES)}")
+        if reviewed_by not in {"manual", "vlm", "system"}:
+            raise ValueError("reviewed_by must be manual, vlm, or system")
         with self._lock:
             o = self._by_id.get(oid)
             if o is None:
                 return None
+            if only_unreviewed and (o.reviewed_by == "manual" or o.status == "rejected"
+                                    or (o.status == "accepted" and o.reviewed_by != "vlm")):
+                return o.model_copy(deep=True)
             o.status = status  # type: ignore[assignment]
+            o.reviewed_by = reviewed_by  # type: ignore[assignment]
+            o.review_reason = reason
             rev = self._rev[oid] = self._rev.get(oid, 0) + 1
             self._bump(oid)
             snapshot = o.model_copy(deep=True)
@@ -529,16 +544,24 @@ class TrayObserver:
     # -- VLM ---------------------------------------------------------------
 
     def apply_vlm(self, oid: str, est: VlmEstimate) -> TrayObservation | None:
-        """Store a VLM estimate; if it has items, rewrite foods from them (method="vlm")."""
+        """Store foods and a confident automatic review in one revision; staff decisions stand."""
         with self._lock:
             o = self._by_id.get(oid)
             if o is None:
                 log.warning("apply_vlm: unknown observation %s", oid)
                 return None
             o.vlm = est
-            if est.items:
+            if not est.error:
                 yolo = self._yolo_foods.setdefault(oid, [f.model_copy(deep=True) for f in o.foods])
                 o.foods = self._vlm_foods(o, yolo, est)
+                review = est.review
+                if (self.auto_review and o.status == "pending" and o.reviewed_by is None
+                        and review is not None and review.reason.strip()
+                        and review.decision in {"accepted", "rejected"}
+                        and review.confidence >= self.review_min_confidence):
+                    o.status = review.decision
+                    o.reviewed_by = "vlm"
+                    o.review_reason = review.reason
             rev = self._rev[oid] = self._rev.get(oid, 0) + 1
             self._bump(oid)
             snapshot = o.model_copy(deep=True)

@@ -264,6 +264,9 @@ vlm:
   timeout_seconds: 20
   max_crop_side: 1024           # downscale the crop before sending
   concurrency: 2
+  # Decide capture validity alongside the food estimate. Unclear/failed reviews stay pending.
+  auto_review: true
+  review_min_confidence: 0.85
   # Observations restored at startup without a VLM result are sent to the VLM again
   resubmit_on_start: true
 

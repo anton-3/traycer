@@ -25,6 +25,24 @@ cloudflared tunnel --url http://localhost:8000
 
 Copy the printed `https://....trycloudflare.com` URL. On the phone open `<url>/camera`, tap Start camera. Anyone can open `<url>/` to watch the annotated feed. The URL changes each time cloudflared restarts.
 
+Keep the phone's camera page visible while streaming. The page never queues more
+than about one frame on the socket: when the uplink cannot keep up it skips
+captures (shown as `skipped` in the status bar) instead of buffering, so the frames
+that do arrive are fresh and the server's keepalive pings are answered promptly. A
+deep queue is what made the stream flap on congested Wi-Fi: the server closes a
+socket whose pong is late, and the phone reconnects, over and over. If the uplink is
+weak, pick 640 px or quality 0.5 on the phone. The page reconnects on its own only
+when a frame it sent goes unacknowledged for 20 seconds (a socket a network change
+left open but dead) or a handshake hangs for eight seconds. After camera-page edits,
+refresh `/camera` on the phone and tap Start camera; the vision server does not need
+to restart.
+
+Check the phone's recovery behavior without camera hardware or network traffic:
+
+```sh
+node frontend/tests/phone-camera.cjs  # from the repository root
+```
+
 Same Wi-Fi only: open `http://<laptop-lan-ip>:8000/camera` instead (HTTP getUserMedia is blocked on non-localhost origins by most phone browsers, so the tunnel is the reliable path).
 
 ## Other sources
@@ -151,6 +169,26 @@ uv run python scripts/detect_still.py samples/mockup_tray_cam.jpg --out samples/
 The prompt defines **one serving in units** per food (`quantity.serving_units`: "one slice of pizza", "one bagel", "one scoop of rice", ...) next to its weight from `quantity.full_portion_grams`, and asks for `leftover_fraction` against that unit (a whole untouched slice = 1.0, half a slice = 0.5) with `est_mass_g` consistent with it. Without that, the model picked its own idea of a serving: a partially eaten slice came back as 0.12 of a serving and 17 g.
 
 Once per tray observation, `traycer_vision/vlm.py` sends the cropped snapshot (longer side downscaled to `vlm.max_crop_side`) to a vision model with the YOLO food guesses as hints, and gets back `{items: [{name, leftover_fraction, est_mass_g, confidence, notes}], summary}` as a `VlmEstimate` on the observation (`obs.vlm`). Failures show up as `vlm.error` and never block the pipeline.
+
+The same call also reviews capture validity. With `vlm.auto_review: true`, a
+decision at or above `vlm.review_min_confidence` (default 0.85) automatically accepts
+or rejects a still-pending capture. Clear trays, plates, bowls, and food in meal
+containers are valid; empty dishes are accepted as zero-waste returns. Clearly
+unrelated scenes are rejected. Blur, obstruction, uncertain framing, low
+confidence, invalid responses, and VLM failures leave the capture pending for a
+person to review. Food-estimation confidence is separate from capture validity.
+
+Live capture cards show **Accepted by AI** or **Rejected by AI** and the reason;
+Accept and Reject remain available as overrides. Staff decisions always stand
+when a late VLM result arrives. `reviewed_by`, `review_reason`, and `vlm.review`
+are included in the stored observation JSON and its WebSocket updates. A
+successful empty food estimate clears detector guesses; failed estimates preserve
+them. Dish observations automatically accepted before a later containing tray
+appears can still be superseded, avoiding double counts.
+
+Set `TRAYCER_VLM_AUTO_REVIEW=0` to keep all review decisions manual. These backend
+configuration and code changes require a vision-service restart. Existing reviewed
+captures are preserved; historical captures are not automatically re-reviewed.
 
 - `vlm.provider: anthropic` - Claude (`vlm.model`, default `claude-sonnet-5-5`), `ANTHROPIC_API_KEY`, JSON enforced with structured outputs (`output_config.format`).
 - `vlm.provider: openai` - OpenAI chat completions, `OPENAI_API_KEY`, JSON enforced with a strict `json_schema` response format. A Claude id in `vlm.model` is replaced by `gpt-4.1`; set `TRAYCER_VLM_MODEL=...` to pick another OpenAI model.
