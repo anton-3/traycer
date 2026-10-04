@@ -48,7 +48,7 @@ This needs neither SpacetimeDB nor OpenAI. Its menu comparison and emissions fac
 - `src/hud/`: metrics, conversations, student details, and controls.
 - `src/config/` and `src/sim/`: offline demo configuration and rules.
 
-Camera observations, recipes, supplier search, and Relay calls are not connected to this dashboard. Conversation audio remains a placeholder.
+Camera observations, recipes, supplier search, Relay calls, and conversation audio are not connected to this dashboard.
 
 ## Checks
 

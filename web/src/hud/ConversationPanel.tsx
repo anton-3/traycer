@@ -30,9 +30,9 @@ export function ConversationPanel() {
           Close
         </button>
       </div>
-      {remote ? <>{diners.length===0 ? <p className="footnote">Nobody is sitting here right now.</p> : messages.length===0 ? <p className="footnote">No conversations heard by these students yet.</p> : <ul>{messages.map(m=><li key={m.id}><strong>{m.speakerName}:</strong> {m.text}</li>)}</ul>}</> : diners.length < GROUP_SIZE ? (
+      {remote ? <>{diners.length===0 ? <p className="footnote">No diners seated.</p> : messages.length===0 ? <p className="footnote">No conversations yet.</p> : <ul>{messages.map(m=><li key={m.id}><strong>{m.speakerName}:</strong> {m.text}</li>)}</ul>}</> : diners.length < GROUP_SIZE ? (
         <p className="footnote">
-          {diners.length === 0 ? 'Nobody is sitting here right now.' : 'One diner eating alone. Conversations start with two.'}
+          {diners.length === 0 ? 'No diners seated.' : 'One diner seated.'}
         </p>
       ) : (
         <ul>
@@ -44,10 +44,6 @@ export function ConversationPanel() {
           ))}
         </ul>
       )}
-      <button className="audio" disabled title="ElevenLabs audio is not connected yet">
-        Play audio (not connected)
-      </button>
-      <p className="footnote">{remote ? 'Actual simulated messages heard by the students currently at this table, including earlier conversations elsewhere.' : "Fictional dialogue generated from each diner's simulated leftovers."}</p>
     </section>
   )
 }
