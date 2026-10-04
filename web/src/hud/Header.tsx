@@ -34,13 +34,12 @@ export function Header() {
     else setSeedText(String(seed))
   }
 
-  const status = mode==='remote' ? remoteStatus==='running'?'Live agents':remoteStatus : hud.finished ? 'Service complete' : playing ? 'Live Simulation' : 'Paused'
+  const status = mode==='remote' ? remoteStatus==='running'?'Running':remoteStatus : hud.finished ? 'Service complete' : playing ? 'Running' : 'Paused'
 
   return (
     <section className="panel panel-dark header">
       <div className="brand">Traycer</div>
-      <h1>Food Waste Simulation</h1>
-      <p className="subtitle">Sustainability Dashboard</p>
+      <h1>Food waste simulation</h1>
       <div className="header-row">
         <button className="play" disabled={mode==='remote'&&!allowed} onClick={hud.finished&&mode==='local' ? restart : togglePlaying} aria-label={playing ? 'Pause' : 'Play'}>
           <span className={`play-icon ${hud.finished ? 'restart' : playing ? 'pause' : 'play'}`} />
@@ -51,7 +50,7 @@ export function Header() {
       <div className="header-row controls">
         <div className="segmented" role="group" aria-label="Speed">
           {SPEEDS.map((s) => (
-            <button key={s} disabled={mode==='remote'&&!allowed} className={s === speed ? 'active' : ''} onClick={() => setSpeed(s)}>
+            <button key={s} disabled={mode==='remote'&&!allowed} className={s === speed ? 'active' : ''} aria-pressed={s === speed} onClick={() => setSpeed(s)}>
               {s}x
             </button>
           ))}
@@ -72,7 +71,6 @@ export function Header() {
         </button>}
       </div>
       <p className="meta">
-        <span className="badge">Simulated data</span>
         {hud.dinersInside} diners inside, {hud.summary.traysReturned} trays returned
       </p>
     </section>

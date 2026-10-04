@@ -118,7 +118,7 @@
     $('kTrays').textContent = s.trays;
     $('kTraysNote').textContent = s.pending ? `${s.pending} pending review` : 'This service';
     $('kMass').innerHTML = s.grams >= 1000 ? `${(s.grams / 1000).toFixed(2)}<small>kg</small>` : `${Math.round(s.grams)}<small>g</small>`;
-    $('kMassNote').textContent = s.trays ? `${Math.round(s.perTray)} g per tray` : 'Estimated from the camera';
+    $('kMassNote').textContent = s.trays ? `${Math.round(s.perTray)} g per tray` : 'Camera estimate';
     $('kCo2').innerHTML = `${(s.co2e + s.landfill).toFixed(1)}<small>kg</small>`;
     $('kCost').textContent = '$' + s.cost.toFixed(2);
     const bins = s.bins.slice(-12);
@@ -220,7 +220,7 @@
     timeline.style.height = `${layout.height}px`;
     const ticks = Math.max(2, Math.min(6, Math.floor(width / 100)));
     $('axis').style.gridTemplateColumns = `repeat(${ticks}, 1fr)`;
-    $('axis').innerHTML = Array.from({ length: ticks }, (_, i) => `<span class="mono">${clock(start + i * (end - start) / ticks)}</span>`).join('');
+    $('axis').innerHTML = Array.from({ length: ticks }, (_, i) => `<span class="ui-label">${clock(start + i * (end - start) / ticks)}</span>`).join('');
     const now = Math.max(start, Math.min(Date.now(), end));
     const x = Math.max(8, Math.min(width - 8, (now - start) / (end - start) * width));
     $('nowLine').style.setProperty('--x', `${x}px`);
@@ -256,7 +256,7 @@
       const foods = (o.foods || []).map(f => `${escape(f.display || f.cls)} ${Number.isFinite(foodGrams(f)) ? '~' + Math.round(foodGrams(f)) + ' g' : ''}`).join(' · ');
       const img = state.fixture ? `<div class="ph" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="18" height="11" rx="4"/><circle cx="10" cy="12.5" r="2.5"/></svg></div>` : `<img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Tray ${escape(o.label)}">`;
       const status = o.status === 'accepted' ? 'Accepted' : o.status === 'pending' ? 'Pending review' : 'Rejected';
-      return `<div class="tray${o._new ? ' new' : ''}">${img}<div><div class="id">${escape(o.label)}</div><div class="foods mono">${foods || 'No food identified'}</div></div><div class="right"><span class="pill ${escape(o.status)}">${status}</span><time class="mono">${escape(hhmm(Date.parse(o.ts)))}</time></div></div>`;
+      return `<div class="tray${o._new ? ' new' : ''}">${img}<div><div class="id">${escape(o.label)}</div><div class="foods ui-label">${foods || 'No food identified'}</div></div><div class="right"><span class="pill ${escape(o.status)}">${status}</span><time class="ui-label">${escape(hhmm(Date.parse(o.ts)))}</time></div></div>`;
     }).join('');
   }
 
@@ -284,8 +284,8 @@
     const byName = Object.fromEntries(s.foods.map(f => [f.name, f]));
     $('changes').innerHTML = changes.map((c, i) => {
       const live = byName[c.food];
-      const evidence = live && s.trays ? `${live.leftover} of ${s.trays} trays came back with more than half left` : c.evidence;
-      return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e mono">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="split-button small mono${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-label="Include ${escape(c.title)} in example menu" aria-pressed="${c.on}"><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
+      const evidence = live && s.trays ? `${live.leftover} of ${s.trays} trays · over half left` : c.evidence;
+      return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e ui-label">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="pill-button small ui-label${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-label="Include ${escape(c.title)} in example menu" aria-pressed="${c.on}"><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
     }).join('');
   }
   listen($('changes'), 'click', event => {
@@ -304,9 +304,7 @@
     renderKpis(s); renderBins(s); renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderImpact(s); renderChanges(s);
     observations.forEach(o => { o._new = false; });
     const h = state.health;
-    const db = h?.spacetimedb;
-    const dbText = !db ? '' : !db.enabled ? '' : db.connected ? ` · SpacetimeDB connected${db.pending ? ` (${db.pending} pending)` : ''}` : ' · SpacetimeDB offline';
-    $('serviceMeta').textContent = state.fixture ? 'Lunch service · service offline' : h ? `Lunch service · ${h.connected ? (h.mode === 'recorded' ? 'Recorded feed' : 'Live') : 'Camera disconnected'}${dbText}` : 'Connecting…';
+    $('serviceMeta').textContent = state.fixture ? 'Service offline' : h ? `Lunch service · ${h.connected ? (h.mode === 'recorded' ? 'Recorded feed' : 'Live') : 'Camera disconnected'}` : 'Connecting…';
     $('sourceTag').hidden = !state.fixture;
   }
 

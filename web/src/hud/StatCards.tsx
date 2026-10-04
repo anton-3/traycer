@@ -30,13 +30,13 @@ export function StatCards() {
     <section className="cards">
       {FOODS.filter((food) => food.featured).map((food) => {
         const stats = summary.foods.find((f) => f.foodId === food.id)
-        return stats && <RateCard key={food.id} label={`${food.name} Wasted`} rate={stats.wasteRate} swatch={food.color} />
+        return stats && <RateCard key={food.id} label={`${food.name} wasted`} rate={stats.wasteRate} swatch={food.color} />
       })}
-      <RateCard label="Overall Waste" rate={summary.wasteRate} swatch="#5b6478" />
+      <RateCard label="Overall waste" rate={summary.wasteRate} swatch="#4a5272" />
       {!remote&&<button className="panel card card-button" onClick={() => setShowAssumptions(true)} title="See how this is estimated">
-        <span className="swatch" style={{ background: '#2f9e6e' }} />
+        <span className="swatch" style={{ background: '#bba0f4' }} />
         <div className="card-body">
-          <div className="card-label">Est. Emissions</div>
+          <div className="card-label">Est. emissions</div>
           <div className="card-value">
             {summary.co2eKg.toFixed(1)} <small>kg CO2e</small>
           </div>

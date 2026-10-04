@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#dedbea">
-  <meta name="description" content="Follow the patterns behind tray returns, understand your service, and explore the food and resources left uneaten.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%2080%22%3E%3Crect%20width%3D%2280%22%20height%3D%2280%22%20rx%3D%2218%22%20fill%3D%22%23222f30%22%2F%3E%3Cg%20transform%3D%22translate%288%2018%29%22%20fill%3D%22%23f7f7f5%22%3E%3Cpath%20d%3D%22M8%200h48a8%208%200%200%201%208%208v5a3%203%200%200%201-3%203H3a3%203%200%200%201-3-3V8a8%208%200%200%201%208-8ZM3%2021h18a8%208%200%200%201%208%208v16H9a9%209%200%200%201-9-9V24a3%203%200%200%201%203-3Zm40%200h18a3%203%200%200%201%203%203v12a9%209%200%200%201-9%209H35V29a8%208%200%200%201%208-8Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+  <meta name="description" content="Tray returns, food waste, and estimated environmental impact.">
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/traycer-favicon.svg">
   <title>Traycer — Dashboard</title>
   <style>/* BUILD:FONTS */
 /* BUILD:CSS */</style>
@@ -14,10 +14,10 @@
   <a class="skip-link" href="#main">Skip to dashboard</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="Traycer home">
-      <svg viewBox="0 0 64 45" fill="currentColor" aria-hidden="true"><path d="M8 0h48a8 8 0 0 1 8 8v5a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V8a8 8 0 0 1 8-8ZM3 21h18a8 8 0 0 1 8 8v16H9a9 9 0 0 1-9-9V24a3 3 0 0 1 3-3Zm40 0h18a3 3 0 0 1 3 3v12a9 9 0 0 1-9 9H35V29a8 8 0 0 1 8-8Z"/></svg>
+      <span class="brand-mark"><svg viewBox="0 0 64 45" fill="currentColor" aria-hidden="true"><path d="M8 0h48a8 8 0 0 1 8 8v5a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V8a8 8 0 0 1 8-8ZM3 21h18a8 8 0 0 1 8 8v16H9a9 9 0 0 1-9-9V24a3 3 0 0 1 3-3Zm40 0h18a3 3 0 0 1 3 3v12a9 9 0 0 1-9 9H35V29a8 8 0 0 1 8-8Z"/></svg></span>
       <span>traycer</span>
     </a>
-    <nav class="nav-shell mono" aria-label="Main navigation">
+    <nav class="nav-shell ui-label" aria-label="Main navigation">
       <a href="/live">Live camera</a>
       <a href="/dashboard" aria-current="page">Dashboard</a>
       <a href="/simulation">Simulation</a>
@@ -26,14 +26,14 @@
   </header>
   <main class="container" id="main">
     <div class="page-heading">
-      <div class="heading-copy"><p class="eyebrow mono">02 / Understand</p><h1><span>Dashboard</span></h1><p class="page-description">See the patterns. Make the next service a little better.</p></div>
-      <div class="workspace-companion"><p>Your service,<br>in perspective.</p><img src="/assets/mascots/yellow-rice.png" alt="" width="112" height="128"></div>
+      <div class="heading-copy"><h1><span>Dashboard</span></h1></div>
+      <div class="workspace-companion"><img src="/assets/mascots/yellow-rice.png" alt="" width="112" height="128"></div>
     </div>
-    <div class="service-strip"><div class="page-meta mono"><span class="service-indicator" aria-hidden="true"></span><span id="serviceMeta">Connecting…</span><span class="tag" id="sourceTag" hidden>Fixture data</span></div><a class="mono" href="/live">View live camera <span aria-hidden="true">↗</span></a></div>
+    <div class="service-strip"><div class="page-meta ui-label"><span class="service-indicator" aria-hidden="true"></span><span id="serviceMeta">Connecting…</span><span class="tag" id="sourceTag" hidden>Sample data</span></div><a class="ui-label" href="/live">Live camera <span aria-hidden="true">↗</span></a></div>
     <div class="stack">
       <section class="kpis" aria-label="Key figures" id="kpis">
         <div class="card kpi"><div class="top"><div class="label">Trays analyzed</div><svg id="sTrays" aria-hidden="true"></svg></div><div class="value num" id="kTrays">—</div><div class="bottom"><span class="since" id="kTraysNote">This service</span><span class="delta num" id="kTraysDelta"></span></div></div>
-        <div class="card kpi"><div class="top"><div class="label">Food left on trays</div><svg id="sMass" aria-hidden="true"></svg></div><div class="value num" id="kMass">—</div><div class="bottom"><span class="since" id="kMassNote">Estimated from the camera</span><span class="delta num" id="kMassDelta"></span></div></div>
+        <div class="card kpi"><div class="top"><div class="label">Food left on trays</div><svg id="sMass" aria-hidden="true"></svg></div><div class="value num" id="kMass">—</div><div class="bottom"><span class="since" id="kMassNote">Camera estimate</span><span class="delta num" id="kMassDelta"></span></div></div>
         <div class="card kpi"><div class="top"><div class="label">Est. CO<sub>2</sub>e</div><svg id="sCo2" aria-hidden="true"></svg></div><div class="value num" id="kCo2">—</div><div class="bottom"><span class="since">Farm to plate, plus landfill</span><span class="delta num" id="kCo2Delta"></span></div></div>
         <div class="card kpi"><div class="top"><div class="label">Est. cost</div><svg id="sCost" aria-hidden="true"></svg></div><div class="value num" id="kCost">—</div><div class="bottom"><span class="since">At retail prices</span><span class="delta num" id="kCostDelta"></span></div></div>
       </section>
@@ -41,42 +41,40 @@
       <div class="two">
         <section class="section grow" aria-labelledby="binsTitle">
           <div class="section-head"><h2 id="binsTitle">Food left per 5 minutes</h2>
-            <div class="pills mono" role="group" aria-label="Range"><button type="button" aria-pressed="true">Service</button><button type="button" aria-pressed="false">Today</button><button type="button" aria-pressed="false">Week</button></div></div>
-          <div class="chart-key"><div class="big num" id="perTray">—</div><div class="legend mono"><span><i class="swatch" style="--c:var(--sage)"></i>This service</span><span id="legendPrev" hidden><i class="swatch" style="--c:var(--mist)"></i>Previous service</span><span><i class="swatch" style="--c:var(--lime)"></i>Now</span></div></div>
+            <div class="pills ui-label" role="group" aria-label="Range"><button type="button" aria-pressed="true">Service</button><button type="button" aria-pressed="false">Today</button><button type="button" aria-pressed="false">Week</button></div></div>
+          <div class="chart-key"><div class="big num" id="perTray">—</div><div class="legend ui-label"><span><i class="swatch" style="--c:var(--sage)"></i>This service</span><span id="legendPrev" hidden><i class="swatch" style="--c:var(--mist)"></i>Previous service</span><span><i class="swatch" style="--c:var(--lime)"></i>Now</span></div></div>
           <div class="bars"><svg id="bins" role="img" aria-label="Grams of food left on trays per five-minute bin"></svg></div>
-          <div class="empty-note" id="binsEmpty" hidden>No trays yet. Totals appear as trays come off the line.</div>
+          <div class="empty-note" id="binsEmpty" hidden>No trays yet.</div>
         </section>
         <section class="section" aria-labelledby="foodTitle">
-          <div class="section-head"><h2 id="foodTitle">By food</h2><span class="meta mono" id="foodMeta"></span></div>
+          <div class="section-head"><h2 id="foodTitle">By food</h2><span class="meta ui-label" id="foodMeta"></span></div>
           <div class="donut-wrap">
-            <div class="donut"><svg id="donut" viewBox="0 0 190 190" aria-hidden="true"></svg><div class="center"><b class="num" id="donutTotal">—</b><span class="mono">Total</span></div></div>
+            <div class="donut"><svg id="donut" viewBox="0 0 190 190" aria-hidden="true"></svg><div class="center"><b class="num" id="donutTotal">—</b><span class="ui-label">Total</span></div></div>
             <div class="rows" id="foodRows"></div>
           </div>
-          <div class="rates" id="rates"><div class="head mono"><span>Trays with leftovers</span><span>of trays</span></div><div id="rateRows"></div></div>
+          <div class="rates" id="rates"><div class="head ui-label"><span>Trays with leftovers</span><span>Of trays</span></div><div id="rateRows"></div></div>
         </section>
       </div>
 
       <div class="two">
         <section class="section timeline-section" aria-labelledby="timelineTitle">
-          <div class="section-head"><h2 id="timelineTitle">Tray returns</h2><span class="meta mono" id="timelineMeta"></span></div>
-          <div class="timeline" id="timeline"><div class="axis" id="axis"></div><div class="now-line" id="nowLine" style="--x:0%"><span class="mono" id="nowLabel"></span></div></div>
+          <div class="section-head"><h2 id="timelineTitle">Tray returns</h2><span class="meta ui-label" id="timelineMeta"></span></div>
+          <div class="timeline" id="timeline"><div class="axis" id="axis"></div><div class="now-line" id="nowLine" style="--x:0%"><span class="ui-label" id="nowLabel"></span></div></div>
         </section>
         <section class="section" aria-labelledby="latestTitle">
-          <div class="section-head"><h2 id="latestTitle">Latest trays</h2><span class="meta mono" id="latestMeta"></span></div>
+          <div class="section-head"><h2 id="latestTitle">Latest trays</h2><span class="meta ui-label" id="latestMeta"></span></div>
           <div class="trays" id="trayList"></div>
           <div class="empty-note" id="traysEmpty" hidden>No trays yet.</div>
-          <a class="more mono" href="/live#captures">All captures</a>
+          <a class="more ui-label" href="/live#captures">All captures</a>
         </section>
       </div>
 
       <div class="two">
         <section class="section impact-section" aria-labelledby="impactTitle">
-          <div class="section-head"><h2 id="impactTitle">Environmental impact</h2><span class="meta mono">estimates</span></div>
-          <p class="impact-intro">The resources behind the food left on trays this service.</p>
+          <div class="section-head"><h2 id="impactTitle">Environmental impact</h2><span class="meta ui-label">Estimates</span></div>
           <div class="carbon-card">
-            <div class="impact-label mono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4C9 3 3 8 5 15c2 6 11 5 14-2 1-3 1-6 0-9Z"/><path d="m4 21 11-12"/></svg>Carbon footprint</div>
+            <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4C9 3 3 8 5 15c2 6 11 5 14-2 1-3 1-6 0-9Z"/><path d="m4 21 11-12"/></svg>Carbon footprint</div>
             <div class="carbon-value num"><span id="fTotal">—</span><span class="carbon-unit">kg CO<sub>2</sub>e</span></div>
-            <p class="carbon-context">Including disposal if this food is landfilled.</p>
             <p class="carbon-equivalent" id="fMiles">—</p>
             <div class="carbon-bar" aria-hidden="true"><span id="fProductionBar"></span><span id="fLandfillBar"></span></div>
             <div class="carbon-breakdown">
@@ -86,33 +84,30 @@
           </div>
           <div class="resource-grid">
             <div class="resource-card water-card">
-              <div class="impact-label mono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3S5 11 5 15a7 7 0 0 0 14 0c0-4-7-12-7-12Z"/><path d="M8 15a4 4 0 0 0 4 4"/></svg>Water footprint</div>
+              <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3S5 11 5 15a7 7 0 0 0 14 0c0-4-7-12-7-12Z"/><path d="M8 15a4 4 0 0 0 4 4"/></svg>Water footprint</div>
               <div class="resource-value num" id="fWater">—</div>
-              <p>Used to grow this food</p>
               <div class="resource-equivalent" id="fShowers">—</div>
             </div>
             <div class="resource-card food-card">
-              <div class="impact-label mono"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>Food left uneaten</div>
+              <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>Food left uneaten</div>
               <div class="resource-value num" id="fMass">—</div>
-              <p>Left on returned trays</p>
               <div class="resource-equivalent" id="fMeals">—</div>
             </div>
           </div>
           <div class="impact-cost"><span>Estimated food value <small>at retail prices</small></span><strong class="num" id="fCost">—</strong></div>
-          <details class="assumptions"><summary class="mono">How these numbers are estimated</summary>
+          <details class="assumptions"><summary class="ui-label">Assumptions</summary>
             <div class="body">Weights are camera estimates of what was left on each tray, not scale readings. CO<sub>2</sub>e per kilogram as served: chicken 7.5, pizza 3.5, fries 1.5, rice 1.3, pasta 1.0, bread 1.0, salad 0.7, other 3.5 (Agribalyse 3.1, Poore and Nemecek 2018). Landfill adds 0.55 kg per kg (EPA WARM v16). Water from the Water Footprint Network. Prices from BLS retail prices, August 2026, likely above purchase prices. Equivalents: 0.39 kg CO<sub>2</sub>e per car mile (EPA), 76 litres per shower, 0.42 kg of food per meal (WRAP). Farm-to-plate emissions already occurred; landfill emissions apply only if landfilled. These figures describe the footprint of leftovers.</div>
           </details>
         </section>
         <section class="section next-service" aria-labelledby="nextTitle">
-          <div class="section-head"><h2 id="nextTitle">Next service</h2><span class="example-label mono">Example suggestions</span></div>
+          <div class="section-head"><h2 id="nextTitle">Next service</h2><span class="example-label ui-label">Example</span></div>
           <div class="changes" id="changes"></div>
-          <p class="note">Selections are local to this view. Suggested changes and their expected effects are examples to explore, not forecasts from your service.</p>
-          <a class="more mono" href="/simulation">Recipes and simulation</a>
+          <a class="more ui-label" href="/simulation">Simulation</a>
         </section>
       </div>
     </div>
   </main>
-  <footer class="workspace-footer container"><span class="mono">Good food. Better futures.</span><a href="/simulation">Explore a different tomorrow <span aria-hidden="true">↗</span></a></footer>
+  <footer class="workspace-footer container"><a href="/simulation">Simulation <span aria-hidden="true">↗</span></a></footer>
   <script>/* BUILD:JS */</script>
 </body>
 </html>
