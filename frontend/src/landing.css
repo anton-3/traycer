@@ -238,25 +238,15 @@ html.landing-page { background: var(--lavender); }
   .landing .outro-poster { display: none; }
 }
 
-/* Product demonstrations connect the character world to the actual workflows. */
+/* Image-first product demonstrations, with one useful control beneath each. */
 .landing .product-split { padding-block: 160px; }
 .landing .product-split .split-copy { padding-top: 32px; font-size: 18px; max-width: 480px; align-self: start; }
-.landing .product-split .split-copy > p + p { margin-top: 18px; }
-.landing .product-lead { font-weight: 600; font-size: 22px; letter-spacing: -.025em; }
-.landing .product-steps { display: flex; list-style: none; padding: 24px 0 0; margin: 26px 0 0; border-top: 1px solid #4a52722b; gap: 18px; counter-reset: workflow; font-size: 12px; line-height: 1.4; letter-spacing: 0; }
-.landing .product-steps li { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; counter-increment: workflow; }
-.landing .product-steps li::before { content: '0' counter(workflow); font-family: 'Roboto Mono',monospace; font-size: 10px; color: #66657d; }
-.landing .planning-panel { align-self: start; overflow: hidden; border-radius: 30px; background: #30364f; color: #f7f4ee; box-shadow: 0 24px 56px -24px #292b453b, inset 0 0 0 1px #ffffff16; }
-.landing .product-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 23px 26px; border-bottom: 1px solid #ffffff12; }
-.landing .panel-title { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
-.landing .panel-title svg { width: 20px; height: 20px; flex: none; color: #c3b0ee; }
-.landing .example-label { padding: 5px 9px; border: 1px solid #ffffff26; border-radius: 30px; background: transparent; font-size: 10px; color: #d4d6e4; white-space: nowrap; }
-.landing .vision-panel { margin: 0; align-self: start; background: transparent; }
-.landing .vision-frame { position: relative; aspect-ratio: 3/2; overflow: hidden; border-radius: 30px; }
-.landing .vision-controls { display: flex; justify-content: flex-end; margin-top: 16px; }
-.landing .vision-controls .preview-switch { padding: 4px; gap: 4px; background: var(--paper); border: 0; }
-.landing .vision-controls .preview-switch button { min-height: 40px; padding-inline: 18px; color: var(--ink); font-size: 13px; }
-.landing .vision-controls .preview-switch button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.landing .vision-panel,.landing .planning-panel { margin: 0; align-self: start; background: transparent; }
+.landing .vision-frame,.landing .planning-model { position: relative; width: 100%; aspect-ratio: 3/2; overflow: hidden; border-radius: 30px; }
+.landing .vision-controls,.landing .planning-controls { display: flex; justify-content: flex-end; margin-top: 16px; }
+.landing .preview-switch { display: flex; padding: 4px; gap: 4px; flex-shrink: 0; border-radius: 100px; background: var(--paper); }
+.landing .preview-switch button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 100px; background: transparent; color: var(--ink); font-size: 13px; transition: background .3s,color .3s; }
+.landing .preview-switch button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .landing .vision-frame > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .landing .vision-overlays { position: absolute; inset: 0; opacity: 1; transition: opacity .4s; }
 .landing .vision-panel[data-detections=off] .vision-overlays { opacity: 0; }
@@ -265,63 +255,19 @@ html.landing-page { background: var(--lavender); }
 .landing .rice-box { left: 15.30%; top: 55.86%; width: 29.10%; height: 30.86%; --food: #f3d66d; --tint: #f3d66d08; }
 .landing .broccoli-box { left: 56.51%; top: 17.58%; width: 27.60%; height: 32.03%; --food: #8edbab; --tint: #8edbab08; }
 .landing .beans-box { left: 55.08%; top: 57.62%; width: 20.44%; height: 28.52%; --food: #fca38e; --tint: #fca38e08; }
-.landing .result-eyebrow { display: block; color: #bec1d4; font-size: 11px; line-height: 1.4; }
-.landing .preview-switch { display: flex; padding: 4px; gap: 3px; flex-shrink: 0; border-radius: 100px; background: #222940; border: 1px solid #ffffff10; }
-.landing .preview-switch button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 100px; background: transparent; color: #c5c7d9; font-size: 11px; transition: background .3s,color .3s; }
-.landing .preview-switch button[aria-pressed=true] { background: #c2b0ec; color: #252b43; }
-.landing .portion-rail > div > span { display: flex; align-items: center; gap: 7px; }
-.landing .rice-swatch,.landing .broccoli-swatch,.landing .beans-swatch { display: inline-block; flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: #f3d66d; }
-.landing .broccoli-swatch { background: #8edbab; }
-.landing .beans-swatch { background: #fca38e; }
-.landing .planning-panel { background: #343b57; }
-.landing .planning-model { position: relative; width: 100%; height: 380px; background: radial-gradient(ellipse at 50% 65%,#56617c33,transparent 70%); }
 .landing .planning-model canvas,.landing .planning-model > img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-.landing .planning-model > img { object-fit: cover; }
+.landing .planning-model > img { object-fit: contain; }
 .landing .planning-model canvas { opacity: 0; transition: opacity .5s; }
 .landing .planning-model canvas[data-ready=true] { opacity: 1; }
-.landing .model-route { position: absolute; inset: auto 0 10px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #c6c9d9; font-size: 10px; pointer-events: none; }
-.landing .model-route i { width: 28px; height: 1px; background: #c6c9d966; }
-.landing .planning-panel:not(.scene-ready) .model-route { display: none; }
-.landing .planning-controls { padding: 22px 26px; background: #2c334e; border-top: 1px solid #ffffff16; }
-.landing .scenario-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.landing .scenario-heading .result-eyebrow { max-width: 175px; }
-.landing .portion-rail { display: grid; grid-template-columns: repeat(3,1fr); margin-top: 24px; }
-.landing .portion-rail > div { padding-left: 24px; border-left: 1px solid #ffffff1a; }
-.landing .portion-rail > div:first-child { border: 0; padding-left: 0; }
-.landing .portion-rail > div > span { font-size: 11px; color: #c5c7d8; }
-.landing .portion-rail strong { display: block; margin-top: 8px; font-size: 28px; line-height: 1; font-weight: 400; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.landing .portion-rail strong small { font-size: 14px; color: #aeb3ca; }
-.landing .scenario-note { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ffffff12; color: #aeb3ca; font-size: 10px; line-height: 1.5; }
+.landing .planning-panel:not(.scene-ready) .planning-controls { visibility: hidden; }
 .landing:not(.is-enhanced) .preview-switch { display: none; }
 @media (max-width: 1100px) and (min-width: 701px) {
   .landing .product-split { padding-block: 120px; }
   .landing .product-split .split-copy { font-size: 16px; }
-  .landing .product-lead { font-size: 19px; }
-  .landing .product-panel-heading,.landing .planning-controls { padding: 20px; }
-  .landing .panel-title { font-size: 12px; gap: 7px; }
-  .landing .example-label { font-size: 9px; padding: 4px 6px; }
-  .landing .planning-model { height: 340px; }
-  .landing .scenario-heading { flex-direction: column; align-items: flex-start; gap: 12px; }
-  .landing .scenario-heading .result-eyebrow { max-width: none; }
-  .landing .portion-rail > div { padding-left: 14px; }
 }
 @media (max-width: 700px) {
   .landing .product-split { padding-block: 88px; row-gap: 32px; }
   .landing .product-split .split-copy { padding-top: 0; font-size: 16px; }
-  .landing .product-lead { font-size: 20px; }
-  .landing .product-steps { margin-top: 24px; padding-top: 20px; gap: 16px; font-size: 11px; }
-  .landing .product-panel-heading { padding: 18px; gap: 10px; }
-  .landing .panel-title { font-size: 12px; gap: 7px; }
-  .landing .panel-title svg { width: 17px; height: 17px; }
-  .landing .example-label { font-size: 8px; padding: 4px 6px; }
+  .landing .vision-frame,.landing .planning-model { border-radius: 24px; }
   .landing .food-box > span { font-size: 9px; padding: 4px 6px; bottom: calc(100% + 3px); }
-  .landing .preview-switch button { min-height: 32px; padding: 0 12px; font-size: 10px; }
-  .landing .planning-model { height: 280px; }
-  .landing .planning-controls { padding: 20px 18px; }
-  .landing .scenario-heading { gap: 12px; flex-wrap: wrap; }
-  .landing .scenario-heading .result-eyebrow { max-width: 145px; font-size: 10px; }
-  .landing .portion-rail { margin-top: 22px; }
-  .landing .portion-rail > div { padding-left: 16px; }
-  .landing .portion-rail strong { font-size: 26px; }
-  .landing .scenario-note { font-size: 9px; }
 }

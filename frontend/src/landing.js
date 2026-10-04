@@ -170,20 +170,15 @@
       : 'Example cafeteria tray with leftover rice, broccoli and beans';
   }));
 
-  // These illustrative portions match the simulator's configured menu presets.
-  // This preview changes inputs only; it does not manufacture model predictions.
+  // The scene compares example portion sizes; it does not predict waste.
   const scenarioButtons = [...document.querySelectorAll('[data-scenario-mode]')];
-  const presets = { baseline: [150, 200, 120], adjusted: [110, 180, 90] };
   scenarioButtons.forEach(button => button.addEventListener('click', () => {
     const mode = button.dataset.scenarioMode;
     $('planningVisual').dataset.scenario = mode;
     scenarioButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    ['previewBeans', 'previewRice', 'previewSalad'].forEach((id, index) => {
-      $(id).textContent = String(presets[mode][index]);
-    });
-    $('scenarioNote').textContent = mode === 'baseline'
-      ? 'Baseline portions · select Proposed to preview a change.'
-      : 'Proposed portions · run the full simulation to compare outcomes.';
+    $('planningCanvas').setAttribute('aria-label', mode === 'baseline'
+      ? 'Example cafeteria with baseline portions'
+      : 'Example cafeteria with smaller proposed portions');
     document.dispatchEvent(new CustomEvent('traycer:scenario', { detail: { mode } }));
   }));
 

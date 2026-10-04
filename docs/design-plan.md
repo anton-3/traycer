@@ -130,3 +130,12 @@ all have no horizontal overflow or clipping. Original/Analysis toggles and both
 portion presets work; reduced motion preserves the controls. No-JavaScript and
 WebGL-failure fallbacks remain readable. Existing camera, dashboard, simulation,
 and six route tests pass. Final section previews are in `.runtime/design/`.
+
+Reimagine movement verification: sampled all routes for furniture and floor
+clearance, then ran ten simulated minutes at 60fps and the renderer's maximum
+frame interval. All eight diners completed repeated service cycles without
+overlap or stalls. Desktop and phone browser checks confirmed visible movement,
+stable poses when paused, reduced motion and offscreen suspension, and smooth
+resume without jumping ahead. No page errors or horizontal overflow were found.
+The build and all six route/asset checks pass. Preview:
+`.runtime/design/reimagine-animated.png`.

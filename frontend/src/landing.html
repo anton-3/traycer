@@ -75,15 +75,11 @@
 
     <section class="split split-imagine product-split layout-grid" data-reference="WorkImagined" aria-labelledby="imagineTitle">
       <h2 class="tag-heading split-heading" id="imagineTitle"><span class="tag-row"><i class="tag-dot coral" aria-hidden="true"></i><span class="static-tag coral">A little less</span></span><span class="tag-row"><span class="static-tag ink">left behind.</span></span></h2>
-      <div class="split-copy"><p class="product-lead">Give your next menu a rehearsal.</p><p>Explore menus and portions in a virtual cafeteria, where simulated diners choose, eat, and return their trays.</p><p>Compare a baseline with a proposed menu, inspect the assumptions behind projected waste, and decide what to try at your next service.</p><ol class="product-steps" aria-label="How menu simulation works"><li>Set a menu</li><li>Run the service</li><li>Compare outcomes</li></ol><a class="quiet-link" href="/simulation">Explore the simulation ↗</a></div>
-      <div class="split-media planning-panel" id="planningVisual" data-scenario="baseline">
-        <div class="product-panel-heading"><span class="panel-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>Menu rehearsal</span><span class="example-label">Illustrative scenario</span></div>
-        <div class="planning-model"><img id="planningFallback" src="/assets/cafeteria-preview.png" alt="A model cafeteria with colorful diners, tables, and a food-serving counter" width="1536" height="1024" loading="lazy"><canvas id="planningCanvas" aria-label="Animated model cafeteria illustrating a portion scenario"></canvas><div class="model-route" aria-hidden="true"><span>Serve</span><i></i><span>Dine</span><i></i><span>Return</span></div></div>
-        <div class="planning-controls"><div class="scenario-heading"><span class="result-eyebrow">Change a portion. Explore the effect.</span><div class="preview-switch" role="group" aria-label="Preview a portion scenario"><button type="button" data-scenario-mode="baseline" aria-pressed="true">Baseline</button><button type="button" data-scenario-mode="adjusted" aria-pressed="false">Proposed</button></div></div>
-          <div class="portion-rail" aria-live="polite" aria-atomic="true"><div><span><i class="beans-swatch"></i>Beans</span><strong><span id="previewBeans">150</span><small> g</small></strong></div><div><span><i class="rice-swatch"></i>Rice</span><strong><span id="previewRice">200</span><small> g</small></strong></div><div><span><i class="broccoli-swatch"></i>Salad</span><strong><span id="previewSalad">120</span><small> g</small></strong></div></div>
-          <p class="scenario-note" id="scenarioNote">Configured baseline portions · illustrative menu preview.</p>
-        </div>
-      </div>
+      <div class="split-copy"><p>Try your next menu before serving it.</p><a class="quiet-link" href="/simulation">Simulation ↗</a></div>
+      <figure class="split-media planning-panel" id="planningVisual" data-scenario="baseline" aria-label="Example menu simulation">
+        <div class="planning-model"><img id="planningFallback" src="/assets/cafeteria-preview.png" alt="Example cafeteria with colorful diners, tables, and a food-serving counter" width="1536" height="1024" loading="lazy"><canvas id="planningCanvas" aria-label="Example cafeteria with baseline portions"></canvas></div>
+        <div class="planning-controls"><div class="preview-switch" role="group" aria-label="Preview a portion scenario"><button type="button" data-scenario-mode="baseline" aria-pressed="true">Baseline</button><button type="button" data-scenario-mode="adjusted" aria-pressed="false">Proposed</button></div></div>
+      </figure>
     </section>
 
     <section class="invitation layout-grid" data-reference="Careers" aria-labelledby="invitationTitle">
