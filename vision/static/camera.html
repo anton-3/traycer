@@ -32,6 +32,8 @@
   #controls select { padding:8px 8px; }
   a { color:#6cb6ff; }
   #toggle.running { background:#5a1d1d; border-color:#7a2a2a; }
+  #usbHint { margin:0; padding:8px 12px; background:#302718; color:var(--warn); font-size:12px; }
+  [hidden] { display:none !important; }
 </style>
 </head>
 <body>
@@ -42,7 +44,9 @@
     <span>server in <b id="ackFps">--</b> fps</span>
     <span><b id="kbps">0</b> kbps</span>
     <span id="res"></span>
+    <span id="transportText"></span>
   </div>
+  <p id="usbHint" role="status" hidden>Check the USB cable, unlock the phone, and rerun <b>python3 vision/scripts/connect_usb.py</b> on the computer.</p>
 
   <div id="stage">
     <video id="video" autoplay playsinline muted></video>
@@ -77,6 +81,10 @@
   var ACK_TIMEOUT_MS = 20000, CONNECT_TIMEOUT_MS = 8000;
 
   var $ = function (id) { return document.getElementById(id); };
+  // This label describes the setup URL, not hardware detection. A browser cannot inspect ADB.
+  var usbMode = /(?:^|[?&])transport=usb(?:&|$)/.test(location.search || "") &&
+    (location.hostname === "localhost" || location.hostname === "127.0.0.1");
+  $("transportText").textContent = usbMode ? "USB · localhost" : "Network camera";
   var video = $("video"), overlay = $("overlay"), msgEl = $("msg");
   var toggleBtn = $("toggle"), startBig = $("startBig"), flipBtn = $("flip");
   var fpsSel = $("fps"), qualSel = $("quality"), maxwSel = $("maxw");
@@ -109,6 +117,7 @@
   function setConn(text, level) {
     $("connText").textContent = text;
     $("connDot").className = "dot " + (level || "");
+    $("usbHint").hidden = !usbMode || level !== "bad";
   }
   function showMsg(text) { msgEl.textContent = text || ""; }
 
@@ -185,7 +194,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error(window.isSecureContext
         ? "This browser does not support camera access."
-        : "Camera access needs HTTPS.\nOpen this page through the https:// tunnel URL (cloudflared), not http://.");
+        : "Camera access needs HTTPS or localhost.\nUse the https:// tunnel URL, or set up USB and open the localhost address on the phone.");
     }
     closeCamera();
     var constraints = { audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } };
@@ -333,7 +342,7 @@
   setInterval(updateStats, 500);
   setInterval(checkConnection, 1000);
   if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
-    showMsg("Warning: this page is not HTTPS, so the browser will block the camera.\nUse the https:// cloudflared tunnel URL.");
+    showMsg("Warning: this page is not HTTPS, so the browser will block the camera.\nUse the https:// tunnel URL, or set up USB and open the localhost address on the phone.");
   }
 })();
 </script>

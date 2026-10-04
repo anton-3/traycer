@@ -99,6 +99,15 @@ from the camera service. `/camera` remains the vision service's
 phone capture utility. `vision/static/index.html` is a compatibility symlink to
 the build output for existing server processes; it contains no website source.
 
+USB setup stays in the documentation so it does not clutter the live page.
+For the demo's Wi-Fi fallback, connect a USB data
+cable, enable USB debugging on the phone, and run
+`python3 vision/scripts/connect_usb.py` from the repository root. The helper opens
+the camera page in the phone's Chrome browser through USB. Keep the desktop viewer
+on `http://localhost:8000/live`. See the [USB setup and rehearsal instructions](../vision/README.md#android-over-usb-wi-fi-fallback).
+Camera video and local detection can work offline; Gemini and cloud dashboard
+reads still need Internet.
+
 Navigation between the three product pages replaces only the main content. The
 header remains mounted, and browser history, fragments,
 page titles, active navigation, and keyboard focus follow the destination. Normal

@@ -39,6 +39,11 @@ Put credentials in the root `.env`, based on `.env.example`. Set `OPENAI_API_KEY
 
 Open http://localhost:8000. This serves the camera website and the vision API. See [website instructions](frontend/README.md) for the port 8010 proxy option.
 
+For an Android phone connected by USB-C, enable USB debugging and run
+`python3 vision/scripts/connect_usb.py` from the repository root. This opens the
+phone camera over the cable so the live feed works without Wi-Fi. One-time setup
+and the pre-demo check are in the [USB camera guide](vision/README.md#android-over-usb-wi-fi-fallback).
+
 ## Run the simulation
 
 Start local SpacetimeDB in one terminal:
