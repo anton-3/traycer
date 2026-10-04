@@ -32,12 +32,20 @@ async function main() {
     ts: new Date(start + Number(id) * 60000).toISOString(),
     foods: [{ display: food, est_mass_g: grams, leftover_frac: .7 }] });
   const initial = [tray('1', 100), tray('2', 200, 'salad'), tray('3', 100), tray('4', 200, 'salad')];
-  h.requests.find(r => r.url.pathname === '/observations').resolve({ ok: true, json: async () => initial });
-  h.requests.find(r => r.url.pathname === '/health').resolve({ ok: true, json: async () => ({ connected: true }) });
+  assert.equal(h.sockets.length, 0, 'the dashboard opens no sockets');
+  let list = [...initial], serviceId = 1000;
+  const deliver = () => h.cloud.snapshot([...list].reverse(), { id: String(serviceId), name: 'Lunch' });
+  deliver();
   await h.settle();
   const node = id => h.document.getElementById(id);
-  const socket = h.sockets.find(s => s.url.endsWith('/ws/observations'));
-  const send = o => socket.onmessage({ data: JSON.stringify(o) });
+  // A cloud poll returns the whole service; `send` is one capture arriving or changing, { reset } a new service.
+  const send = o => {
+    if (o.reset) { serviceId++; list = []; } else {
+      const at = list.findIndex(x => x.id === o.id);
+      if (at >= 0) list[at] = o; else list.push(o);
+    }
+    deliver();
+  };
   const step = ms => {
     now = ms;
     const pending = [...h.frames.values()]; h.frames.clear();
@@ -49,6 +57,9 @@ async function main() {
   const oldBar = oldRate.querySelector('.bar span');
   const oldBins = node('bins').innerHTML, oldDonut = node('donut').innerHTML;
   assert.equal(node('kMass').textContent, '600g');
+  deliver();
+  assert.equal(node('kMass').textContent, '600g', 'an identical poll changes nothing');
+  assert.equal(h.frames.size, 0, 'identical polls start no motion');
   send(tray('5', 400));
   assert.equal(node('kMass').textContent, '600g', 'updates start at the displayed value');
   assert.strictEqual(rows()[1], oldRow, 'new returns preserve existing tray identity');
@@ -99,9 +110,8 @@ async function main() {
   assert.equal(rows().length, 0, 'reset removes stale rows');
 
   // Supply a fresh service to test leaving while an animation is running.
-  const pending = h.requests.filter(r => !r.settled);
-  pending.find(r => r.url.pathname === '/observations').resolve({ ok: true, json: async () => initial });
-  pending.find(r => r.url.pathname === '/health').resolve({ ok: true, json: async () => ({ connected: true }) });
+  list = [...initial];
+  deliver();
   await h.settle();
   send(tray('5', 400, 'chicken'));
   step(1600);
@@ -121,6 +131,7 @@ async function main() {
   assert.equal(oldMain.querySelector('#kMass').textContent, oldText, 'disposed content cannot be changed by late frames');
   assert.equal(router.scope.active, false);
   await h.settle();
+  assert.equal(h.requests.filter(r => ['/observations', '/health'].includes(r.url.pathname)).length, 0, 'no local camera API calls');
   console.log('PASS: dashboard interpolation, burst retargeting, stable trays and images, review updates, reduced motion, visibility, reset and disposal');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
