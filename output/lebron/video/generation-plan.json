@@ -1,0 +1,36 @@
+{
+  "status": "complete",
+  "completed_on": "2026-10-03",
+  "provider": "ElevenLabs web app (Image & Video), signed-in account",
+  "reference": "character-closed-mouth-720x1280.png",
+  "reference_notes": "gpt-image-2 extended ../imagegen/character-profile.png to 1024x1536 (character-closed-mouth-2x3.png, prompt in reference-frame-prompt.txt); cropped to 720x1280 with ffmpeg crop=720:1280:172:30.",
+  "model_used": "Gen-4 Turbo (Runway) via ElevenLabs",
+  "duration_secs": 8,
+  "aspect_ratio": "9:16",
+  "resolution": "720p",
+  "source_fps": 24,
+  "generate_audio": false,
+  "clips": {
+    "talking": "Animate the exact stylized 3D character in the supplied starting frame. Keep the camera completely locked and the flat amber background, lighting, framing, face, hair, white shirt and dark green vest consistent. He talks with natural varied mouth and jaw motion and expressive eyebrows, keeping his friendly, confident expression. Only subtle head motion. His arms and hands stay completely still for the entire clip: one hand keeps holding the clipboard against his chest exactly as in the starting frame and the other stays in his pocket. No hand gestures. Begin and finish with mouth closed in the exact reference pose. No text, cuts, zoom, camera shake, or new objects.",
+    "listening": "Animate the exact stylized 3D character in the supplied starting frame. Keep the camera completely locked and the flat amber background, lighting, framing, face, hair, white shirt and dark green vest consistent. He looks straight into the camera for the entire clip, holding steady eye contact with the viewer. His eyes never look away or to the side and his head stays facing forward. His mouth remains fully closed for every frame, with the same gentle smile. He listens attentively, blinks naturally two or three times, and makes one or two very small nods. His body, arms and hands stay completely still for the entire clip: one hand keeps holding the clipboard against his chest exactly as in the starting frame and the other stays in his pocket. No hand gestures, no head turns. End in the exact starting pose. No speech or lip movement, text, cuts, zoom, camera shake, or new objects."
+  },
+  "postprocess": {
+    "helper": "../../video/make-loop.sh",
+    "final_duration_secs": 7,
+    "blend_secs": 0.5,
+    "audio": "removed (ffprobe shows one video stream and no audio stream)",
+    "format": "H.264 MP4, yuv420p, 30fps, 720x1280, 210 frames"
+  },
+  "submitted_jobs": [
+    {"model": "Gen-4 Turbo", "clip": "listening (first prompt, no eye-contact instruction)", "result": "success but he looks off to the side for most of the clip; rejected and deleted"},
+    {"model": "Gen-4 Turbo", "clip": "talking", "result": "success, saved as talking-raw.mp4"},
+    {"model": "Gen-4 Turbo", "clip": "listening (revised prompt, eye contact held)", "result": "success, saved as listening-raw.mp4"}
+  ],
+  "credits_note": "Charges were not read from the account. The model picker listed Gen-4 Turbo at 606 credits; Gordon's 8-second clips were recorded at about 2,424 credits each.",
+  "outputs": {
+    "talking_raw": "output/lebron/video/talking-raw.mp4",
+    "listening_raw": "output/lebron/video/listening-raw.mp4",
+    "talking_loop": "output/lebron/video/talking-loop.mp4",
+    "listening_loop": "output/lebron/video/listening-loop.mp4"
+  }
+}
