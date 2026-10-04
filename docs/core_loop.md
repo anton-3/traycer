@@ -1,6 +1,6 @@
 # Core loop: plan brief
 
-Status: proposed, 2026-10-04. Nothing in "To build" exists yet. Open questions are at the end; the ones marked **blocking** stop work on the simulation test.
+Status: core loop implemented and measured, 2026-10-04. Cloud camera module publishing and physical rehearsal remain outstanding. The original proposal and open questions below are retained. Current commands, agreed boundaries, saved-results workflow and verification are in [core-loop operations](core_loop_operations.md). That workflow supersedes the original taste-panel, accelerated quick-test, bagel-target and two-minute-demo proposals.
 
 ## The idea in one paragraph
 
@@ -8,23 +8,27 @@ The tray camera is the ground truth. It measures what real diners leave. Lebron 
 
 ## The loop
 
-| Step | Surface | What happens | Output |
-| --- | --- | --- | --- |
-| 1. Measure | Tray camera, waste dashboard | Returned trays are observed and totalled per service and per food in the cloud database `traycer-camera`. | Leftover grams per food, share of trays with half or more left |
-| 2. Diagnose | Lebron (Relay) | Reads the camera totals, picks the food to fix and the number to beat, saves the finding. | A brief for Gordon: food, figures, service |
-| 3. Propose | Gordon (Relay) | Writes a recipe or portion change for that food. The brief says what to fix; the simulated students' words suggest why. | A saved recipe version with a one-line menu description |
-| 4. Test | Agent simulation, simulation dashboard | A baseline run is tuned so its per-food leftovers match the camera. The same students then get Gordon's dish. | A test record: baseline against candidate, with a verdict |
-| 5. Verify | Tray camera | The next real service is measured. Lebron compares it with the number in his finding. | "It held" or "it did not", then back to step 2 |
+
+| Step        | Surface                                | What happens                                                                                                            | Output                                                         |
+| ----------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 1. Measure  | Tray camera, waste dashboard           | Returned trays are observed and totalled per service and per food in the cloud database `traycer-camera`.               | Leftover grams per food, share of trays with half or more left |
+| 2. Diagnose | Lebron (Relay)                         | Reads the camera totals, picks the food to fix and the number to beat, saves the finding.                               | A brief for Gordon: food, figures, service                     |
+| 3. Propose  | Gordon (Relay)                         | Writes a recipe or portion change for that food. The brief says what to fix; the simulated students' words suggest why. | A saved recipe version with a one-line menu description        |
+| 4. Test     | Agent simulation, simulation dashboard | A baseline run is tuned so its per-food leftovers match the camera. The same students then get Gordon's dish.           | A test record: baseline against candidate, with a verdict      |
+| 5. Verify   | Tray camera                            | The next real service is measured. Lebron compares it with the number in his finding.                                   | "It held" or "it did not", then back to step 2                 |
+
 
 The menu needs no change: the simulation serves rice, pizza and bagels, the same foods the camera is seeing.
 
 ## What exists today
 
 - **Camera data in the cloud.** One open "Lunch" service: 5 trays counted, 3 awaiting review, 427 g left over. Bagel is the largest at 245 g on 3 trays, all three with half or more left. 8 of 13 observations were rejected.
-- **Lebron reads the camera.** Services, a per-food waste report and individual trays, plus a private research log. He also reads the simulation's food report.
-- **Gordon reads the simulation.** Runs, a per-food report and the students' own words, plus private versioned recipes.
-- **Both use the same tools in texts and on calls.** A database that cannot be reached comes back as "say so", so neither invents figures.
+- **Lebron reads the camera.** The new shared dispatcher provides accepted camera evidence, individual observations, simulation reports and saved findings. These tools were absent before this implementation; the private conversation log stays separate.
+- **Gordon reads the simulation.** The new dispatcher provides reports and retained student quotes, alongside shared immutable recommendation versions. These tools were absent before this implementation.
+- **Both now use the same dispatcher in texts and on calls.** Tools were added to both pipelines in this implementation; failures return explicit unavailable-data instructions. Actual Relay call timing remains a rehearsal check.
 - **A live simulation run** (`cafeteria`, 20 students at a time) on the cloud database, with its 3D dashboard.
+
+
 
 ## To build
 
@@ -61,7 +65,11 @@ The agents say when the test was run. A judge who asks gets a straight answer.
 - **A group chat is untested.** The agents answer in a group only when named, and neither sees what the other said.
 - **Phone calls are untested** with the tools; only the call pipeline's model stage was exercised.
 
+
+
 ## Open questions
+
+
 
 ### Blocking
 
@@ -69,30 +77,37 @@ The agents say when the test was run. A judge who asks gets a straight answer.
 2. Which process starts test runs, and who grants it operator access on the cloud simulation database?
 3. When is judging? That decides whether there is time for a full-size test or only the quick one.
 
+
+
 ### Will the demo survive the room
 
-4. What is the fallback at each step if the venue network, OpenAI, Relay or SpacetimeDB Maincloud is slow or down? Is there a recorded run-through to cut to?
-5. How long does each agent reply take, measured, with the tool lookups? If a reply takes 20 seconds, three replies do not fit in two minutes.
-6. Does the camera recognise the demo tray reliably under the venue's lighting, and how long from tray to dashboard? What happens if the observation lands as "pending" or is rejected?
-7. Who drives which surface during the demo, and on which machine? Does one laptop run everything, and has it been rehearsed from a cold start?
-8. If the agents are asked in a group chat, do they answer in the right order and stay out of each other's turns?
-9. Is the token spend for the pre-run tests and the always-on worker within budget? The current run has used about 3.3 million tokens.
-10. What happens if a judge texts or calls an agent with an off-script question mid-demo?
+1. What is the fallback at each step if the venue network, OpenAI, Relay or SpacetimeDB Maincloud is slow or down? Is there a recorded run-through to cut to?
+2. How long does each agent reply take, measured, with the tool lookups? If a reply takes 20 seconds, three replies do not fit in two minutes.
+3. Does the camera recognise the demo tray reliably under the venue's lighting, and how long from tray to dashboard? What happens if the observation lands as "pending" or is rejected?
+4. Who drives which surface during the demo, and on which machine? Does one laptop run everything, and has it been rehearsed from a cold start?
+5. If the agents are asked in a group chat, do they answer in the right order and stay out of each other's turns?
+6. Is the token spend for the pre-run tests and the always-on worker within budget? The current run has used about 3.3 million tokens.
+7. What happens if a judge texts or calls an agent with an off-script question mid-demo?
+
+
 
 ### Is the result true
 
-11. How many reviewed trays are needed before fitting the simulation to the camera is defensible, and can they be recorded before judging?
-12. How do camera foods map to simulation menu items when the labels differ ("bagel" against "bagels"), and what happens to a food the camera sees that is not on the menu?
-13. Is the camera's gram estimate good enough to rank foods? Has it been checked against a weighed tray even once?
-14. Does the taste panel favour whatever sounds nicer on a menu, so that any rewritten description "wins"? What would a recipe that should fail look like, and does the test fail it?
-15. If the saved test shows no clear reduction, is that the demo, or do we iterate until one does? If we iterate, how is that disclosed?
-16. Is "tested earlier today" stated on stage, or only if asked?
+1. How many reviewed trays are needed before fitting the simulation to the camera is defensible, and can they be recorded before judging?
+2. How do camera foods map to simulation menu items when the labels differ ("bagel" against "bagels"), and what happens to a food the camera sees that is not on the menu?
+3. Is the camera's gram estimate good enough to rank foods? Has it been checked against a weighed tray even once?
+4. Does the taste panel favour whatever sounds nicer on a menu, so that any rewritten description "wins"? What would a recipe that should fail look like, and does the test fail it?
+5. If the saved test shows no clear reduction, is that the demo, or do we iterate until one does? If we iterate, how is that disclosed?
+6. Is "tested earlier today" stated on stage, or only if asked?
+
+
 
 ### Is it impressive enough
 
-17. What is the single number a judge should remember? Leftover grams per tray, cost per service, or carbon?
-18. Is one food and one recipe enough, or does the story need the second pass (Gordon revises after a failed or weak test) to show it is a loop and not a one-off?
-19. Can step 5 be shown for real: a second camera service after a change, even a staged one, so the loop visibly closes?
-20. What does this do that a kitchen manager with a dashboard could not do alone? That is the answer to "why the agents".
-21. Does the cost, carbon and water translation appear anywhere a judge sees it, scaled to a real cafeteria and a real term?
-22. Which surfaces must be on screen, and which only confuse the story? There are two dashboards, a 3D simulation and a chat.
+1. What is the single number a judge should remember? Leftover grams per tray, cost per service, or carbon?
+2. Is one food and one recipe enough, or does the story need the second pass (Gordon revises after a failed or weak test) to show it is a loop and not a one-off?
+3. Can step 5 be shown for real: a second camera service after a change, even a staged one, so the loop visibly closes?
+4. What does this do that a kitchen manager with a dashboard could not do alone? That is the answer to "why the agents".
+5. Does the cost, carbon and water translation appear anywhere a judge sees it, scaled to a real cafeteria and a real term?
+6. Which surfaces must be on screen, and which only confuse the story? There are two dashboards, a 3D simulation and a chat.
+

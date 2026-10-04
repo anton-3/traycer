@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
         if (env.VITE_AUTO_GRANT !== 'false') server.middlewares.use(operatorAccess(uri, database))
       },
     }],
-    server: { port: 5183, strictPort: true },
+    server: { port: 5183, strictPort: true, proxy: { '/core-loop': {target:'http://127.0.0.1:8000',changeOrigin:true} } },
     test: { environment: 'node' },
   }
 })

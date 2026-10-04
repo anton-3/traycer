@@ -2,9 +2,9 @@ import type { Layout, Vec2 } from './layout';
 export type { Layout, Vec2 } from './layout';
 export const VERSION = '1.0.0';
 export interface AgentAppearance { shirt?: string|null; hat?: string|null }
-export interface Food { id: string; name: string; description: string; maxGrams: number; tags: string[] }
+export interface Food { id: string; name: string; description: string; maxGrams: number; tags: string[]; preferenceKey?: string }
 export interface Config {
-  population: number; seed: number; menu: Food[]; layout: Layout; arrivalMs: number; walkSpeed: number;
+  population: number; cohortSize: number; preferenceShiftByFood: Record<string,number>; seed: number; menu: Food[]; layout: Layout; arrivalMs: number; walkSpeed: number;
   serviceMs: number; eatRate: [number, number]; maxTrayGrams: number; mealMs: number; visitMs: number;
   maxDecisions: number; tokenLimit: number; proximity: number; socialIntervalMs: number; socialProbability: number;
   conversationMs: number; queueConversationMs: number; maxUtterances: number; maxGroup: number;
@@ -53,5 +53,5 @@ export interface State {
   time: number; speed: number; sequence: number; visitSequence: number; nextAdmission: number; admissionTarget: number;
   students: Record<string,Student>; jobs: Record<string,Job>; conversations: Record<string,Conversation>; invitations: Record<string,Invitation>;
   pairs: Record<string,number>; seats: Record<string,string>; events: Event[]; messages: Message[]; waste: Waste[]; completed: Summary[];
-  metrics: { entered: number; exited: number; trays: number; modelDecisions: number; fallbackDecisions: number; tokens: number; byFood: Record<string,{served:number;consumed:number;waste:number}> };
+  metrics: { completedReturns?: { trays:number; byFood:Record<string,{served:number;consumed:number;waste:number;halfOrMore:number}> }; entered: number; exited: number; trays: number; modelDecisions: number; fallbackDecisions: number; tokens: number; byFood: Record<string,{served:number;consumed:number;waste:number}> };
 }

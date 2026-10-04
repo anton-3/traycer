@@ -7,6 +7,7 @@ import { useEffect } from 'react'
 import { useSim } from './store'
 
 export function App() {
+  useEffect(() => {void useSim.getState().loadDemo()}, [])
   const agentId = useSim((s) => s.selectedStudentId)
   const leaveAgentView = useSim((s) => s.selectStudent)
   useEffect(() => {

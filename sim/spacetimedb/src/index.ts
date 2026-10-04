@@ -1,6 +1,6 @@
 import { schema, table, t, SenderError, type InferSchema, type ReducerCtx } from 'spacetimedb/server';
 import { ScheduleAt } from 'spacetimedb';
-import { normalizeCharacters, createState, advance, applyDecision, fallback, addUsage, worldFor, VERSION, type State, type Action } from '@traycer/sim-core';
+import { normalizeState, createState, advance, applyDecision, fallback, addUsage, worldFor, VERSION, type State, type Action } from '@traycer/sim-core';
 const grant=table({name:'sim_grant'},{identity:t.identity().primaryKey()});
 const checkpoint=table({name:'sim_checkpoint'},{runId:t.string().primaryKey(),json:t.string()});
 const run=table({name:'sim_run',public:true},{runId:t.string().primaryKey(),status:t.string(),version:t.string(),time:t.f64(),speed:t.f64(),active:t.u32(),target:t.u32(),configJson:t.string(),worldJson:t.string(),metricsJson:t.string(),lastWall:t.f64(),leaseUntil:t.f64(),workerEpoch:t.string(),workerIdentity:t.string()});
@@ -22,7 +22,7 @@ type Ctx=ReducerCtx<InferSchema<typeof spacetimedb>>;
 const ActionPayload=t.object('StudentAction',{kind:t.string(),explanation:t.string(),portions:t.array(t.object('FoodPortion',{foodId:t.string(),grams:t.u32()})),targets:t.array(t.string()),invitationId:t.string(),join:t.bool(),message:t.string(),topic:t.string()});
 function now(ctx:Ctx){return Number(ctx.timestamp.microsSinceUnixEpoch/1000n);}
 function authorize(ctx:Ctx){if(!ctx.db.grant.identity.find(ctx.sender))throw new SenderError('Operator/worker grant required');}
-function load(ctx:Ctx,runId:string):State {const row=ctx.db.checkpoint.runId.find(runId);if(!row)throw new SenderError('Unknown run');return normalizeCharacters(JSON.parse(row.json));}
+function load(ctx:Ctx,runId:string):State {const row=ctx.db.checkpoint.runId.find(runId);if(!row)throw new SenderError('Unknown run');return normalizeState(JSON.parse(row.json));}
 function worker(ctx:Ctx,runId:string,epoch:string){authorize(ctx);const r=ctx.db.run.runId.find(runId);if(!r||r.workerEpoch!==epoch||r.workerIdentity!==ctx.sender.toHexString()||r.leaseUntil<now(ctx))throw new SenderError('Worker lease lost');return r;}
 function deleteRun(ctx:Ctx,runId:string){
   if(!ctx.db.run.runId.find(runId))throw new SenderError('Unknown run');

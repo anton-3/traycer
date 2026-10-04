@@ -3,7 +3,7 @@ import { createState, advance, applyDecision, contextFor, scriptedDecision, worl
 import type { Layout, Vec2 } from '../config/layout'
 import type { Menu } from '../config/menus'
 import type { SimParams } from '../config/sim'
-import { foodById } from '../config/foods'
+import { foodById, registerLiveFoods } from '../config/foods'
 import { buildWorld, type World } from './world'
 import { projectStudent, projectWorld, projectWaste, type StudentDetail } from '../data/projection'
 
@@ -14,6 +14,7 @@ export interface SimConfig {
   agentColors: string[]
   seed: number
   population?: number
+  coreConfig?: Config
 }
 
 export interface Serving {
@@ -96,9 +97,10 @@ export class SimEngine {
 
   constructor(readonly config:SimConfig){
     const menu=config.menu.items.map(item=>({id:item.foodId,name:foodById(item.foodId).name,description:foodById(item.foodId).name,maxGrams:item.portionGrams,tags:[]}))
-    this.state=createState('offline',{population:config.population??20,seed:config.seed,layout:config.layout,menu,
+    this.state=createState('offline',config.coreConfig ?? {population:config.population??20,seed:config.seed,layout:config.layout,menu,
       arrivalMs:config.params.meanInterarrivalSec*1000,walkSpeed:config.params.walkSpeed,serviceMs:config.params.stationServiceSec*1000})
     this.coreConfig=this.state.config
+    registerLiveFoods(this.coreConfig.menu)
     const core=this.coreWorld=worldFor(this.coreConfig)
     this.world=projectWorld(this.coreConfig,core,buildWorld(config.layout,config.menu).obstacles)
     this.seatIndex=new Map(core.seats.map((p,i)=>[p.id,i]))
@@ -112,14 +114,14 @@ export class SimEngine {
     const target=++this.stepIndex*this.config.params.fixedDt*1000
     const serviceEnd=this.config.params.serviceDurationSec*1000
     // Cross the admission deadline exactly, independent of frame rate.
-    if(this.state.time<serviceEnd&&target>=serviceEnd){advance(this.state,serviceEnd-this.state.time);this.state.status='draining'}
-    if(target>=serviceEnd)this.state.status='draining'
+    if(!this.coreConfig.cohortSize&&this.state.time<serviceEnd&&target>=serviceEnd){advance(this.state,serviceEnd-this.state.time);this.state.status='draining'}
+    if(!this.coreConfig.cohortSize&&target>=serviceEnd)this.state.status='draining'
     advance(this.state,Math.max(0,target-this.state.time))
     for(const job of Object.values(this.state.jobs)){
       if(this.state.jobs[job.id])applyDecision(this.state,job.id,scriptedDecision(contextFor(this.state,this.state.students[job.studentId])),'scripted')
     }
     this.time=this.state.time/1000
-    this.finished=this.state.status==='draining'&&Object.keys(this.state.students).length===0
+    this.finished=(this.state.status==='draining'||this.state.status==='stopped')&&Object.keys(this.state.students).length===0
     if(this.finished)this.state.status='stopped'
     const core=this.coreWorld
     this.wasteEvents.push(...this.state.waste.map(w=>projectWaste(w,core)))
@@ -138,8 +140,8 @@ export class SimEngine {
     this.updateStats()
   }
   private updateStats(){
-    const metrics=this.state.metrics
-    this.stats={dinersEntered:metrics.entered,traysReturned:metrics.trays,byFood:Object.fromEntries(Object.entries(metrics.byFood).map(([id,m])=>[id,{servedGrams:m.served,wastedGrams:m.waste}]))}
+    const metrics=this.state.metrics, completed=metrics.completedReturns
+    this.stats={dinersEntered:metrics.entered,traysReturned:completed?.trays??metrics.trays,byFood:Object.fromEntries(Object.entries(completed?.byFood??metrics.byFood).map(([id,m])=>[id,{servedGrams:m.served,wastedGrams:m.waste}]))}
   }
 }
 

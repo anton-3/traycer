@@ -46,6 +46,6 @@ async function main(){
   process.once('SIGINT',()=>void stop());process.once('SIGTERM',()=>void stop());
   const began=Date.now();let last=-1;
   const status=setInterval(()=>{if(app)return;const r=service.conn.db.run.runId.find(runId);if(r&&Math.floor(r.time/10000)!==last){last=Math.floor(r.time/10000);console.log(JSON.stringify({run:runId,time:r.time,status:r.status,active:r.active,metrics:JSON.parse(r.metricsJson)}));}},1000);
-  const limit=setInterval(()=>{const r=service.conn.db.run.runId.find(runId);if(values.duration&&Date.now()-began>=Number(values.duration)*1000||values.visits&&r&&JSON.parse(r.metricsJson).exited>=Number(values.visits)||r?.status==='draining'&&r.active===0)void stop();},250);
+  const limit=setInterval(()=>{const r=service.conn.db.run.runId.find(runId);if(values.duration&&Date.now()-began>=Number(values.duration)*1000||values.visits&&r&&JSON.parse(r.metricsJson).exited>=Number(values.visits)||(r?.status==='draining'||r?.status==='stopped')&&r.active===0)void stop();},250);
 }
 main().catch(e=>{console.error((e as Error).message);process.exit(1);});

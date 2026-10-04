@@ -91,9 +91,10 @@
       $('simSessionBar').hidden = false;
       embed.classList.add('is-loaded');
       status('ready');
-    } catch {
+    } catch (error) {
+      console.warn('Simulation load:', error);
       if (frame) { frame.remove(); frame = null; }
-      status('error', 'Simulation unavailable');
+      status('idle');
       buttonLabel('Try again');
     } finally {
       clearTimeout(timeout);
@@ -112,40 +113,40 @@
     button.focus();
   });
 
-  // These examples are never described as measured findings or previous tool outputs.
-  const fallback = [
-    { name: 'Fried rice', serves: 40, ingredients: ['Safely stored, unserved rice, 4.8 kg', 'Eggs, 24', 'Scallion, soy, sesame oil'], steps: ['Follow kitchen cooling, storage, and reheating procedures', 'Serve smaller portions, with seconds available'] },
-    { name: 'Dressed-to-order salad', serves: 40, ingredients: ['Romaine, cabbage, carrot, and chickpeas', 'Lemon-tahini dressing'], steps: ['Toss each bowl at service', 'Offer dressing on the side'] },
-    { name: 'Small-portion fries', serves: 40, ingredients: ['Fries, 85 g per portion'], steps: ['Use a smaller scoop', 'Offer seconds on request'] },
-  ];
-  let hasGeneratedRecipes = false;
-  function card(r, isNew) {
-    return `<article class="recipe${isNew ? ' new' : ''}"><h3>${escape(r.name)}</h3><div class="meta ui-label">Serves ${escape(r.serves)}</div><ul>${(r.ingredients || []).map(i => `<li>${escape(i)}</li>`).join('')}</ul><ul>${(r.steps || []).map(s => `<li>${escape(s)}</li>`).join('')}</ul></article>`;
+  let bundle = null;
+  try { bundle = JSON.parse(localStorage.getItem('traycer:demo-bundle')); } catch {}
+  function card(r) {
+    const ingredients = r.ingredients.map(i => `${i.name}, ${i.quantity} ${i.unit}${i.addition ? ' (addition)' : ''}`);
+    return `<article class="recipe"><h3>${escape(r.name)}</h3><div class="meta ui-label">Serves ${escape(r.servings)} · up to ${escape(r.maxGrams)} g</div><ul>${ingredients.map(i => `<li>${escape(i)}</li>`).join('')}</ul><ul>${r.steps.map(s => `<li>${escape(s)}</li>`).join('')}</ul></article>`;
   }
-  function render(list, isNew) { $('recipes').innerHTML = list.map(r => card(r, isNew)).join(''); }
-  render(fallback, false);
-
-  listen($('generate'), 'click', async () => {
-    const button = $('generate');
-    button.disabled = true;
-    $('recipeMsg').textContent = 'Generating recipes…';
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-    try {
-      const response = await fetch('/recipes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ service: 'lunch' }), signal: controller.signal });
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data.recipes)) throw new Error(data.error || 'No recipes returned.');
-      render(data.recipes, true);
-      hasGeneratedRecipes = true;
-      $('recipeSource').hidden = true;
-      $('recipeMsg').textContent = `${data.recipes.length} recipes generated.`;
-    } catch {
-      $('recipeMsg').textContent = hasGeneratedRecipes
-        ? 'Couldn’t generate recipes. Previous recipes kept.'
-        : 'Couldn’t generate recipes. Showing example ideas.';
-    } finally {
-      clearTimeout(timer);
-      button.disabled = false;
+  function renderBundle(data) {
+    const c = data.test.comparison;
+    const mass = run => Object.values(run.metrics.completedReturns.byFood).reduce((n,f) => n + f.waste, 0) / 1000;
+    $('comparisonRows').innerHTML = [0,2].map((i,k) => `<tr${k ? ' class="proposed"' : ''}><td>${k ? 'Candidate menu' : 'Baseline menu'}</td><td>${(k ? c.candidate : c.baseline).toFixed(1)}</td><td>${mass(data.test.runs[i]).toFixed(2)} kg</td><td>—</td></tr>`).join('');
+    const savings = c.savingsPercent === null ? 'No percentage comparison' : `${Math.abs(c.savingsPercent).toFixed(1)}% ${c.savingsPercent < 0 ? 'more' : 'less'} waste`;
+    $('completedSavings').textContent = `Completed test: ${savings} · ${c.baseline.toFixed(1)} → ${c.candidate.toFixed(1)} g/tray · ${c.verdict}`;
+    const e=data.cameraReference,p=data.preview;
+    const facts = [['Camera reference', `${e.counts.eligible} accepted eligible trays · ${e.gramsPerTray.toFixed(1)} g/tray`], ['Gordon’s change', data.recommendation.explanation], ['Preview returns', p ? `${p.active} inside · ${p.metrics.completedReturns?.trays ?? 0} returned` : '—'], ['Comparison', `40 visits per menu · same cohort · seed ${data.test.seed}`]];
+    $('demoInputs').innerHTML = facts.map(([name,value]) => `<div class="fact"><span>${escape(name)}</span><span class="v">${escape(value)}</span></div>`).join('');
+    $('recipes').innerHTML = data.recommendation.menu.map(card).join('');
+    $('recipeMsg').textContent = '';
+    if(simulationUrl){
+      if(data.previewRunId)simulationUrl.searchParams.set('run',data.previewRunId);
+      $('simOpen').href=simulationUrl.href;$('simOpenSession').href=simulationUrl.href;
     }
-  });
+  }
+  async function loadBundle(){
+    try {
+      const response=await fetch('/core-loop/demo',{cache:'no-store'});
+      if(!response.ok)throw Error('Saved recommendation unavailable');
+      const data=await response.json(); bundle=data;
+      try {localStorage.setItem('traycer:demo-bundle',JSON.stringify(data));}catch{}
+      renderBundle(data);
+    }catch(error){console.warn('Saved handoff:',error);if(bundle)renderBundle(bundle);}
+  }
+  if(bundle)renderBundle(bundle);
+  void loadBundle();
+  listen($('generate'),'click',()=>void loadBundle());
+  function poll(){void loadBundle().finally(()=>setTimeout(poll,5000));}
+  setTimeout(poll,5000);
 });

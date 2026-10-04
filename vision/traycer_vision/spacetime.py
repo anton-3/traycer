@@ -343,7 +343,7 @@ class SpacetimeMirror:
         if not callable(on_emit) or not getattr(worker, "enabled", False):
             return 0
         for o in self.observer.list():
-            if o.vlm is None and o.snapshot_path and Path(o.snapshot_path).is_file():
+            if o.source != "synthetic" and o.vlm is None and o.snapshot_path and Path(o.snapshot_path).is_file():
                 on_emit(o)
                 n += 1
         if n:

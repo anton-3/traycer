@@ -1,4 +1,4 @@
-import { DEFAULT_APPEARANCE, nextCharacter, personaForCharacter, normalizeCharacters, validateCharacterSpeech } from './characters';
+import { CHARACTERS, DEFAULT_APPEARANCE, nextCharacter, personaForCharacter, normalizeCharacters, validateCharacterSpeech } from './characters';
 import { scriptedDecision } from './scripted';
 import { draw, validateConfig } from './config';
 import { distance, navigation, validateWorld, visible, worldFor } from './world';
@@ -11,7 +11,7 @@ export function createState(runId:string,input:Partial<Config>={}):State {
   const config=validateConfig(input);validateWorld(config);
   return {version:VERSION,runId,config,castCursor:0,status:'running',time:0,speed:1,sequence:0,visitSequence:0,nextAdmission:0,admissionTarget:0,
     students:{},jobs:{},conversations:{},invitations:{},pairs:{},seats:{},events:[],messages:[],waste:[],completed:[],
-    metrics:{entered:0,exited:0,trays:0,modelDecisions:0,fallbackDecisions:0,tokens:0,byFood:Object.fromEntries(config.menu.map(f=>[f.id,{served:0,consumed:0,waste:0}]))}};
+    metrics:{completedReturns:{trays:0,byFood:Object.fromEntries(config.menu.map(f=>[f.id,{served:0,consumed:0,waste:0,halfOrMore:0}]))},entered:0,exited:0,trays:0,modelDecisions:0,fallbackDecisions:0,tokens:0,byFood:Object.fromEntries(config.menu.map(f=>[f.id,{served:0,consumed:0,waste:0}]))}};
 }
 function id(s:State,prefix:string){return `${s.runId}:${prefix}:${++s.sequence}`;}
 function event(s:State,type:string,studentId:string|null,detail:unknown){s.events.push({id:id(s,'event'),time:s.time,type,studentId,detail});}
@@ -44,9 +44,10 @@ function spawn(s:State):boolean {
   const center=s.config.layout.entrance.inside;
   const inside=Array.from({length:9},(_,i)=>({x:center.x+(i%3-1)*.7,z:center.z-Math.floor(i/3)*.7})).find(p=>navigation(s.config).isFree(p)&&!Object.values(s.students).some(a=>distance(a.position,p)<.6));
   if(!inside)return false;
-  const character=nextCharacter(s);
+  if(s.config.cohortSize&&s.visitSequence>=s.config.cohortSize)return false;
+  const character=s.config.cohortSize?((s.visitSequence>0)?CHARACTERS[s.visitSequence-1]:undefined):nextCharacter(s);
   const seq=++s.visitSequence,seed=s.config.seed,studentId=`${s.runId}:student:${seq}`;
-  const r=(purpose:string)=>draw(seed,`${seq}:${purpose}`),hunger=r('hunger'),haste=r('haste'),preferences=Object.fromEntries(s.config.menu.map(f=>[f.id,r(`food:${f.id}`)]));
+  const r=(purpose:string)=>draw(seed,`${seq}:${purpose}`),hunger=r('hunger'),haste=r('haste'),preferences=Object.fromEntries(s.config.menu.map(f=>[f.id,r(`food:${f.preferenceKey??f.id}`)]));
   const a:Student={characterId:character?.id??null,appearance:{...(character?.appearance??DEFAULT_APPEARANCE)},id:studentId,name:character?.name??`${names[Math.floor(r('name')*names.length)]} ${seq}`,color:colors[Math.floor(r('color')*colors.length)],
     phase:'entering',activity:'walking',position:{...inside},heading:Math.PI,path:[],motionRevision:0,phaseStarted:s.time,activityStarted:s.time,activityEnds:0,
     entered:s.time,seated:null,seatId:null,queueId:null,station:0,
@@ -54,6 +55,7 @@ function spawn(s:State):boolean {
     tray:s.config.menu.map(f=>({foodId:f.id,chosen:0,served:0,consumed:0,remaining:0,deposited:false})),memory:[],revision:0,decisionSeq:0,jobId:null,
     decisions:0,tokens:0,fallbacks:0,nonprogress:0,socialAt:s.time+s.config.socialIntervalMs*r('first-social'),cooldownUntil:0,
     conversationId:null,invitationId:null,eating:null,explanation:'Entering for lunch',source:'engine',forcedReason:null};
+  for(const f of s.config.menu)a.persona.preferences[f.id]=Math.max(0,Math.min(1,a.persona.preferences[f.id]+(s.config.preferenceShiftByFood[f.preferenceKey??f.id]??0)));
   s.students[a.id]=a;s.metrics.entered++;remember(s,a,'entered',{name:a.name});event(s,'entered',a.id,{name:a.name});return true;
 }
 function canSocial(a:Student){return !a.forcedReason&&!a.conversationId&&!a.invitationId&&a.nonprogress<3&&['entering','queueing','waiting_for_seat','walking_to_seat','dining'].includes(a.phase);}
@@ -174,8 +176,9 @@ export function fallback(context:DecisionContext,forcedKind?:ActionKind):Action 
   if(k==='respond_to_invitation'){result.invitationId=context.invitation!.id;result.join=false;}
   return result;
 }
+function visitOrdinal(id:string){return id.split(':').slice(-1)[0]!;}
 function seat(s:State,a:Student){const world=worldFor(s.config),free=world.seats.filter(x=>!s.seats[x.id]);if(!free.length){change(s,a,'waiting_for_seat','waiting');if(!a.path.length){const p=world.holding[Number(a.id.split(':').slice(-1)[0])%world.holding.length];route(s,a,p,'waiting_for_seat');}return;}
-  const picked=free[Math.floor(draw(s.config.seed,`${a.id}:seat`)*free.length)];s.seats[picked.id]=a.id;a.seatId=picked.id;a.queueId=null;route(s,a,picked,'walking_to_seat');}
+  const picked=free[Math.floor(draw(s.config.seed,`${visitOrdinal(a.id)}:seat`)*free.length)];s.seats[picked.id]=a.id;a.seatId=picked.id;a.queueId=null;route(s,a,picked,'walking_to_seat');}
 function finishVisit(s:State,a:Student){cancelJob(s,a);if(a.seatId)delete s.seats[a.seatId];
   remember(s,a,'exited',{});const w=worldFor(s.config),seat=w.seats.find(p=>p.id===a.seatId);
   s.completed.push({id:a.id,entered:a.entered,exited:s.time,student:JSON.parse(JSON.stringify(a)),waste:a.tray.filter(p=>p.served>0).map(p=>({id:`${a.id}:${p.foodId}`,studentId:a.id,foodId:p.foodId,served:p.served,consumed:p.consumed,grams:p.remaining,time:s.time,seat:seat?{x:seat.x,z:seat.z}:null,bin:w.bins.find(b=>b.foodId===p.foodId)!})),reason:a.forcedReason??'normal'});
@@ -186,7 +189,7 @@ function updateStudent(s:State,a:Student,dt:number){
   if(!a.forcedReason&&!['walking_to_return','depositing','exiting'].includes(a.phase)&&(s.time-a.entered>=s.config.visitMs||a.seated!==null&&s.time-a.seated>=s.config.mealMs||a.tokens>=s.config.tokenLimit))forceComplete(s,a,'visit/meal/token deadline');
   if(a.jobId||a.invitationId||a.conversationId||a.activity==='invited')return;
   const w=worldFor(s.config);
-  if(canSocial(a)&&!a.eating&&s.time>=a.socialAt&&s.time>=a.cooldownUntil){a.socialAt=s.time+s.config.socialIntervalMs*(.7+draw(s.config.seed,`${a.id}:social:${Math.floor(s.time/s.config.socialIntervalMs)}`)*.6);if(nearby(s,a).length&&draw(s.config.seed,`${a.id}:opportunity:${a.decisionSeq}:${a.socialAt}`)<s.config.socialProbability*(.3+a.persona.sociability*.7)){enqueue(s,a);if(a.jobId)return;}}
+  if(canSocial(a)&&!a.eating&&s.time>=a.socialAt&&s.time>=a.cooldownUntil){a.socialAt=s.time+s.config.socialIntervalMs*(.7+draw(s.config.seed,`${visitOrdinal(a.id)}:social:${Math.floor(s.time/s.config.socialIntervalMs)}`)*.6);if(nearby(s,a).length&&draw(s.config.seed,`${visitOrdinal(a.id)}:opportunity:${a.decisionSeq}:${a.socialAt}`)<s.config.socialProbability*(.3+a.persona.sociability*.7)){enqueue(s,a);if(a.jobId)return;}}
   if(a.activity==='walking'&&!walk(a,dt,s.config))return;
   switch(a.phase){
     case 'entering':{const slot=foodQueue(s).length;if(slot>=w.queue.length){a.activity='waiting';return;}a.queueId=slot;route(s,a,w.queue[slot],'queueing');break;}
@@ -218,12 +221,15 @@ function updateStudent(s:State,a:Student,dt:number){
       else if(a.forcedReason)startReturn(s,a);else enqueue(s,a);break;
     case 'walking_to_return':a.activity='depositing';a.activityStarted=s.time;a.activityEnds=s.time+1500;change(s,a,'depositing','depositing');break;
     case 'depositing':if(s.time>=a.activityEnds){const t=a.tray[a.station];if(t.served>0&&!t.deposited){const seat=w.seats.find(x=>x.id===a.seatId);s.waste.push({id:`${a.id}:${t.foodId}`,studentId:a.id,foodId:t.foodId,served:t.served,consumed:t.consumed,grams:t.remaining,time:s.time,seat:seat?{x:seat.x,z:seat.z}:null,bin:w.bins[a.station]});const m=s.metrics.byFood[t.foodId];m.served+=t.served;m.consumed+=t.consumed;m.waste+=t.remaining;remember(s,a,'deposited',{foodId:t.foodId,grams:t.remaining});}t.deposited=true;a.station++;
-      if(a.station<w.bins.length)route(s,a,w.bins[a.station],'walking_to_return');else{s.metrics.trays++;route(s,a,s.config.layout.entrance.inside,'exiting');}}break;
+      if(a.station<w.bins.length)route(s,a,w.bins[a.station],'walking_to_return');else{s.metrics.trays++;
+        const returns=s.metrics.completedReturns!;returns.trays++;
+        for(const item of a.tray){const m=returns.byFood[item.foodId];m.served+=item.served;m.consumed+=item.consumed;m.waste+=item.remaining;m.halfOrMore+=Number(item.remaining>=s.config.menu.find(f=>f.id===item.foodId)!.maxGrams*.5);}
+        route(s,a,s.config.layout.entrance.inside,'exiting');}}break;
     case 'exiting':finishVisit(s,a);break;
   }
 }
 export function advance(s:State,milliseconds:number):void{
-  normalizeCharacters(s);
+  normalizeState(s);
   if(s.status!=='running'&&s.status!=='draining')return;
   if(!Number.isFinite(milliseconds)||milliseconds<0)throw Error('Invalid delta');
   const end=s.time+milliseconds;
@@ -241,6 +247,8 @@ export function advance(s:State,milliseconds:number):void{
       if(s.admissionTarget<s.config.population&&s.time>=s.nextAdmission){s.admissionTarget++;s.nextAdmission=s.time+s.config.arrivalMs*(.7+draw(s.config.seed,`arrival:${s.admissionTarget}`)*.6);}
       const desired=Math.min(s.config.population,s.admissionTarget);while(Object.keys(s.students).length<desired){if(!spawn(s))break;}
     }
+    if(s.config.cohortSize&&s.metrics.entered>=s.config.cohortSize&&s.status==='running')s.status='draining';
+    if(s.status==='draining'&&!Object.keys(s.students).length)s.status='stopped';
     for(const [key,expiry]of Object.entries(s.pairs))if(expiry<s.time)delete s.pairs[key];
   }
 }
@@ -252,4 +260,17 @@ export function assertInvariants(s:State):void{
   const characterIds=Object.values(s.students).map(a=>a.characterId).filter(Boolean);
   if(new Set(characterIds).size!==characterIds.length)throw Error('Duplicate active special character');
   const members=new Set<string>();for(const c of Object.values(s.conversations)){if(c.members.length<2||c.members.length>s.config.maxGroup)throw Error('Invalid group');for(const id of c.members){if(members.has(id)||s.students[id]?.conversationId!==c.id)throw Error('Double conversation');members.add(id);}}
+}
+
+/** Migration-safe checkpoint defaults. Old partial deposits never enter return totals. */
+export function normalizeState(s:State):State {
+  normalizeCharacters(s);s.config.cohortSize??=0;s.config.preferenceShiftByFood??={};
+  if(!s.metrics.completedReturns||s.metrics.completedReturns.trays!==s.metrics.trays){
+    const byFood=Object.fromEntries(s.config.menu.map(f=>[f.id,{...s.metrics.byFood[f.id],halfOrMore:0}]));
+    // Historic completed visits may already be archived/pruned. Aggregate totals
+    // include them; subtract only deposits on still-incomplete returns.
+    for(const a of Object.values(s.students))if(!a.tray.every(t=>t.deposited))for(const t of a.tray)if(t.deposited&&t.served>0){const m=byFood[t.foodId];m.served-=t.served;m.consumed-=t.consumed;m.waste-=t.remaining;}
+    s.metrics.completedReturns={trays:s.metrics.trays,byFood};
+  }
+  return s;
 }

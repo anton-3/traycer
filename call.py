@@ -342,7 +342,7 @@ class LoopCamera(FrameProcessor):
 
 
 def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model,
-          profile, base_url='https://api.relayapp.im'):
+          profile, base_url='https://api.relayapp.im', dispatcher=None):
     """The transport, pipeline worker and context for one Call. Nothing connects until the worker runs.
 
     ``profile`` is the character's CallProfile: its voice, voice settings and camera clips.
@@ -363,7 +363,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
         api_key=openai_key,
         settings=OpenAIResponsesHttpLLMService.Settings(
             model=model,
-            system_instruction=call_persona(persona),
+            system_instruction=call_persona(persona) + ('\n'+__import__('core_loop.tools',fromlist=['RULES']).RULES if dispatcher else ''),
         ),
     )
     tts = ElevenLabsHttpTTSService(
@@ -379,7 +379,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
             speed=profile.speed,
         ),
     )
-    context = LLMContext()
+    context = LLMContext(tools=dispatcher.pipecat_tools()) if dispatcher else LLMContext()
     # Raw voice activity cut every reply off within half a second on a speakerphone
     # (call 01a10341, 2026-10-03): the caller is muted until the greeting has been
     # heard in full, and interrupting the character takes two transcribed words,
@@ -417,7 +417,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
 
 
 async def run_call(call_id, *, token, openai_key, elevenlabs_key, persona, model,
-                   profile, base_url='https://api.relayapp.im', ended=None):
+                   profile, base_url='https://api.relayapp.im', ended=None, dispatcher=None):
     """Answer one Call and run its pipeline until the Call ends.
 
     ``ended`` is set by the agent when Relay's ``call.ended`` event arrives; the
@@ -426,7 +426,7 @@ async def run_call(call_id, *, token, openai_key, elevenlabs_key, persona, model
     async with aiohttp.ClientSession() as session:
         transport, worker, _ = build(call_id, token=token, openai_key=openai_key,
                                      elevenlabs_key=elevenlabs_key, session=session, persona=persona,
-                                     model=model, profile=profile, base_url=base_url)
+                                     model=model, profile=profile, base_url=base_url, dispatcher=dispatcher)
         runner = WorkerRunner(handle_sigint=False)
         await runner.add_workers(worker)
 

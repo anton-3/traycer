@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { foodById } from '../config/foods'
+import { completedCaption, runningCaption } from '../data/demo'
 import { useSim } from '../store'
 import { kg, pct } from './format'
 import type { Summary } from '../sim/metrics'
@@ -25,6 +26,7 @@ function Sparkline({ samples, foodId, color, ceiling }: { samples: Sample[]; foo
 }
 
 export function StatCards() {
+  const demo = useSim(s => s.demo)
   const hud = useSim(s => s.hud)
   const source = useSim(s => s.source)
   const world = source.world
@@ -65,12 +67,13 @@ export function StatCards() {
         {!summary.foods.length && <p className="metrics-empty">Food trends appear as trays return.</p>}
       </div>
     </div>
+    {demo && <div className="trend-caption"><p>{completedCaption(demo)}</p><p>{runningCaption(demo.cameraReference.gramsPerTray, summary.wastedKg*1000, summary.traysReturned)}</p></div>}
     <details className="metric-details">
       <summary><span>{kg(summary.wastedKg)} returned · {summary.traysReturned} trays</span><span className="details-symbol" aria-hidden="true">+</span></summary>
       <div className="metric-detail-content">
         <p>Waste as a share of served food. Lines show cumulative rates sampled during this visit, on a shared scale.</p>
         <div className="mass-list">{summary.foods.map(food => <span key={food.foodId}>{foodById(food.foodId).name} <strong>{kg(food.wastedKg)}</strong></span>)}</div>
-        {!remote && <p>Estimated emissions: {summary.co2eKg.toFixed(1)} kg CO₂e</p>}
+        {!remote && !demo && <p>Estimated emissions: {summary.co2eKg.toFixed(1)} kg CO₂e</p>}
       </div>
     </details>
   </section>

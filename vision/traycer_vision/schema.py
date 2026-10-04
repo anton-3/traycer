@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-SourceKind = Literal["live", "recorded"]
+SourceKind = Literal["live", "recorded", "synthetic"]
 
 
 class Detection(BaseModel):
@@ -106,6 +106,7 @@ class TrayObservation(BaseModel):
     bbox: list[float] = Field(..., min_length=4, max_length=4, description="Anchor box, normalized; whole frame if none")
     foods: list[FoodItem] = Field(default_factory=list)
     snapshot_path: str | None = Field(None, description="Local path of the JPEG crop; served at /observations/{id}/snapshot.jpg")
+    provenance: dict[str, object] | None = Field(None, description="Internal generation batch and assumptions")
     trigger: Trigger = "auto"
     anchor: Anchor = Field("tray", description="tray | plate | bowl (a dish off any tray) | frame (manual, no container)")
     status: ObservationStatus = "pending"

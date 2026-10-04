@@ -35,6 +35,7 @@ import {
 
 // Import all reducer arg schemas
 import EndServiceReducer from "./end_service_reducer";
+import RefreshSyntheticMetadataReducer from "./refresh_synthetic_metadata_reducer";
 import StartServiceReducer from "./start_service_reducer";
 import UpsertObservationReducer from "./upsert_observation_reducer";
 
@@ -145,6 +146,7 @@ const tablesSchema = __schema({
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
   __reducerSchema("end_service", EndServiceReducer),
+  __reducerSchema("refresh_synthetic_metadata", RefreshSyntheticMetadataReducer),
   __reducerSchema("start_service", StartServiceReducer),
   __reducerSchema("upsert_observation", UpsertObservationReducer),
 );

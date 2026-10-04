@@ -11,7 +11,7 @@ export class Service {
   private abort=new AbortController();private recovering=false;private nextReconnect=0;private reconnectDelay=500;private stalled=false;readonly errors:string[]=[];
   constructor(public conn:Connection,readonly runId:string,readonly config:Config,readonly fake=false,readonly backend?:Backend){}
   private warn(e:unknown){this.errors.push((e as Error).message.slice(0,240));if(this.errors.length>20)this.errors.shift();}
-  async start(){await this.conn.reducers.registerWorker({runId:this.runId,epoch:this.epoch});await this.conn.reducers.controlRun({runId:this.runId,command:'resume',value:0});
+  async start(resume=true){await this.conn.reducers.registerWorker({runId:this.runId,epoch:this.epoch});if(resume)await this.conn.reducers.controlRun({runId:this.runId,command:'resume',value:0});
     const provider=this.fake?new FakeProvider():new OpenAIProvider(this.backend!.model,this.backend!.client,this.backend!.name==='openrouter');
     this.intervals.push(setInterval(()=>{
       if(this.closing||!this.conn.isActive||this.recovering)return;const r=this.conn.db.run.runId.find(this.runId);if(!r||!['running','draining'].includes(r.status))return;
@@ -44,6 +44,6 @@ export class Service {
     catch(e){const still=this.conn.db.workerJobs.id.find(jobId);if(still?.status==='claimed'){this.warn(e);await this.conn.reducers.submitDecision({runId:this.runId,epoch:this.epoch,jobId,generation:j.generation,action:wireAction(fallback(context)),source:'fallback'});}}
   }
   async stop(){if(this.closing)return;this.closing=true;for(const timer of this.intervals)clearInterval(timer);this.abort.abort();
-    try{await this.conn.reducers.controlRun({runId:this.runId,command:'pause',value:0});await Promise.allSettled([...this.tasks]);await this.archiveTask;await archiveVisits(this.conn,this.runId,this.epoch);await this.conn.reducers.releaseWorker({runId:this.runId,epoch:this.epoch});}catch(e){this.warn(e);}
+    try{if(['running','draining'].includes(this.conn.db.run.runId.find(this.runId)?.status??''))await this.conn.reducers.controlRun({runId:this.runId,command:'pause',value:0});await Promise.allSettled([...this.tasks]);await this.archiveTask;await archiveVisits(this.conn,this.runId,this.epoch);await this.conn.reducers.releaseWorker({runId:this.runId,epoch:this.epoch});}catch(e){this.warn(e);}
   }
 }

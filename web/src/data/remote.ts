@@ -2,7 +2,7 @@ import { DbConnection } from '../../../sim/src/module_bindings'
 import type { Config, Student, World as CoreWorld, Message, Waste, Persona, Memory } from '../../../packages/sim-core/src/types'
 import { interpolateMotion, motionSnapshot, type MotionSnapshot } from '../../../packages/sim-core/src/snapshot'
 import { LAYOUT } from '../config/layout'
-import { registerLiveFoods } from '../config/foods'
+import { registerLiveFoods, resetLiveFoods } from '../config/foods'
 import { MENUS } from '../config/menus'
 import { buildWorld, type World } from '../sim/world'
 import type { Agent, SimStats, WasteEvent } from '../sim/engine'
@@ -22,7 +22,7 @@ export class RemoteSimulationSource implements SimulationSource {
   config:Config|null=null;
   private conn:DbConnection|null=null;private disposed=false;private generation=0;private reconnect:ReturnType<typeof setTimeout>|undefined;
   private poll:ReturnType<typeof setInterval>;private receivedAt=0;private frames=new Map<string,{a:MotionSnapshot;b:MotionSnapshot}>();
-  private worldKey='';private requestedRun=import.meta.env.VITE_SIM_RUN??new URLSearchParams(location.search).get('run')??'';
+  private worldKey='';private requestedRun=new URLSearchParams(location.search).get('run')??import.meta.env.VITE_SIM_RUN??'';
   private attempt=0;
   constructor(private changed:()=>void){this.poll=setInterval(()=>{this.hydrate();this.changed()},200);this.connect();}
   private connect(){
@@ -45,7 +45,7 @@ export class RemoteSimulationSource implements SimulationSource {
     }catch(error){if(!this.disposed&&generation===this.generation){this.accessError=(error as Error).message;this.changed()}}
   }
   private lost(error:unknown,generation:number){if(this.disposed||generation!==this.generation)return;this.connected=false;this.status='disconnected';this.error=(error as Error)?.message??'Connection lost';this.changed();if(!this.reconnect)this.reconnect=setTimeout(()=>{this.reconnect=undefined;this.connect()},Math.min(10000,500*2**this.attempt++));}
-  selectRun(id:string){this.requestedRun=id;this.runId='';this.controlError='';this.frames.clear();this.worldKey='';this.hydrate();this.changed()}
+  selectRun(id:string){this.requestedRun=id;this.runId='';resetLiveFoods();this.config=null;this.stats={dinersEntered:0,traysReturned:0,byFood:{}};this.controlError='';this.frames.clear();this.worldKey='';this.hydrate();this.changed()}
   private hydrate(){
     const conn=this.conn;if(!conn||!this.connected)return;
     this.runs=[...conn.db.run.iter()].map(r=>({id:r.runId,status:r.status,active:r.active,target:r.target}));
@@ -67,7 +67,7 @@ export class RemoteSimulationSource implements SimulationSource {
       return projectStudent(s,seatIndex);
     });
     for(const key of this.frames.keys())if(!this.details.has(key))this.frames.delete(key);
-    const m=JSON.parse(run.metricsJson);this.stats={dinersEntered:m.entered,traysReturned:m.trays,byFood:Object.fromEntries(Object.entries(m.byFood).map(([id,value])=>{const v=value as {served:number;waste:number};return [id,{servedGrams:v.served,wastedGrams:v.waste}]}))};
+    const m=JSON.parse(run.metricsJson),completed=m.completedReturns;this.stats={dinersEntered:m.entered,traysReturned:completed?.trays??m.trays,byFood:Object.fromEntries(Object.entries(completed?.byFood??m.byFood).map(([id,value])=>{const v=value as {served:number;waste:number};return [id,{servedGrams:v.served,wastedGrams:v.waste}]}))};
     this.messages=[...conn.db.message.iter()].filter(m=>m.runId===run.runId).map(m=>JSON.parse(m.json)).sort((a,b)=>a.started-b.started);
     this.wasteEvents=[...conn.db.waste.iter()].filter(w=>w.runId===run.runId).map(w=>{const x=JSON.parse(w.json) as Waste;return projectWaste(x,core);}).sort((a,b)=>a.time-b.time);
     this.dinersRemaining=Math.max(0,run.target-run.active);

@@ -21,19 +21,21 @@ class Node {
   remove() { this.removed = true; }
   focus() { this.focused = true; }
 }
-function setup(address = 'http://localhost:8010/simulation', online = true, body = '<title>Traycer Agent Sim</title>', responseType = 'cors') {
+function setup(address = 'http://localhost:8010/simulation', online = true, body = '<title>Traycer Agent Sim</title>', responseType = 'cors', bundle = null) {
   const nodes = new Map([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Node()]));
   const get = id => { assert.ok(nodes.has(id), `Missing simulation UI element: ${id}`); return nodes.get(id); };
   get('simEmbed').dataset.simUrl = 'http://localhost:5183';
   const requests = [];
   const timers = new Map(); let timerId = 0;
   vm.runInNewContext(source, {
-    console, URL, URLSearchParams, String, Error, Array, Promise, AbortController,
+    localStorage: {getItem:()=>bundle ? JSON.stringify(bundle) : null,setItem(){}},
+    console: {warn(){},log:console.log,error:console.error}, URL, URLSearchParams, String, Error, Array, Promise, AbortController,
     location: new URL(address),
     document: { getElementById: get, createElement: () => new Node() },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; },
     clearTimeout(id) { timers.delete(id); },
     fetch: async (url, options) => {
+      if (url === '/core-loop/demo') return {ok:online && !!bundle,json:async()=>bundle || {error:'no saved bundle'}};
       requests.push({ url, options });
       if (!online || url === '/recipes') throw new Error('offline');
       return { ok: true, type: responseType, text: async () => body };
@@ -64,9 +66,9 @@ function setup(address = 'http://localhost:8010/simulation', online = true, body
   assert.equal(offline.get('simPlaceholder').hidden, false, 'unavailable simulator preserves the preview');
   assert.equal(offline.get('simEmbed').children.length, 0, 'unavailable simulator never mounts an error iframe');
   assert.equal(offline.get('simLoad').disabled, false, 'a failed connection can be retried');
-  assert.match(offline.get('simStatusText').textContent, /unavailable/i);
+  assert.equal(offline.get('simStatus').hidden, true, 'technical failure stays in console');
   await offline.get('generate').events.click();
-  assert.match(offline.get('recipeMsg').textContent, /example ideas/i, 'fallback recipe claims stay explicitly illustrative');
+  assert.equal(offline.get('recipeMsg').textContent, '', 'failed reads retain the last loaded recipe values');
 
   const connected = setup('http://192.168.1.10:8010/simulation');
   const { get } = connected;
@@ -86,5 +88,13 @@ function setup(address = 'http://localhost:8010/simulation', online = true, body
   assert.equal(get('simPlaceholder').hidden, false);
   assert.equal(get('simSessionBar').hidden, true);
   assert.equal(get('simLoad').focused, true, 'returning to preview restores keyboard focus');
+  const bundle={previewRunId:'saved-preview',test:{seed:42,comparison:{baseline:100,candidate:110,savingsPercent:-10,verdict:'increased waste'},runs:[{metrics:{completedReturns:{byFood:{pizza:{waste:4000}}}}},{},{metrics:{completedReturns:{byFood:{flatbread:{waste:4400}}}}}]},cameraReference:{counts:{eligible:202},gramsPerTray:92},recommendation:{explanation:'Reuse unserved dough.',menu:[{name:'Small flatbread',servings:40,maxGrams:100,ingredients:[{name:'Dough',quantity:4000,unit:'g',addition:false}],steps:['Bake unserved dough.']} ]}};
+  const saved=setup(undefined,false,undefined,'cors',bundle);
+  assert.match(saved.get('completedSavings').textContent,/10.0% more waste/);
+  assert.match(saved.get('comparisonRows').innerHTML,/110.0/);
+  assert.match(saved.get('recipes').innerHTML,/Dough, 4000 g/);
+  assert.match(saved.get('simOpen').href,/run=saved-preview/);
+  const before=saved.get('recipes').innerHTML;await saved.get('generate').events.click();
+  assert.equal(saved.get('recipes').innerHTML,before,'request failures preserve cached recommendation');
   console.log('PASS: simulation address validation, unavailable service, retry, duplicate prevention, embedding, preview restoration, recipe labels');
 })().catch(error => { console.error(error); process.exitCode = 1; });

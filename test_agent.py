@@ -69,5 +69,35 @@ class CharacterTests(unittest.TestCase):
                 self.assertTrue(character.calls.listening.is_file(), character.calls.listening)
 
 
+
+class GreetingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_prior_greeting_key_conflict_does_not_block_or_send_a_duplicate(self):
+        import dataclasses,json
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from relaymessenger.errors import RelayAPIError
+        from agent import send_hello
+        with tempfile.TemporaryDirectory() as directory:
+            character=dataclasses.replace(LEBRON,runtime=Path(directory))
+            state=StateStore(character.runtime/'state.sqlite')
+            state.prepare('hello-lebron','__greeting__','cue','Prepared greeting')
+            create=AsyncMock(side_effect=RelayAPIError('fixture conflict',status=409,code=1005))
+            reply=AsyncMock()
+            relay=SimpleNamespace(messages=SimpleNamespace(create=create))
+            me={'handle':'lebron','owner_people':[{'handle':'owner'}]}
+            try:
+                await send_hello(relay,reply,state,me,character)
+                await send_hello(relay,reply,state,me,character)
+                self.assertEqual(create.await_count,1);reply.assert_not_awaited()
+                self.assertEqual(json.loads((character.runtime/'owner.json').read_text())['greeting_status'],'prior-key-conflict')
+            finally:state.close()
+
+    def test_logs_status_for_both_sdk_error_types(self):
+        from agent import api_status
+        from types import SimpleNamespace
+        self.assertEqual(api_status(SimpleNamespace(status=409)),409)
+        self.assertEqual(api_status(SimpleNamespace(status_code=401)),401)
+
+
 if __name__ == '__main__':
     unittest.main()

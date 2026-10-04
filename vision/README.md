@@ -290,3 +290,50 @@ stays in `static/camera.html` at `/camera`.
 After frontend edits, run `python3 frontend/scripts/build.py` from the repository
 root and refresh. The running vision service does not need to restart. Build the
 website after a fresh clone before opening `/`.
+
+## Additional demo observations
+
+`seed_demo_observations.py` queries the existing open Maincloud Lunch service and
+creates exactly 200 additional, system-accepted observations for pizza, rice,
+salad, and hot dog. It does not create/reset services or modify existing payloads.
+The default seed is 42. Twenty records are empty returns; other records mix mains
+and sides, with correlated appetite and food-specific variation. Pizza estimates
+use accepted reference captures; other food distributions are recorded assumptions.
+
+Run from `vision/` with the existing logged-in SpacetimeDB CLI grant (or set
+`SPACETIMEDB_TOKEN` / pass `--token-file`; credentials are never printed):
+
+```sh
+uv run python scripts/seed_demo_observations.py --dry-run
+uv run python scripts/seed_demo_observations.py --import
+uv run python scripts/seed_demo_observations.py --import # verifies and skips matching records
+uv run python scripts/test_demo_seed.py
+```
+
+Artifacts initially live in `/tmp/traycer-demo-seed`. Successful imports retain
+`manifest.json`, `reference.json`, and `observations.json` under the project's
+`.runtime/core-loop/camera-seed/`; later imports restore these after `/tmp` cleanup.
+Use `--artifact-dir`, `--runtime-dir`, `--batch`, and `--concurrency` when needed.
+`--reference-json reference.json --dry-run` supports isolated fixture generation.
+Explicit import queries the service again and refuses a changed service or an
+unrelated ID collision. Partial imports resume the frozen batch, with bounded
+concurrency and transient retries; the final payload set, food-row count, original
+records, and accepted-plus-pending service aggregate are checked independently.
+
+Generated payloads retain `source="synthetic"`, batch provenance, synthetic food
+methods, and `vlm=null` through hydration. They do not submit inference calls.
+Their normal snapshot URL returns a shared neutral empty-tray thumbnail. Existing
+snapshot references and dashboard counting policy remain unchanged.
+
+Publish the camera module additively as its owner/collaborator, without delete-data:
+
+```sh
+spacetime publish traycer-camera --module-path spacetimedb --server https://maincloud.spacetimedb.com --yes=remote,skip-login
+spacetime generate --module-path spacetimedb --lang typescript --out-dir ../web/src/observation_bindings --yes
+```
+
+If records were imported before synthetic metadata support was published, invoke
+`refresh_synthetic_metadata` with their manifest batch prefix. This scoped reducer
+updates only extracted `foods_method`; it leaves payload revisions, food rows,
+and aggregates unchanged. A camera-module publish requires database collaborator
+access, separately from access to its observation reducers.

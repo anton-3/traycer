@@ -539,7 +539,7 @@
     observations.forEach(o => { o._new = false; });
     $('serviceMeta').textContent = state.fixture ? 'Sample service'
       : state.cloudStatus === 'connecting' ? 'Connecting to cloud…'
-      : state.cloudStatus === 'unavailable' ? (state.service ? 'Cloud unavailable · Showing last update' : 'Cloud unavailable')
+      : state.cloudStatus === 'unavailable' ? (state.service ? `${state.service.name || 'Current'} service` : '—')
       : state.service ? `${state.service.name || 'Current'} service · Cloud connected` : 'No open service';
     $('sourceTag').hidden = !state.fixture;
   }
@@ -589,7 +589,9 @@
   } else if (globalThis.TraycerCloudObservations) {
     cloudReader = globalThis.TraycerCloudObservations.create(scope, {
       onSnapshot: cloudSnapshot,
-      onError: () => {
+      onError: error => {
+        console.warn('Cloud camera:', error);
+        void request('/core-loop/camera').then(cloudSnapshot).catch(error => console.warn('Cached camera:', error));
         if (disposed) return;
         state.cloudStatus = 'unavailable';
         render();

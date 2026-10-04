@@ -25,7 +25,7 @@ const trayObservation = table(
     tsMs: t.u64().index('btree'),
     ts: t.string(),
     cameraId: t.string(),
-    source: t.string(), // live | recorded
+    source: t.string(), // live | recorded | synthetic
     trigger: t.string(), // auto | manual
     status: t.string().index('btree'), // pending | accepted | rejected
     trayTrackId: t.i64(), // -1 when null
@@ -33,7 +33,7 @@ const trayObservation = table(
     bbox: t.array(t.f64()),
     snapshotPath: t.string(),
     snapshotUrl: t.string(),
-    foodsMethod: t.string(), // vlm if any food came from the VLM, else box-area
+    foodsMethod: t.string(), // synthetic for generated observations; otherwise vlm or box-area
     vlmProvider: t.string(),
     vlmModel: t.string(),
     vlmLatencyMs: t.f64(),
@@ -59,7 +59,7 @@ const foodItem = table(
     leftoverFrac: t.f64(), // -1 when null
     leftoverLevel: t.string(), // none | some | most | full | ''
     estMassG: t.f64(), // grams counted toward totals, fallbacks applied
-    method: t.string(), // box-area | vlm
+    method: t.string(), // box-area | vlm | synthetic
     containerCls: t.string(),
     bbox: t.array(t.f64()),
   }
@@ -220,7 +220,7 @@ function observationRow(serviceId: bigint, o: Observation, json: string) {
     id: o.id, serviceId, rev: o.rev, tsMs: o.tsMs, ts: o.ts, cameraId: o.cameraId, source: o.source,
     trigger: o.trigger, status: o.status, trayTrackId: o.trayTrackId, frameId: o.frameId, bbox: o.bbox,
     snapshotPath: o.snapshotPath, snapshotUrl: o.snapshotUrl,
-    foodsMethod: o.foods.some(f => f.method === 'vlm') ? 'vlm' : 'box-area',
+    foodsMethod: o.source === 'synthetic' ? 'synthetic' : o.foods.some(f => f.method === 'vlm') ? 'vlm' : 'box-area',
     vlmProvider: str(vlm?.provider),
     vlmModel: str(vlm?.model),
     vlmLatencyMs: finite(vlm?.latency_ms) ?? 0,
@@ -380,4 +380,14 @@ export const startService = spacetimedb.reducer({ id: t.u64(), name: t.string() 
 
 export const endService = spacetimedb.reducer(ctx => {
   closeOpen(ctx);
+});
+
+// Additive metadata backfill after publishing synthetic-source support. Never rewrites payloads or totals.
+export const refresh_synthetic_metadata = spacetimedb.reducer({ batchPrefix: t.string() }, (ctx, { batchPrefix }) => {
+  if (!batchPrefix || !batchPrefix.startsWith('demo-')) throw invalid('expected demo batch prefix');
+  for (const row of ctx.db.trayObservation.iter()) {
+    if (row.source === 'synthetic' && row.id.startsWith(`${batchPrefix}-`) && row.foodsMethod !== 'synthetic') {
+      ctx.db.trayObservation.id.update({ ...row, foodsMethod: 'synthetic' });
+    }
+  }
 });

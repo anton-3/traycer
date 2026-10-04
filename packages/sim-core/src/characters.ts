@@ -77,7 +77,7 @@ export const CHARACTERS:readonly CharacterDefinition[]=[
 ];
 export function characterFor(id?:string|null){return CHARACTERS.find(c=>c.id===id);}
 export function personaForCharacter(definition:CharacterDefinition,menu:readonly Food[]):Persona {
-  return {...definition.persona,preferences:Object.fromEntries(menu.map(f=>[f.id,definition.persona.preferences[f.id]??(definition.id==='picky-pam'?.1:.6)]))};
+  return {...definition.persona,preferences:Object.fromEntries(menu.map(f=>[f.id,definition.persona.preferences[f.preferenceKey??f.id]??(definition.id==='picky-pam'?.1:.6)]))};
 }
 /** Select only vacant roles, and persist fair rotation for small populations. */
 export function nextCharacter(s:State):CharacterDefinition|undefined {

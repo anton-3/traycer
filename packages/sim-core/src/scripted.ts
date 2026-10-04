@@ -29,7 +29,7 @@ export function scriptedSpeech(context:DecisionContext):string {
 export function scriptedDecision(context:DecisionContext,options:{allowInvitations?:boolean}={}):Action {
   const a=context.student,p=a.persona,legal=context.legal;
   const action=(kind:Action['kind'],explanation:string,extra:Partial<Action>={}):Action=>({kind,explanation,...extra});
-  const r=(key:string)=>draw(0,`${a.id}:${a.decisions}:${key}`);
+  const r=(key:string)=>draw(0,`${a.id.split(':').slice(-1)[0]}:${a.decisions}:${key}`);
   const hurry=context.time-a.entered>context.config.visitMs*.8||p.haste>.85;
   if(legal.includes('respond_to_invitation'))return action('respond_to_invitation','Considering company and time for lunch.',{invitationId:context.invitation!.id,join:!hurry&&r('join')<p.sociability});
   if(legal.includes('speak')){

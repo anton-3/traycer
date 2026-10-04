@@ -30,7 +30,7 @@
       <div class="workspace-companion"><img src="/assets/mascots/mint-sprout.png" alt="" width="112" height="128"></div>
     </div>
     <div class="stack">
-      <section class="sim-embed" aria-label="Cafeteria simulation" id="simEmbed" data-sim-url="http://localhost:5183">
+      <section class="sim-embed" aria-label="Cafeteria simulation" id="simEmbed" data-sim-url="http://127.0.0.1:5183">
         <div class="placeholder" id="simPlaceholder">
           <img class="sim-preview" src="/assets/cafeteria-preview.png" width="1920" height="1200" alt="An isometric cafeteria with colorful capsule diners, food serving stations, dining tables, and a tray return station.">
           <div class="sim-welcome">
@@ -40,40 +40,37 @@
                 <span class="button-label" aria-hidden="true" data-label="Load simulation"><span id="simLoadLabel">Load simulation</span></span>
                 <span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span>
               </button>
-              <a class="sim-open ui-label" id="simOpen" href="http://localhost:5183" target="_blank" rel="noopener noreferrer">Open full screen <span aria-hidden="true">↗</span></a>
+              <a class="sim-open ui-label" id="simOpen" href="http://127.0.0.1:5183" target="_blank" rel="noopener noreferrer">Open full screen <span aria-hidden="true">↗</span></a>
             </div>
           </div>
         </div>
       </section>
-      <div class="sim-session-bar" id="simSessionBar" hidden><div><button type="button" id="simReset">Back to preview</button><a id="simOpenSession" href="http://localhost:5183" target="_blank" rel="noopener noreferrer">Open full screen ↗</a></div></div>
+      <div class="sim-session-bar" id="simSessionBar" hidden><div><button type="button" id="simReset">Back to preview</button><a id="simOpenSession" href="http://127.0.0.1:5183" target="_blank" rel="noopener noreferrer">Open full screen ↗</a></div></div>
 
       <div class="two">
         <section class="section" aria-labelledby="scenarioTitle">
-          <div class="section-head"><h2 id="scenarioTitle">Menu comparison</h2><span class="example-label ui-label">Example</span></div>
+          <div class="section-head"><h2 id="scenarioTitle">Menu comparison</h2><span class="example-label ui-label" id="comparisonSource">Completed test</span></div>
           <table class="scenario num">
-            <thead><tr><th>Full service</th><th>Waste rate</th><th>Mass</th><th>CO<sub>2</sub>e</th></tr></thead>
-            <tbody>
-              <tr><td>Baseline menu</td><td>14%</td><td>10.6 kg</td><td>33.5 kg</td></tr>
-              <tr class="proposed"><td>Proposed menu</td><td>9%</td><td>6.1 kg</td><td>25.5 kg</td></tr>
-            </tbody>
+            <thead><tr><th>Measured menu</th><th>g / tray</th><th>Mass</th><th>CO<sub>2</sub>e</th></tr></thead>
+            <tbody id="comparisonRows"><tr><td>Baseline menu</td><td>—</td><td>—</td><td>—</td></tr><tr class="proposed"><td>Candidate menu</td><td>—</td><td>—</td><td>—</td></tr></tbody>
           </table>
-          <p class="equiv">4.5 kg less waste · 8.0 kg less CO<sub>2</sub>e</p>
+          <p class="equiv" id="completedSavings">—</p>
         </section>
         <section class="section" aria-labelledby="inputsTitle">
           <div class="section-head"><h2 id="inputsTitle">Inputs</h2></div>
-          <div class="facts">
-            <div class="fact"><span>Returned rice</span><span class="v">14 of 20 trays</span></div>
-            <div class="fact"><span>Proposed change</span><span class="v">120 g scoop, fried-rice special</span></div>
-            <div class="fact"><span>Diners</span><span class="v num">25 inside · 72 trays</span></div>
-            <div class="fact"><span>Comparison</span><span class="v">Same diners · seed 42</span></div>
+          <div class="facts" id="demoInputs">
+            <div class="fact"><span>Camera reference</span><span class="v">—</span></div>
+            <div class="fact"><span>Gordon’s change</span><span class="v">—</span></div>
+            <div class="fact"><span>Preview returns</span><span class="v">—</span></div>
+            <div class="fact"><span>Comparison</span><span class="v">—</span></div>
           </div>
         </section>
       </div>
 
       <section class="section" aria-labelledby="recipesTitle">
-        <div class="section-head"><div class="recipe-heading"><h2 id="recipesTitle">Recipes</h2><span class="example-label ui-label" id="recipeSource">Example</span></div>
-          <button class="pill-button ui-label" id="generate" type="button" aria-label="Generate recipes"><i aria-hidden="true"></i><i aria-hidden="true"></i>
-            <span class="button-label" aria-hidden="true" data-label="Generate recipes"><span>Generate recipes</span></span>
+        <div class="section-head"><div class="recipe-heading"><h2 id="recipesTitle">Recipes</h2><span class="example-label ui-label" id="recipeSource">Saved recommendation</span></div>
+          <button class="pill-button ui-label" id="generate" type="button" aria-label="Load recommendation"><i aria-hidden="true"></i><i aria-hidden="true"></i>
+            <span class="button-label" aria-hidden="true" data-label="Load recommendation"><span>Load recommendation</span></span>
             <span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span>
           </button></div>
         <div class="recipes" id="recipes"></div>

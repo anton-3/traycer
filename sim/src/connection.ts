@@ -12,6 +12,15 @@ export async function connect(options:{observer?:boolean;tokenFile?:string;subsc
   });
 }
 export async function bootstrapOperator(conn:DbConnection):Promise<void>{
+  // Reuse the identity's existing operator grant before invoking the logged-in CLI.
+  let access:ReturnType<ReturnType<DbConnection['subscriptionBuilder']>['subscribe']>|undefined;
+  try {
+    await new Promise<void>((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Operator access check timed out')),15000);
+      access=conn.subscriptionBuilder().onApplied(()=>{clearTimeout(timer);resolve()}).onError(ctx=>{clearTimeout(timer);reject(ctx.event)}).subscribe('SELECT * FROM my_access');
+    });
+    if(conn.db.myAccess.id.find('self')?.allowed)return;
+  } finally {access?.unsubscribe();}
   const {uri,database}=settings(),server=uri.replace(/^ws:/,'http:').replace(/^wss:/,'https:');
   await promisify(execFile)('spacetime',['call',database,'grant_operator',JSON.stringify(conn.identity!.toHexString()),'--server',server,'--no-config'],{cwd:runtimePath('..'),timeout:15000});
 }

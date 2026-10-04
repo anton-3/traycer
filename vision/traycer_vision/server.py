@@ -463,8 +463,11 @@ async def get_observation(conn: Request, oid: str) -> Response:
 
 
 @app.get("/observations/{oid}/snapshot.jpg")
-async def observation_snapshot(conn: Request, oid: str) -> FileResponse:
+async def observation_snapshot(conn: Request, oid: str) -> Response:
     o = svc_of(conn).observer.get(oid)
+    if o is not None and o.source == "synthetic":
+        from traycer_vision.demo_seed import neutral_thumbnail
+        return Response(neutral_thumbnail(), media_type="image/jpeg")
     if o is None or not o.snapshot_path or not Path(o.snapshot_path).is_file():
         raise HTTPException(404, "no snapshot")
     return FileResponse(o.snapshot_path, media_type="image/jpeg")
@@ -571,6 +574,55 @@ def main() -> None:
     # (observed lifetimes were exact multiples of 20 s); give the pong a minute so TCP can ride the stall out.
     uvicorn.run(app, host=str(cfg.server.host), port=int(cfg.server.port), log_level="info",
                 ws_ping_interval=20.0, ws_ping_timeout=60.0)
+
+
+# Browser clients can only read the saved handoff. Internal mutation token stays server-side.
+@app.get('/core-loop/demo')
+async def core_loop_demo(conn: Request) -> Response:
+    import json
+    import urllib.request
+    cache = Path(__file__).resolve().parents[2] / '.runtime/core-loop/demo.json'
+    def read_bundle():
+        try:
+            with urllib.request.urlopen('http://127.0.0.1:8787/demo', timeout=2) as response:
+                return json.load(response)
+        except Exception as exc:
+            log.warning('Saved handoff read failed: %s', exc)
+            if cache.is_file(): return json.loads(cache.read_text())
+            return None
+    bundle = await asyncio.to_thread(read_bundle)
+    if bundle is None: return JSONResponse({'error':'No selected completed test'}, status_code=404)
+    # Keep the frozen comparison/evidence intact. A separate merged camera view can
+    # incorporate local captures when Maincloud is unavailable.
+    reference = bundle['cameraReference']
+    merged = {o['id']:o for o in reference['observations']}
+    for o in svc_of(conn).observer.list(limit=1000):
+        payload = json.loads(o.model_dump_json())
+        payload['rev'] = svc_of(conn).observer.rev_of(o.id)
+        if str(payload.get('service_id', reference['serviceId'])) != str(reference['serviceId']): continue
+        prior = merged.get(o.id)
+        if prior is None or payload.get('rev', 0) > prior.get('rev', 0): merged[o.id] = payload
+    bundle['cameraMergedObservations'] = list(merged.values())
+    return JSONResponse(bundle, headers=NO_CACHE)
+
+
+@app.get('/core-loop/camera')
+async def core_loop_camera(conn: Request) -> Response:
+    import json
+    cache = Path(__file__).resolve().parents[2] / '.runtime/core-loop/camera-cache.json'
+    if not cache.is_file(): return JSONResponse({'error':'No cached camera snapshot'}, status_code=404)
+    snapshot = json.loads(cache.read_text())
+    merged = {o['id']:o for o in snapshot['observations']}
+    svc = svc_of(conn)
+    # Hydrated local observations belong to the mirror's selected service.
+    local_service = svc.mirror.status().get('service_id') if svc.mirror else None
+    if str(local_service) == str(snapshot['service']['id']):
+        for o in svc.observer.list(limit=1000):
+            payload = json.loads(o.model_dump_json()); payload['rev'] = svc.observer.rev_of(o.id)
+            prior = merged.get(o.id)
+            if prior is None or payload['rev'] > prior.get('rev',0): merged[o.id] = payload
+    snapshot['observations'] = list(merged.values())
+    return JSONResponse(snapshot, headers=NO_CACHE)
 
 
 if __name__ == "__main__":

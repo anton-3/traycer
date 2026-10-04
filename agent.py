@@ -15,28 +15,39 @@ from pathlib import Path
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from relaymessenger import Relay
+from relaymessenger.errors import RelayAPIError
 from relaymessenger.websocket import run_websocket
 
 from agent_state import StateStore, inbound_text
 from call import CallAnswerer, run_call
 from characters import CHARACTERS
+from core_loop.tools import Dispatcher, RULES
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger('traycer.agent')
 
 
-async def model_reply(client, model, persona, text, history=()):
-    response = await client.responses.create(
-        model=model,
-        instructions=persona,
-        input=[*history, {'role': 'user', 'content': text}],
-        max_output_tokens=900,
-        store=False,
-    )
-    reply = response.output_text.strip()
-    if not reply:
-        raise RuntimeError('Model returned no text')
-    return reply
+async def model_reply(client, model, persona, text, history=(), dispatcher=None):
+    inputs = [*history, {'role': 'user', 'content': text}]
+    for _ in range(6):
+        response = await client.responses.create(
+            model=model, instructions=persona + ('\n'+RULES if dispatcher else ''), input=inputs,
+            tools=dispatcher.response_tools() if dispatcher else [], max_output_tokens=1400, store=False,
+        )
+        calls = [item for item in response.output if item.type == 'function_call']
+        if not calls:
+            reply = response.output_text.strip()
+            if not reply: raise RuntimeError('Model returned no text')
+            return reply
+        inputs.extend(response.output)
+        for item in calls:
+            result = await dispatcher.dispatch(item.name, json.loads(item.arguments))
+            inputs.append({'type':'function_call_output','call_id':item.call_id,'output':json.dumps(result)})
+    raise RuntimeError('Tool turn limit reached')
+
+
+def api_status(exc):
+    return getattr(exc, 'status_code', None) or getattr(exc, 'status', None)
 
 
 async def send_hello(relay, reply_to, state, me, character):
@@ -53,10 +64,19 @@ async def send_hello(relay, reply_to, state, me, character):
     if hello is None:
         hello = await reply_to(character.greeting)
         state.prepare(hello_id, '__greeting__', character.greeting, hello)
-    sent = await relay.messages.create(
-        to=[owner],
-        message={'parts': [{'type': 'text', 'value': hello}], 'idempotency_key': hello_id},
-    )
+    try:
+        sent = await relay.messages.create(
+            to=[owner],
+            message={'parts': [{'type': 'text', 'value': hello}], 'idempotency_key': hello_id},
+        )
+    except RelayAPIError as exc:
+        if exc.status != 409 or exc.code != 1005:
+            raise
+        # Relay has already used this greeting key. Do not send a duplicate with a new key.
+        owner_file.write_text(json.dumps({'handle': owner, 'greeting_status': 'prior-key-conflict',
+                                         'idempotency_key': hello_id}))
+        LOG.info('Owner greeting key already used; continuing without another greeting')
+        return
     owner_file.write_text(json.dumps({'handle': owner, 'chat_id': sent['chat_id']}))
     LOG.info('Owner greeting sent chat_id=%s', sent['chat_id'])
 
@@ -79,6 +99,7 @@ async def main(character):
     (runtime / 'agent.pid').write_text(str(os.getpid()))
     token = os.environ[character.token_env]
     persona = character.persona()
+    dispatcher = Dispatcher(character.key)
     origin = os.environ.get('RELAY_API_URL', 'https://api.relayapp.im')
     # Keep the credential bound to the production origin used at provisioning.
     if origin != 'https://api.relayapp.im':
@@ -98,7 +119,7 @@ async def main(character):
     wake = asyncio.Event()
 
     async def reply_to(text, history=()):
-        return await model_reply(client, model, persona, text, history)
+        return await model_reply(client, model, persona, text, history, dispatcher)
 
     async def answer_call(call_id, ended):
         profile = character.calls
@@ -112,7 +133,7 @@ async def main(character):
             profile = dataclasses.replace(profile, voice=voice)
         await run_call(call_id, token=token, openai_key=os.environ['OPENAI_API_KEY'],
                        elevenlabs_key=os.environ['ELEVENLABS_API_KEY'], persona=persona,
-                       model=call_model, profile=profile, base_url=origin, ended=ended)
+                       model=call_model, profile=profile, base_url=origin, ended=ended, dispatcher=dispatcher)
 
     answerer = CallAnswerer(answer_call)
 
@@ -179,7 +200,7 @@ async def main(character):
             except Exception as exc:
                 # Do not log exception bodies: authentication errors can contain keys.
                 LOG.error('Reply failed event_id=%s error=%s status=%s',
-                          event_id, type(exc).__name__, getattr(exc, 'status_code', None))
+                          event_id, type(exc).__name__, api_status(exc))
                 await asyncio.sleep(10)
 
     def on_ready(frame):
@@ -194,7 +215,11 @@ async def main(character):
     worker = asyncio.create_task(work())
     wake.set()
     try:
-        await send_hello(relay, reply_to, state, me, character)
+        try:
+            await send_hello(relay, reply_to, state, me, character)
+        except Exception as exc:
+            LOG.warning('Optional greeting failed error=%s status=%s; starting event delivery',
+                        type(exc).__name__, api_status(exc))
         await run_websocket(origin, token, on_event=on_event,
                             on_full_sync=on_full_sync, on_ready=on_ready, on_error=on_error)
     finally:
@@ -231,5 +256,5 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     except Exception as exc:
-        LOG.error('Agent stopped error=%s status=%s', type(exc).__name__, getattr(exc, 'status_code', None))
+        LOG.error('Agent stopped error=%s status=%s', type(exc).__name__, api_status(exc))
         raise SystemExit(1)

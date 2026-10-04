@@ -7,10 +7,12 @@ import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
 import EndServiceReducer from "../end_service_reducer";
+import RefreshSyntheticMetadataReducer from "../refresh_synthetic_metadata_reducer";
 import StartServiceReducer from "../start_service_reducer";
 import UpsertObservationReducer from "../upsert_observation_reducer";
 
 export type EndServiceParams = __Infer<typeof EndServiceReducer>;
+export type RefreshSyntheticMetadataParams = __Infer<typeof RefreshSyntheticMetadataReducer>;
 export type StartServiceParams = __Infer<typeof StartServiceReducer>;
 export type UpsertObservationParams = __Infer<typeof UpsertObservationReducer>;
 

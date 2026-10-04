@@ -5,6 +5,8 @@ import { AGENT_COLORS, SIM_PARAMS } from './config/sim'
 import { LocalSimulationSource, type SimulationSource } from './data/source'
 import { type SimConfig } from './sim/engine'
 import { summarize, type Summary } from './sim/metrics'
+import { cachedDemo, loadDemo, type DemoBundle } from './data/demo'
+import { resetLiveFoods } from './config/foods'
 import { RemoteSimulationSource } from './data/remote'
 
 /** What the HUD shows. Refreshed a few times a second, not every frame. */
@@ -19,6 +21,8 @@ export interface HudSnapshot {
 }
 
 interface SimState {
+  demo: DemoBundle|null
+  loadDemo():Promise<void>
   mode: 'local' | 'remote'
   remoteStatus: string
   remoteAllowed: boolean
@@ -108,11 +112,15 @@ function compareMenus(seed:number):Promise<Record<string,Summary>> {
 export const useSim = create<SimState>((set, get) => {
   const start = (menuId: string, seed: number) => {
     get().source?.dispose?.()
-    const source = new LocalSimulationSource(configFor(menuId, seed))
+    const demo=get().demo??cachedDemo()
+    resetLiveFoods()
+    const config=configFor(menuId,seed)
+    if(demo){config.coreConfig=demo.previewConfiguration;config.menu={id:demo.recommendationId,name:'Candidate menu',description:'Saved recommendation',items:demo.previewConfiguration.menu.map(f=>({foodId:f.id,portionGrams:f.maxGrams,takeRate:1,meanEaten:1}))}}
+    const source = new LocalSimulationSource(config)
     const cached = comparisonCache.get(seed) ?? null
     set({ mode: 'local', remoteStatus: 'offline demo', remoteError: '', menuId, seed, source, hud: snapshot(source), playing: true, selectedTableId: null, selectedStudentId: null, comparison: cached })
     // The headless runs take a moment, so let the new scene paint first.
-    if (!cached) {
+    if (!cached && !demo) {
       setTimeout(() => {
         void compareMenus(seed).then(comparison=>{ if(get().mode==='local'&&get().seed===seed)set({comparison}) }).catch(error=>{if(get().mode==='local'&&get().seed===seed)set({remoteError:error.message})})
       }, 50)
@@ -121,7 +129,7 @@ export const useSim = create<SimState>((set, get) => {
 
   const live = () => {
     const source = new RemoteSimulationSource(() => {
-      if (get().source === source) set({ hud: snapshot(source), playing: source.status === 'running' || source.status === 'draining', speed: source.speed, seed: source.config?.seed??get().seed, remoteStatus: source.status, remoteAllowed: source.allowed, remoteError: source.error || source.controlError })
+      if (get().source === source) {if(source.status==='disconnected'&&get().demo){console.warn('Simulation unavailable, using cached candidate');start(get().menuId,get().seed);return}set({ hud: snapshot(source), playing: source.status === 'running' || source.status === 'draining', speed: source.speed, seed: source.config?.seed??get().seed, remoteStatus: source.status, remoteAllowed: source.allowed, remoteError: source.error || source.controlError })}
     })
     return source
   }
@@ -134,6 +142,8 @@ export const useSim = create<SimState>((set, get) => {
   if (initialMode === 'local') setTimeout(() => {void compareMenus(SIM_PARAMS.defaultSeed).then(comparison=>{if(get().mode==='local'&&get().seed===SIM_PARAMS.defaultSeed)set({comparison})}).catch(error=>set({remoteError:error.message}))}, 50)
 
   return {
+    demo: cachedDemo(),
+    loadDemo: async () => {const demo=await loadDemo();if(demo){set({demo});if(get().mode==='remote'&&demo.previewRunId)get().setRemoteRun(demo.previewRunId);else if(get().mode==='local')start(get().menuId,get().seed)}},
     mode: initialMode, remoteStatus: 'connecting', remoteAllowed: false, remoteError: '', selectedStudentId: null,
     connectLive: () => { get().source.dispose?.(); const source = live(); set({mode: 'remote', source, hud: snapshot(source), comparison: null, playing: false, selectedTableId: null, selectedStudentId: null}) },
     useLocal: () => start(MENUS[0].id, get().seed),
