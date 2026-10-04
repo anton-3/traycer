@@ -2,6 +2,8 @@ import asyncio
 import unittest
 
 import aiohttp
+from aiortc import RTCIceServer
+from aiortc.rtcicetransport import RTCIceGatherer
 from pipecat.frames.frames import (BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame,
                                    InterimTranscriptionFrame, StartFrame, TranscriptionFrame)
 
@@ -109,6 +111,19 @@ class MonitorTests(unittest.TestCase):
                          'status=in-progress agent: connected, receiving audio | '
                          'user: connected, receiving nothing, camera on')
         self.assertEqual(describe_room_state({}), 'status=None ')
+
+
+class IceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_call_with_a_turn_server_has_no_direct_path_to_nominate(self):
+        turn = RTCIceServer(urls='turn:turn.example.com:3478?transport=udp', username='u', credential='p')
+        ice = RTCIceGatherer(iceServers=[turn])._connection
+        self.assertEqual((ice._use_ipv4, ice._use_ipv6), (False, False))
+        self.assertEqual(ice.turn_server, ('turn.example.com', 3478))
+
+    async def test_a_call_without_a_turn_server_keeps_its_direct_path(self):
+        gatherer = RTCIceGatherer(iceServers=[])
+        await gatherer.gather()
+        self.assertIn('host', {candidate.type for candidate in gatherer.getLocalCandidates()})
 
 
 class BuildTests(unittest.IsolatedAsyncioTestCase):
