@@ -6,9 +6,7 @@
   const $ = id => scope ? scope.root.querySelector('#' + id) : document.getElementById(id);
   const setTimeout = scope ? scope.timeout : globalThis.setTimeout;
   const clearTimeout = scope ? scope.clearTimeout : globalThis.clearTimeout;
-  const setInterval = scope ? scope.interval : globalThis.setInterval;
   const fetch = scope ? scope.fetch : globalThis.fetch;
-  const WebSocket = scope ? scope.WebSocket : globalThis.WebSocket;
   const ResizeObserver = scope ? scope.ResizeObserver : globalThis.ResizeObserver;
   const listen = scope ? scope.listen : (target, type, callback) => target.addEventListener(type, callback);
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -98,7 +96,138 @@
   }
 
   // ---- rendering ----
-  const state = { observations: new Map(), fixture: false, health: null };
+  const state = { observations: new Map(), fixture: false, service: null, cloudStatus: 'connecting' };
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const DURATION = 600;
+  let frame = 0, displayed = null, destination = null, transition = null, disposed = false, visualFixture = null;
+  const rowAnimations = new Map();
+  const mix = (a, b, progress) => a + (b - a) * progress;
+
+  // Interpolate by identity: a new bin or food grows from zero, and a removed
+  // food shrinks to zero. Never interpolate timestamps or rounded display text.
+  function interpolateSummary(from, to, progress) {
+    const result = { ...to };
+    for (const key of ['trays', 'grams', 'co2e', 'landfill', 'cost', 'water', 'perTray', 'binCount', 'binCeiling']) {
+      result[key] = mix(from[key], to[key], progress);
+    }
+    const oldBins = new Map(from.bins.map(b => [b.t, b]));
+    result.bins = to.bins.map(b => ({ ...b, grams: mix(oldBins.get(b.t)?.grams || 0, b.grams, progress),
+      byFood: Object.fromEntries([...new Set([...Object.keys(oldBins.get(b.t)?.byFood || {}), ...Object.keys(b.byFood)])]
+        .map(name => [name, mix(oldBins.get(b.t)?.byFood[name] || 0, b.byFood[name] || 0, progress)])) }));
+    const oldFoods = new Map(from.foods.map(f => [f.name, f]));
+    const newFoods = new Map(to.foods.map(f => [f.name, f]));
+    result.foods = [...new Set([...oldFoods.keys(), ...newFoods.keys()])].map(name => ({
+      ...(newFoods.get(name) || oldFoods.get(name)),
+      grams: mix(oldFoods.get(name)?.grams || 0, newFoods.get(name)?.grams || 0, progress),
+    }));
+    return result;
+  }
+
+  function drawMetrics(s) {
+    displayed = s;
+    renderKpis(s, destination); renderBins(s); renderDonut(s); renderImpact(s);
+    const foods = new Map(s.foods.map(f => [f.name, f]));
+    $('foodRows').querySelectorAll('.row').forEach(row => {
+      const grams = foods.get(row.dataset.key)?.grams || 0;
+      row.querySelector('small').textContent = `${fmtKg(grams)} · ${s.grams ? Math.round(grams / s.grams * 100) : 0}%`;
+    });
+  }
+  function settleMotion() {
+    if (frame) globalThis.cancelAnimationFrame(frame);
+    frame = 0;
+    transition = null;
+    rowAnimations.forEach(animation => animation.cancel());
+    rowAnimations.clear();
+    if (!disposed && destination) drawMetrics(destination);
+  }
+  function animateSummary(s) {
+    const sourceChanged = visualFixture !== state.fixture;
+    visualFixture = state.fixture;
+    s.binCount = s.bins.length;
+    s.binCeiling = Math.max(120, ...s.bins.map((b, i) => b.grams * (state.fixture ? Math.max(1, 0.9 + ((i * 7) % 5) / 10) : 1))) * 1.15;
+    // Keep donut categories in a stable order even when their waste ranks change.
+    const order = new Map((sourceChanged ? [] : destination?.foods || []).map((f, i) => [f.name, i]));
+    s.foods = [...s.foods].sort((a, b) => (order.get(a.name) ?? order.size) - (order.get(b.name) ?? order.size));
+    if (!sourceChanged && destination && JSON.stringify(destination) === JSON.stringify(s)) return;
+    const from = sourceChanged ? null : displayed;
+    destination = s;
+    if (!from || !from.trays || !s.trays || from.start !== s.start || motion.matches || document.hidden || !globalThis.requestAnimationFrame) {
+      settleMotion();
+      return;
+    }
+    // A burst retargets from what is on screen, rather than the previous endpoint.
+    transition = { from, started: performance.now() };
+    drawMetrics(from);
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0;
+    if (disposed) return;
+    if (motion.matches || document.hidden) { settleMotion(); return; }
+    const progress = Math.min(1, (now - transition.started) / DURATION);
+    const eased = 1 - (1 - progress) ** 3;
+    drawMetrics(progress === 1 ? destination : interpolateSummary(transition.from, destination, eased));
+    if (progress < 1) frame = requestAnimationFrame(tick);
+    else transition = null;
+  }
+  function animateRow(element, keyframes) {
+    if (disposed || motion.matches || document.hidden || !element.animate) return;
+    const animation = element.animate(keyframes, { duration: 450, easing: 'cubic-bezier(.22,1,.36,1)' });
+    rowAnimations.set(element, animation);
+    animation.finished.then(() => {
+      if (rowAnimations.get(element) === animation) rowAnimations.delete(element);
+    }).catch(() => {});
+  }
+  // Preserve row identity and snapshots. Only changed content is patched; FLIP
+  // uses the current visual position so interrupted moves can retarget smoothly.
+  function reconcileRows(container, selector, entries, layout = () => {}, before = null) {
+    const existing = new Map([...container.querySelectorAll(selector)].map(node => [node.dataset.key, node]));
+    const previousKeys = [...existing.keys()];
+    const changed = previousKeys.join('\0') !== entries.map(e => e.key).join('\0')
+      || entries.some(e => existing.get(e.key)?.dataset.content !== e.html
+        || (e.time != null && existing.get(e.key)?.dataset.time !== String(e.time))
+        || (e.title != null && existing.get(e.key)?.title !== e.title));
+    if (!changed) { layout(); return; }
+    const positions = new Map();
+    existing.forEach((node, key) => {
+      positions.set(key, node.getBoundingClientRect?.());
+      rowAnimations.get(node)?.cancel();
+      rowAnimations.delete(node);
+    });
+    const keep = new Set(entries.map(e => e.key));
+    existing.forEach((node, key) => { if (!keep.has(key)) node.remove(); });
+    for (const entry of entries) {
+      let node = existing.get(entry.key);
+      if (!node) { node = document.createElement('div'); node.className = selector.slice(1); node.dataset.key = entry.key; }
+      if (node.dataset.content !== entry.html) {
+        // Preserve loaded images when a tray's review status or label changes.
+        const image = node.querySelector?.('img');
+        node.innerHTML = entry.html;
+        const replacement = node.querySelector?.('img');
+        if (image && replacement && image.getAttribute('src') === replacement.getAttribute('src')) {
+          image.alt = replacement.alt; replacement.replaceWith(image);
+        }
+        node.dataset.content = entry.html;
+      }
+      if (entry.time != null) node.dataset.time = entry.time;
+      if (entry.title != null) node.title = entry.title;
+      container.insertBefore(node, before);
+    }
+    layout();
+    for (const entry of entries) {
+      const node = [...container.querySelectorAll(selector)].find(n => n.dataset.key === entry.key);
+      const old = positions.get(entry.key), next = node?.getBoundingClientRect?.();
+      if (old && next) {
+        const x = old.left - next.left, y = old.top - next.top;
+        if (Math.abs(x) + Math.abs(y) > .5) animateRow(node, [{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }]);
+      } else if (node && entry.fresh) animateRow(node, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }]);
+    }
+  }
+  if (motion.addEventListener) listen(motion, 'change', () => { if (motion.matches) settleMotion(); });
+  if (document.addEventListener) listen(document, 'visibilitychange', () => { if (document.hidden) settleMotion(); });
+  const disposeMotion = () => { disposed = true; clearTimeout(insightsTimer); insightsVersion++; settleMotion(); };
+  if (scope) scope.onDispose(disposeMotion);
+  else if (window.addEventListener) listen(window, 'pagehide', disposeMotion);
   const fmtKg = g => g >= 1000 ? (g / 1000).toFixed(2) + ' kg' : Math.round(g) + ' g';
   const hhmm = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const clock = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -114,9 +243,9 @@
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.innerHTML = `<path class="area" d="${d} V${h - 2} H${xy[0][0].toFixed(1)} Z"/><path d="${d}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3"/>`;
   }
-  function renderKpis(s) {
-    $('kTrays').textContent = s.trays;
-    $('kTraysNote').textContent = s.pending ? `${s.pending} pending review` : 'This service';
+  function renderKpis(s, target = s) {
+    $('kTrays').textContent = Math.round(s.trays);
+    $('kTraysNote').textContent = target.pending ? `${target.pending} pending review` : 'This service';
     $('kMass').innerHTML = s.grams >= 1000 ? `${(s.grams / 1000).toFixed(2)}<small>kg</small>` : `${Math.round(s.grams)}<small>g</small>`;
     $('kMassNote').textContent = s.trays ? `${Math.round(s.perTray)} g per tray` : 'Camera estimate';
     $('kCo2').innerHTML = `${(s.co2e + s.landfill).toFixed(1)}<small>kg</small>`;
@@ -144,8 +273,8 @@
     if (!s.bins.length) return;
     const W = Math.max(320, svg.clientWidth || 800), H = Math.max(260, svg.clientHeight || 260), padL = 34, padT = 34, padB = 28, plot = H - padT - padB;
     const prev = state.fixture ? s.bins.map((b, i) => b.grams * (0.9 + ((i * 7) % 5) / 10)) : null;
-    const maxV = Math.max(120, ...s.bins.map(b => b.grams), ...(prev || [])) * 1.15;
-    const slot = (W - padL) / s.bins.length, bw = Math.max(6, Math.min(22, slot * (prev ? 0.36 : 0.56)));
+    const maxV = s.binCeiling || Math.max(120, ...s.bins.map(b => b.grams), ...(prev || [])) * 1.15;
+    const slot = (W - padL) / (s.binCount || s.bins.length), bw = Math.max(6, Math.min(22, slot * (prev ? 0.36 : 0.56)));
     const nowIndex = s.bins.length - 1;
     let out = '';
     const steps = 3;
@@ -171,7 +300,7 @@
     $('perTray').innerHTML = s.trays ? `${Math.round(s.perTray)}<small>g per tray</small>${state.fixture ? '<span class="delta">▼ 12%</span>' : ''}` : '—';
   }
 
-  function renderFoods(s) {
+  function renderDonut(s) {
     const foods = s.foods.filter(f => f.grams > 0);
     const total = foods.reduce((sum, f) => sum + f.grams, 0);
     const svg = $('donut');
@@ -189,11 +318,32 @@
       ? `<circle cx="95" cy="95" r="78" fill="none" stroke="${color(foods[0].name)}" stroke-width="16"/>`
       : total ? out : `<circle cx="95" cy="95" r="78" fill="none" stroke="var(--line)" stroke-width="16"/>`;
     $('donutTotal').textContent = total ? fmtKg(total) : '—';
+  }
+  function renderFoods(s) {
+    const foods = s.foods.filter(f => f.grams > 0);
+    const total = foods.reduce((sum, f) => sum + f.grams, 0);
     $('foodMeta').textContent = foods.length ? `${foods.length} ${foods.length === 1 ? 'food' : 'foods'}` : '';
-    $('foodRows').innerHTML = foods.slice(0, 7).map(f => `<div class="row"><i class="swatch round" style="--c:${color(f.name)}"></i><span class="name">${escape(f.name)}</span><small>${fmtKg(f.grams)} · ${Math.round(f.grams / total * 100)}%</small></div>`).join('') || '<div class="empty-note">No food identified yet.</div>';
+    const rows = foods.slice(0, 7).map(f => `<div class="row" data-key="${escape(f.name)}"><i class="swatch round" style="--c:${color(f.name)}"></i><span class="name">${escape(f.name)}</span><small>${fmtKg(f.grams)} · ${Math.round(f.grams / total * 100)}%</small></div>`).join('') || '<div class="empty-note">No food identified yet.</div>';
+    if ($('foodRows').dataset.content !== rows) { $('foodRows').innerHTML = rows; $('foodRows').dataset.content = rows; }
     const rated = foods.filter(f => f.trays).slice(0, 4);
     $('rates').hidden = !rated.length;
-    $('rateRows').innerHTML = rated.map(f => `<div class="rate"><div class="rate-row"><span>${escape(f.name)}</span><small>${f.leftover} of ${s.trays}</small></div><div class="bar" aria-hidden="true"><span style="--c:${color(f.name)};width:${s.trays ? Math.round(f.leftover / s.trays * 100) : 0}%"></span></div></div>`).join('');
+    const rateRows = $('rateRows');
+    const keep = new Set(rated.map(f => f.name));
+    rateRows.querySelectorAll('.rate').forEach(row => { if (!keep.has(row.dataset.key)) row.remove(); });
+    for (const [index, f] of rated.entries()) {
+      let row = [...rateRows.querySelectorAll('.rate')].find(row => row.dataset.key === f.name);
+      if (!row) {
+        row = document.createElement('div'); row.className = 'rate'; row.dataset.key = f.name;
+        row.innerHTML = `<div class="rate-row"><span>${escape(f.name)}</span><small></small></div><div class="bar" aria-hidden="true"><span style="--c:${color(f.name)};width:0%"></span></div>`;
+        rateRows.appendChild(row);
+        // Establish the starting width once, only when a category first appears.
+        void row.offsetWidth;
+      }
+      row.querySelector('small').textContent = `${f.leftover} of ${s.trays}`;
+      row.querySelector('.bar span').style.width = `${s.trays ? Math.round(f.leftover / s.trays * 100) : 0}%`;
+      const next = rateRows.children?.[index];
+      if (next !== row) rateRows.insertBefore(row, next || null);
+    }
   }
 
   function layoutTimelineEntries(entries, width, start, end) {
@@ -241,23 +391,24 @@
     const chips = recent.map(o => {
       const t = Date.parse(o.ts);
       const names = [...new Set((o.foods || []).map(f => String(f.display || f.cls).toLowerCase()))];
-      return `<div class="tray-chip${o._new ? ' new' : ''}" data-time="${t}" title="${escape(names.join(', ') || 'no food identified')} · ${escape(hhmm(t))}"><span class="dots">${names.slice(0, 3).map(n => `<i style="--c:${color(n)}"></i>`).join('') || `<i style="--c:var(--f-other)"></i>`}</span><b>${escape(o.label)}</b></div>`;
+      return { key: o.id, time: t, title: `${names.join(', ') || 'no food identified'} · ${hhmm(t)}`, fresh: o._new,
+        html: `<span class="dots">${names.slice(0, 3).map(n => `<i style="--c:${color(n)}"></i>`).join('') || `<i style="--c:var(--f-other)"></i>`}</span><b>${escape(o.label)}</b>` };
     });
-    timeline.querySelectorAll('.tray-chip').forEach(c => c.remove());
-    $('nowLine').insertAdjacentHTML('beforebegin', chips.join(''));
-    layoutTimeline();
+    reconcileRows(timeline, '.tray-chip', chips, layoutTimeline, $('nowLine'));
   }
 
   function renderTrays(observations) {
     const list = observations.filter(o => o.status !== 'rejected').slice(-4).reverse();
     $('traysEmpty').hidden = list.length > 0;
     $('latestMeta').textContent = observations.length ? `${observations.length} this service` : '';
-    $('trayList').innerHTML = list.map(o => {
+    const rows = list.map(o => {
       const foods = (o.foods || []).map(f => `${escape(f.display || f.cls)} ${Number.isFinite(foodGrams(f)) ? '~' + Math.round(foodGrams(f)) + ' g' : ''}`).join(' · ');
       const img = state.fixture ? `<div class="ph" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="18" height="11" rx="4"/><circle cx="10" cy="12.5" r="2.5"/></svg></div>` : `<img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Tray ${escape(o.label)}">`;
       const status = o.status === 'accepted' ? 'Accepted' : o.status === 'pending' ? 'Pending review' : 'Rejected';
-      return `<div class="tray${o._new ? ' new' : ''}">${img}<div><div class="id">${escape(o.label)}</div><div class="foods ui-label">${foods || 'No food identified'}</div></div><div class="right"><span class="pill ${escape(o.status)}">${status}</span><time class="ui-label">${escape(hhmm(Date.parse(o.ts)))}</time></div></div>`;
-    }).join('');
+      return { key: o.id, fresh: o._new,
+        html: `${img}<div><div class="id">${escape(o.label)}</div><div class="foods ui-label">${foods || 'No food identified'}</div></div><div class="right"><span class="pill ${escape(o.status)}">${status}</span><time class="ui-label">${escape(hhmm(Date.parse(o.ts)))}</time></div>` };
+    });
+    reconcileRows($('trayList'), '.tray', rows);
   }
 
   function renderImpact(s) {
@@ -296,21 +447,106 @@
   });
 
   let lastSummary = summarize([]);
+  let insightsKey = null, insightsGeneratedKey = null, insightsVersion = 0, insightsTimer = null;
+  let insightsInFlight = false, insightsShown = false, insightsDue = 0;
+  function setInsightsLoading(loading) {
+    $('insightsLoading').hidden = !loading;
+    $('insightsSummary').hidden = loading;
+    $('insightsOutput').setAttribute('aria-busy', String(loading));
+    if (loading) $('insightsOutput').setAttribute('aria-label', 'Generating insights');
+    else $('insightsOutput').removeAttribute('aria-label');
+  }
+  function queueInsights() {
+    if (disposed || insightsInFlight || insightsTimer !== null || state.fixture || !lastSummary.trays
+      || insightsKey === insightsGeneratedKey) return;
+    // The first change starts a bounded timer. Further arrivals join that batch
+    // without moving its deadline, so continuous traffic cannot starve generation.
+    insightsTimer = setTimeout(refreshInsights, Math.max(800, insightsDue - Date.now()));
+  }
+  async function refreshInsights() {
+    insightsTimer = null;
+    if (disposed || state.fixture || !lastSummary.trays) return;
+    const version = insightsVersion, requestedKey = insightsKey;
+    insightsInFlight = true;
+    setInsightsLoading(true);
+    try {
+      const observations = [...state.observations.values()].map(({ label, _new, ...o }) => o);
+      const result = await request('/insights', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ observations }) }, 25000);
+      if (disposed || version !== insightsVersion) return;
+      insightsDue = Date.now() + Math.max(1000, (result.retry_after || result.refresh_after || 15) * 1000);
+      if (result.status === 'ready' && typeof result.summary === 'string') {
+        $('insightsSummary').textContent = result.summary;
+        insightsShown = true;
+        insightsGeneratedKey = requestedKey;
+        setInsightsLoading(false);
+      } else if (result.status === 'waiting') {
+        // Keep the last completed summary during the cooldown; only the next
+        // actual generation replaces it with shimmer bars.
+        setInsightsLoading(!insightsShown);
+      } else {
+        $('insightsSummary').textContent = result.status === 'empty'
+          ? 'Waiting for tray captures.' : 'Insights are temporarily unavailable.';
+        setInsightsLoading(false);
+      }
+    } catch {
+      if (disposed || version !== insightsVersion) return;
+      insightsDue = Date.now() + 15000;
+      if (!insightsShown) $('insightsSummary').textContent = 'Insights are temporarily unavailable.';
+      setInsightsLoading(false);
+    } finally {
+      insightsInFlight = false;
+      // If data arrived during generation, show the completed snapshot and
+      // schedule one follow-up from the latest totals after the cooldown.
+      queueInsights();
+    }
+  }
+  function renderInsights(s) {
+    const foods = [...s.foods].sort((a, b) => b.grams - a.grams || a.name.localeCompare(b.name));
+    const top = foods[0];
+    $('insightsGlance').innerHTML = s.trays ? [
+      `<li><strong class="num">${fmtKg(s.grams)}</strong> of food left</li>`,
+      top && s.grams > 0
+        ? `<li><strong>${escape(top.name)}</strong> leads with <strong class="num">${Math.round(top.grams / s.grams * 100)}%</strong> of leftovers</li>`
+        : '<li>No food left on these trays</li>',
+      `<li><strong class="num">${Math.round(s.perTray)} g</strong> per tray</li>`,
+    ].join('') : '<li>Waiting for tray captures.</li>';
+    const key = JSON.stringify([state.service?.id, state.fixture, s.trays, s.pending, s.grams, foods.map(f => [f.name, f.grams])]);
+    if (key === insightsKey) return;
+    insightsKey = key;
+    if (state.fixture || !s.trays) {
+      insightsVersion++;
+      clearTimeout(insightsTimer);
+      insightsTimer = null;
+      insightsGeneratedKey = null;
+      insightsShown = false;
+      insightsDue = 0;
+      setInsightsLoading(false);
+      $('insightsSummary').textContent = state.fixture ? 'Connect the camera service for insights.' : 'Waiting for tray captures.';
+      return;
+    }
+    if (!insightsShown) setInsightsLoading(true);
+    queueInsights();
+  }
   function render() {
     const observations = [...state.observations.values()].sort((a, b) => a.ts.localeCompare(b.ts));
     observations.forEach((o, i) => { o.label = `T-${String(i + 1).padStart(3, '0')}`; });
     const s = summarize(observations);
     lastSummary = s;
-    renderKpis(s); renderBins(s); renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderImpact(s); renderChanges(s);
+    renderInsights(s);
+    renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderChanges(s);
+    animateSummary(s);
     observations.forEach(o => { o._new = false; });
-    const h = state.health;
-    $('serviceMeta').textContent = state.fixture ? 'Service offline' : h ? `Lunch service · ${h.connected ? (h.mode === 'recorded' ? 'Recorded feed' : 'Live') : 'Camera disconnected'}` : 'Connecting…';
+    $('serviceMeta').textContent = state.fixture ? 'Sample service'
+      : state.cloudStatus === 'connecting' ? 'Connecting to cloud…'
+      : state.cloudStatus === 'unavailable' ? (state.service ? 'Cloud unavailable · Showing last update' : 'Cloud unavailable')
+      : state.service ? `${state.service.name || 'Current'} service · Cloud connected` : 'No open service';
     $('sourceTag').hidden = !state.fixture;
   }
 
-  async function request(path, options = {}) {
+  async function request(path, options = {}, timeoutMs = 8000) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(path, { cache: 'no-store', ...options, signal: controller.signal });
       const data = await response.json();
@@ -318,61 +554,62 @@
       return data;
     } finally { clearTimeout(timer); }
   }
-  function connectSocket(path, onMessage, onOpen = () => {}) {
-    let backoff = 500;
-    const connect = () => {
-      let ws;
-      try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${path}`); } catch { return; }
-      ws.onopen = () => { backoff = 500; onOpen(); };
-      ws.onmessage = event => { try { onMessage(JSON.parse(event.data)); } catch (error) { console.warn('Could not display update:', error.message); } };
-      ws.onclose = () => { setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
-    };
-    connect();
-  }
-  function upsert(o) {
-    if (o?.reset) { state.observations.clear(); render(); load(); return; }  // service reset: start over
-    if (!o?.id) return;
-    if (!state.observations.has(o.id)) o._new = true;
-    state.observations.set(o.id, o);
+  function cloudSnapshot({ service, observations }) {
+    if (disposed) return;
+    const serviceChanged = String(state.service?.id ?? '') !== String(service?.id ?? '');
+    if (serviceChanged) {
+      state.observations.clear();
+      insightsVersion++;
+      clearTimeout(insightsTimer);
+      insightsTimer = null;
+      insightsGeneratedKey = null;
+      insightsShown = false;
+      insightsDue = 0;
+      state.service = service;
+      // Clear a previous service immediately, including in-flight insight text.
+      render();
+    }
+    const previous = state.observations;
+    state.observations = new Map(observations.map(o => {
+      const old = previous.get(o.id);
+      const { label, _new, ...clean } = old || {};
+      return [o.id, old && JSON.stringify(clean) === JSON.stringify(o) ? old : {
+        ...o, _new: !serviceChanged && !old,
+      }];
+    }));
+    state.service = service;
+    state.fixture = false;
+    state.cloudStatus = 'connected';
     render();
   }
-  async function load() {
-    try {
-      const [items, health] = await Promise.all([request('/observations?limit=1000'), request('/health')]);
-      state.fixture = false;
-      state.health = health;
-      // Replace, do not merge: a reconnect or a service reset must drop trays the service no longer has.
-      const fresh = new Map(items.map(o => [o.id, state.observations.get(o.id) && JSON.stringify(state.observations.get(o.id)) === JSON.stringify(o) ? state.observations.get(o.id) : o]));
-      state.observations.clear();
-      fresh.forEach((o, id) => state.observations.set(id, o));
-      render();
-    } catch {
-      if (!state.observations.size) {
-        state.fixture = true;
-        fixtures().forEach(o => state.observations.set(o.id, o));
+  let cloudReader = null;
+  if (location.protocol === 'file:') {
+    state.fixture = true;
+    fixtures().forEach(o => state.observations.set(o.id, o));
+  } else if (globalThis.TraycerCloudObservations) {
+    cloudReader = globalThis.TraycerCloudObservations.create(scope, {
+      onSnapshot: cloudSnapshot,
+      onError: () => {
+        if (disposed) return;
+        state.cloudStatus = 'unavailable';
         render();
-        if (!(matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-          // Fixture mode: a tray lands every ten seconds so the motion can be reviewed.
-          const pool = [[['pasta', 56, 0.4], ['bread', 14, 0.3]], [['fries', 62, 0.55], ['chicken', 26, 0.3]], [['rice', 103, 0.65], ['salad', 68, 0.8]]];
-          let k = 0;
-          setInterval(() => { const foods = pool[k++ % pool.length]; upsert({ id: 'fxn' + k, ts: new Date().toISOString(), status: 'accepted', foods: foods.map(([display, g, frac]) => ({ cls: display, display, conf: .8, leftover_frac: frac, est_mass_g: g })) }); }, 10000);
-        }
-      }
-    }
-  }
-  if (typeof window !== 'undefined' && location.protocol !== 'file:') {
-    connectSocket('/ws/observations', upsert, load);  // every (re)connect re-fetches the open service
-    setInterval(async () => { try { state.health = await request('/health'); if (state.fixture) { state.fixture = false; state.observations.clear(); load(); } else render(); } catch { if (!state.fixture) { state.health = null; render(); } } }, 5000);
+      },
+    });
+    listen(document, 'visibilitychange', () => {
+      if (!document.hidden) cloudReader.refresh();
+    });
+  } else {
+    state.cloudStatus = 'unavailable';
   }
   (scope ? scope.root : document).querySelectorAll('.pills button').forEach(b => listen(b, 'click', () => { (scope ? scope.root : document).querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
   if ('ResizeObserver' in window) {
-    new ResizeObserver(() => renderBins(lastSummary)).observe($('bins'));
+    new ResizeObserver(() => renderBins(displayed || lastSummary)).observe($('bins'));
     let timelineWidth = 0;
     new ResizeObserver(entries => {
       const width = entries[0].contentRect.width;
       if (width !== timelineWidth) { timelineWidth = width; layoutTimeline(); }
     }).observe($('timeline'));
   }
-  load();
+  render();
   if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries };
 });

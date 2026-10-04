@@ -25,6 +25,24 @@ cloudflared tunnel --url http://localhost:8000
 
 Copy the printed `https://....trycloudflare.com` URL. On the phone open `<url>/camera`, tap Start camera. Anyone can open `<url>/` to watch the annotated feed. The URL changes each time cloudflared restarts.
 
+Keep the phone's camera page visible while streaming. The page never queues more
+than about one frame on the socket: when the uplink cannot keep up it skips
+captures (shown as `skipped` in the status bar) instead of buffering, so the frames
+that do arrive are fresh and the server's keepalive pings are answered promptly. A
+deep queue is what made the stream flap on congested Wi-Fi: the server closes a
+socket whose pong is late, and the phone reconnects, over and over. If the uplink is
+weak, pick 640 px or quality 0.5 on the phone. The page reconnects on its own only
+when a frame it sent goes unacknowledged for 20 seconds (a socket a network change
+left open but dead) or a handshake hangs for eight seconds. After camera-page edits,
+refresh `/camera` on the phone and tap Start camera; the vision server does not need
+to restart.
+
+Check the phone's recovery behavior without camera hardware or network traffic:
+
+```sh
+node frontend/tests/phone-camera.cjs  # from the repository root
+```
+
 Same Wi-Fi only: open `http://<laptop-lan-ip>:8000/camera` instead (HTTP getUserMedia is blocked on non-localhost origins by most phone browsers, so the tunnel is the reliable path).
 
 ## Other sources
@@ -60,10 +78,11 @@ See `traycer_vision/schema.py`. Boxes are normalized `[x1, y1, x2, y2]`. Downstr
 
 - **stable**: a tray track whose box center stays within `max_motion` (fraction of frame) for `stable_seconds` is emitted once.
 - **exit**: a tray track that disappears for `track_timeout_seconds` without ever becoming stable is emitted from its last frame, if it was seen for at least `emit_on_exit_min_frames` frames.
-- **once per tray**: a track id is emitted at most once. A new track id appearing where a recently lost tray was (IoU >= `relink_iou`) counts as a tracker id switch, not a new tray. Tray boxes smaller than `min_tray_area` (partial trays at the frame edge) are ignored.
-- Plates/bowls with no tray never auto-emit (avoids double counting). Use **Capture tray** (`POST /capture`): it captures the largest tray in the current frame, or the whole frame if there is none.
+- **once per tray**: a track id is emitted at most once. A new track id appearing where a recently lost tray was (IoU >= `relink_iou`) counts as a tracker id switch, not a new tray. An emitted id the tracker brings back after the observer forgot it (ByteTrack's `track_buffer` outlives `track_timeout_seconds`) is remembered for a minute and not counted again. Tray boxes smaller than `min_tray_area` (partial trays at the frame edge) are ignored. Exit observations use the sharpest frame the track produced, since the last frame of something leaving the view is usually motion-blurred.
+- **plates and bowls off a tray** (`emit_plates: true`) are anchors too, one observation per dish, after `plate_stable_seconds` (a little longer than trays so a slow tray detection can still claim them). A dish whose center sits inside any tray box, even a sliver too small to anchor, or inside a clearly larger dish (a bowl on a plate) is *covered*: the outer container is the observation and the covered dish never emits. Covered is sticky for the life of the track, so a tray detection that flickers cannot let its plates through. If a plate was counted on its own and a tray then emits with that plate inside it, the plate's still-pending observation is rejected (superseded) so the dish is counted once; an accepted one is left alone. `TrayObservation.anchor` says what each observation is anchored on (`tray`, `plate`, `bowl`, or `frame`).
+- **Capture tray** (`POST /capture`) captures the largest tray in the current frame, else the single plate/bowl in view, else the whole frame, and marks every dish in that region as counted so no automatic observation follows for it.
 
-Each observation lists the foods whose box center lies inside the tray box (cups, forks and `detector.always_keep` drinks are excluded), saves a JPEG crop to `snapshots/<id>.jpg`, and starts as `pending`. If `vlm.enabled` and `traycer_vision/vlm.py` loads, a VLM estimate is attached asynchronously and rewrites `foods` (`method: "vlm"`).
+Each observation lists the foods whose box center lies inside the anchor box (cups, forks and `detector.always_keep` drinks are excluded), saves a JPEG crop to `snapshots/<id>.jpg`, and starts as `pending`. If `vlm.enabled` and `traycer_vision/vlm.py` loads, a VLM estimate is attached asynchronously and rewrites `foods` (`method: "vlm"`).
 
 `FoodItem` fields: `cls` (raw prompt), `display` (short label), `conf`, `track_id`, `bbox` (normalized), `area_frac`, `container_cls` (smallest plate/bowl containing the food center, else tray), `container_area_ratio` (food box area / container box area), `leftover_frac` (`min(1, ratio / quantity.full_ratio)`), `leftover_level` (`none`/`some`/`most`/`full` per `quantity.levels`), `est_mass_g`, `method` (`box-area` | `vlm`).
 
@@ -83,25 +102,49 @@ Each observation lists the foods whose box center lies inside the tray box (cups
 ## SpacetimeDB mirror
 
 Every change of a tray observation (new tray, VLM rewrite, accept/reject) is mirrored into the SpacetimeDB
-module in [`spacetimedb/`](spacetimedb/) (database `traycer`, tables `service`, `tray_observation`, `food_item`,
+module in [`spacetimedb/`](spacetimedb/) (cloud database `traycer-camera`, tables `service`, `tray_observation`, `food_item`,
 `impact_factor`, `food_total`, `service_total`). `traycer_vision/spacetime.py` does it journal-first and
 write-behind, so the camera pipeline never waits on the database:
 
 1. `TrayObserver` gives each observation a revision (`rev`, +1 per change) and calls `on_change(snapshot, rev)`.
 2. The mirror appends the snapshot to `.runtime/observations.jsonl`, then posts it to the reducer
-   `upsert_observation` over HTTP (`POST /v1/database/traycer/call/upsert_observation`, body `["<json>"]`).
+   `upsert_observation` over HTTP (`POST /v1/database/traycer-camera/call/upsert_observation`, body `["<json>"]`).
    The reducer replaces the observation's food rows atomically and recomputes the per-food and per-service
    totals with the dashboard's counting rules, and ignores a snapshot whose `rev` is not newer.
 3. On startup the service hydrates the open service's rows from SpacetimeDB, merges the journal by `rev`, reloads
    them into memory (snapshots relink to `snapshots/`), re-sends anything without an ack, and resubmits
    observations that never got a VLM result. If SpacetimeDB is unreachable it hydrates from the journal alone.
 
-Run it:
+The live configuration targets `https://maincloud.spacetimedb.com`, database
+`traycer-camera`, with a separate `.runtime/spacetimedb_cloud_token`. The camera
+database is a child of `traycer-agent-sim` and inherits its team permissions. The
+original local database remains available for rollback. Capture records, food
+estimates, review decisions, and totals are stored in the cloud; JPEG crops remain
+in `vision/snapshots/` and are served by the vision service.
+
+Publish cloud module updates without deleting data:
+
+```bash
+cd spacetimedb
+spacetime publish --env maincloud --delete-data=never --yes=remote,skip-login
+```
+
+When moving an existing pipeline to another database, back up the journal and
+snapshots, replay the journal into the destination, and compare observation IDs,
+revisions, payloads, and totals before switching the URL and database. Journal
+acknowledgements belong to the previous destination, so changing the URL alone
+does not backfill older captures. Replay is idempotent:
+
+```bash
+uv run python scripts/stdb_replay.py --url https://maincloud.spacetimedb.com --database traycer-camera
+```
+
+Local development (use these environment overrides when starting the vision service):
 
 ```bash
 spacetime start --listen-addr 127.0.0.1:3100                       # the team's local server, once
 cd spacetimedb && ./publish.sh                                      # build + publish (destructive reset: --delete-data=always --yes=delete-data)
-uv run python -m traycer_vision.server                             # mirrors automatically (config.yaml `spacetimedb:`)
+TRAYCER_SPACETIMEDB_URL=http://127.0.0.1:3100 TRAYCER_SPACETIMEDB_DATABASE=traycer TRAYCER_SPACETIMEDB_TOKEN_FILE=.runtime/spacetimedb_token uv run python -m traycer_vision.server
 uv run python scripts/stdb_smoke.py                                # insert -> VLM rewrite -> reject against the module
 spacetime sql traycer "SELECT * FROM service_total" -s local3100   # totals the agent and the sim read
 curl -X POST 'localhost:8000/service/start?name=Lunch'             # reset: new service, memory cleared, pages re-fetch
@@ -123,7 +166,29 @@ uv run python scripts/detect_still.py samples/mockup_tray_cam.jpg --out samples/
 
 ## VLM estimate (optional)
 
+The prompt defines **one serving in units** per food (`quantity.serving_units`: "one slice of pizza", "one bagel", "one scoop of rice", ...) next to its weight from `quantity.full_portion_grams`, and asks for `leftover_fraction` against that unit (a whole untouched slice = 1.0, half a slice = 0.5) with `est_mass_g` consistent with it. Without that, the model picked its own idea of a serving: a partially eaten slice came back as 0.12 of a serving and 17 g.
+
 Once per tray observation, `traycer_vision/vlm.py` sends the cropped snapshot (longer side downscaled to `vlm.max_crop_side`) to a vision model with the YOLO food guesses as hints, and gets back `{items: [{name, leftover_fraction, est_mass_g, confidence, notes}], summary}` as a `VlmEstimate` on the observation (`obs.vlm`). Failures show up as `vlm.error` and never block the pipeline.
+
+The same call also reviews capture validity. With `vlm.auto_review: true`, a
+decision at or above `vlm.review_min_confidence` (default 0.85) automatically accepts
+or rejects a still-pending capture. Clear trays, plates, bowls, and food in meal
+containers are valid; empty dishes are accepted as zero-waste returns. Clearly
+unrelated scenes are rejected. Blur, obstruction, uncertain framing, low
+confidence, invalid responses, and VLM failures leave the capture pending for a
+person to review. Food-estimation confidence is separate from capture validity.
+
+Live capture cards show **Accepted by AI** or **Rejected by AI** and the reason;
+Accept and Reject remain available as overrides. Staff decisions always stand
+when a late VLM result arrives. `reviewed_by`, `review_reason`, and `vlm.review`
+are included in the stored observation JSON and its WebSocket updates. A
+successful empty food estimate clears detector guesses; failed estimates preserve
+them. Dish observations automatically accepted before a later containing tray
+appears can still be superseded, avoiding double counts.
+
+Set `TRAYCER_VLM_AUTO_REVIEW=0` to keep all review decisions manual. These backend
+configuration and code changes require a vision-service restart. Existing reviewed
+captures are preserved; historical captures are not automatically re-reviewed.
 
 - `vlm.provider: anthropic` - Claude (`vlm.model`, default `claude-sonnet-5-5`), `ANTHROPIC_API_KEY`, JSON enforced with structured outputs (`output_config.format`).
 - `vlm.provider: openai` - OpenAI chat completions, `OPENAI_API_KEY`, JSON enforced with a strict `json_schema` response format. A Claude id in `vlm.model` is replaced by `gpt-4.1`; set `TRAYCER_VLM_MODEL=...` to pick another OpenAI model.

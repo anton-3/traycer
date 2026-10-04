@@ -172,10 +172,16 @@
 
   // The scene compares example portion sizes; it does not predict waste.
   const scenarioButtons = [...document.querySelectorAll('[data-scenario-mode]')];
+  const portionItems = [...document.querySelectorAll('[data-portion]')];
   scenarioButtons.forEach(button => button.addEventListener('click', () => {
     const mode = button.dataset.scenarioMode;
     $('planningVisual').dataset.scenario = mode;
     scenarioButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    portionItems.forEach(item => {
+      const amount = Number(mode === 'baseline' ? item.dataset.baseline : item.dataset.proposed);
+      item.querySelector('.portion-amount').textContent = amount;
+      item.style.setProperty('--portion-width', `${amount / Number(item.dataset.baseline) * 100}%`);
+    });
     $('planningCanvas').setAttribute('aria-label', mode === 'baseline'
       ? 'Example cafeteria with baseline portions'
       : 'Example cafeteria with smaller proposed portions');

@@ -1,6 +1,6 @@
 # Traycer web
 
-React and Three.js dashboard for the cafeteria simulation. It shows students moving, collecting food, eating, talking, and returning trays, with live waste totals and student inspection.
+React and Three.js dashboard for the cafeteria demo simulation. It shows students moving, collecting food, eating, talking, and returning trays, with live waste totals and student inspection.
 
 Live mode reads SpacetimeDB state by default. The browser interpolates movement for rendering; the database and Node worker control behavior. The offline demo runs the same shared rules with deterministic scripted decisions and dialogue, without network calls.
 

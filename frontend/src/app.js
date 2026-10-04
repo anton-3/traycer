@@ -122,10 +122,16 @@
     renderObservations();
   }
   function observationHtml(o) {
-    const status = { accepted: 'Accepted', pending: 'Pending review', rejected: 'Rejected' }[o.status] || o.status;
+    const baseStatus = { accepted: 'Accepted', pending: 'Pending review', rejected: 'Rejected' }[o.status] || o.status;
+    const status = baseStatus + (o.reviewed_by === 'vlm' ? ' by AI' : '');
+    const review = o.vlm?.review;
+    const reason = o.review_reason || (o.status === 'pending' ? review?.reason : null);
+    const reviewNote = reason ? `<p class="meta ui-label">${o.reviewed_by === 'vlm' ? 'AI review' : o.status === 'pending' ? 'Needs review' : 'Review'}: ${escape(reason)}</p>`
+      : o.status === 'pending' && o.vlm?.error ? '<p class="meta ui-label">Automatic review unavailable. Please review this capture.</p>' : '';
     const foods = o.foods || [];
     const lines = foods.map(f => `<div class="food-line"><span>${escape(f.display || f.cls)}</span><small>${f.est_mass_g != null ? '~' + Math.round(number(f.est_mass_g)) + ' g' : escape(f.leftover_level || '—')}</small></div>`).join('');
-    return `<div class="obs-head"><img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Captured tray"><div class="meta ui-label">${escape(time(o.ts))}</div></div><div class="foods">${lines || 'No food identified'}</div><div class="obs-bottom"><span class="pill ${escape(o.status)}">${escape(status)}</span><div class="acts"><button class="acc" data-act="accept" aria-label="Accept capture from ${escape(time(o.ts))}">Accept</button><button class="rej" data-act="reject" aria-label="Reject capture from ${escape(time(o.ts))}">Reject</button></div></div>`;
+    const empty = o.status === 'accepted' && o.vlm && !o.vlm.error && o.vlm.items?.length === 0 ? 'No food left' : 'No food identified';
+    return `<div class="obs-head"><img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Captured tray"><div class="meta ui-label">${escape(time(o.ts))}</div></div><div class="foods">${lines || empty}</div>${reviewNote}<div class="obs-bottom"><span class="pill ${escape(o.status)}">${escape(status)}</span><div class="acts"><button class="acc" data-act="accept" aria-label="Accept capture from ${escape(time(o.ts))}">Accept</button><button class="rej" data-act="reject" aria-label="Reject capture from ${escape(time(o.ts))}">Reject</button></div></div>`;
   }
 
   function renderObservations() {

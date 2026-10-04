@@ -85,6 +85,7 @@ class FakeOpenAI:
 
 def _cfg(**vlm_over) -> Config:
     cfg = load_config(ROOT / "config.yaml")
+    cfg.vlm["provider"] = "anthropic"  # fake-client tests must not depend on the machine's API keys
     for k, v in vlm_over.items():
         cfg.vlm[k] = v
     return cfg
@@ -152,9 +153,24 @@ def test_vocabulary_and_prompt():
     for nonfood in ("tray", "plate", "bowl", "cup", "fork", "soda can", "water bottle"):
         assert nonfood not in vocab
     sp = vlm.build_system_prompt(cfg)
-    assert "fries ~120 g" in sp and "leftover_fraction" in sp
+    assert "leftover_fraction" in sp and "ONE SERVING means the unit listed here" in sp
+    # servings are defined in units, with the weight beside them (config.yaml quantity.serving_units)
+    assert "pizza: one slice of pizza (~140 g)" in sp and "bagel: one bagel (~100 g)" in sp
+    assert "fries: one side of fries (~120 g)" in sp and "anything else: one plated portion (~120 g)" in sp
+    assert "a whole slice of pizza" in sp and "more than one serving left is still 1" in sp
     assert vlm.build_user_text(["Fries", "rice", "fries"]) .startswith("A detector suggested: fries, rice.")
     assert "suggested" not in vlm.build_user_text(None)
+
+
+def test_serving_text_without_units_or_weights():
+    # weights only (older configs) keep the plain form; a unit without a weight is listed by itself
+    plain = {"quantity": {"full_portion_grams": {"fries": 120, "default": 100}}}
+    assert vlm.serving_text(plain) == "fries ~120 g"
+    assert "fries ~120 g" in vlm.build_system_prompt(plain)
+    mixed = {"quantity": {"full_portion_grams": {"fries": 120, "default": 100},
+                          "serving_units": {"fries": "one side", "lime": "one or two wedges", "default": "one plated portion"}}}
+    assert vlm.serving_text(mixed) == "fries: one side (~120 g), lime: one or two wedges, anything else: one plated portion (~100 g)"
+    assert vlm.serving_text({}) == "" and "one plated portion" in vlm.build_system_prompt({})
 
 
 def test_estimate_tray_request_shape_and_downscale():
@@ -307,7 +323,7 @@ def test_worker_disabled_without_key():
     saved = _pop_keys()
     try:
         obs = FakeObserver()
-        w = vlm.VlmWorker(_cfg(enabled=True), obs, dotenv=False)
+        w = vlm.VlmWorker(_cfg(enabled=True, provider="auto"), obs, dotenv=False)
         assert not w.enabled and len(obs.on_emit) == 1
         w.on_emit(_obs("a", None))
         w.close()

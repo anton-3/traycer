@@ -8,7 +8,9 @@ const COLORS = {
   mint: '#91c8a3', pink: '#d79fbd', leaf: '#729771',
 };
 // Volume ratios mirror the menu presets; they say nothing about future waste.
-const FOOD_RATIOS = { bean: 110 / 150, rice: 180 / 200, salad: 90 / 120 };
+const FOOD_RATIOS = Object.fromEntries([...document.querySelectorAll('[data-portion]')].map(item => [
+  item.dataset.portion, Number(item.dataset.proposed) / Number(item.dataset.baseline),
+]));
 const clamp = value => Math.min(1, Math.max(0, value));
 const materials = new Map();
 const geometries = new Map();

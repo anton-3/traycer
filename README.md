@@ -1,16 +1,16 @@
 # Traycer
 
-Traycer is a food waste project with a live camera website, a cafeteria agent simulation, and two fictional characters on Relay.
+Traycer is food-waste intelligence for food operations: cameras identify what gets wasted, a dashboard estimates cost and environmental impact, and recommendations help operators change what they buy, prepare, and serve. It applies to restaurants, hotels, catering, cafeterias, and institutional kitchens. The current demo uses a cafeteria as its first setting.
+
+This repository has a live camera website, an agent simulation of the cafeteria demo, and two fictional characters on Relay.
 
 ## Project parts
 
 - [Website](frontend/README.md): camera feed, tray capture and review, waste dashboard, and a simulation page. The pages are served by the vision service.
-- [Agent simulation](sim/README.md): a separate 3D cafeteria app. Node workers ask OpenAI to make individual student decisions; SpacetimeDB stores and advances the world. Shared rules are in `packages/sim-core/`.
+- [Agent simulation](sim/README.md): a separate 3D app that simulates the cafeteria demo. Node workers ask OpenAI to make individual student decisions; SpacetimeDB stores and advances the world. Shared rules are in `packages/sim-core/`.
 - [Vision service](vision/README.md): Python camera ingest, food detection, tray tracking, and optional vision-model estimates.
 - [Web simulation app](web/README.md): React and Three.js live or offline simulation dashboard. The website's simulation page can load this app in an iframe.
 - Relay characters: the fictional Gordon Ramsay chef and Lebron, a food waste consultant, defined in `characters.py` and run by `agent.py` and `call.py`.
-
-These services run separately. Camera observations and Relay tools are not connected to the simulation. Simulated behavior and estimated food mass do not measure real diners or waste.
 
 ## Setup
 

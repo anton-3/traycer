@@ -64,8 +64,17 @@
 <script>
 (function () {
   "use strict";
-  var MAX_BUFFERED = 1024 * 1024;          // skip frames when > ~1 MB is queued on the socket
+  // Keep the socket's send queue to about one frame (frames are ~60-120 KB). A deep queue (this used to be
+  // 1 MB) does not add throughput on a slow uplink; it only delays everything behind it: the frames whose
+  // arrival makes the server ACK, and the browser's pong replies to the server's keepalive pings. The server
+  // closes a socket whose pong is 20 s late, so a deep queue on congested Wi-Fi reads as a dead connection on
+  // both ends and the stream flaps. Skipping a capture instead keeps every frame that is sent fresh.
+  var MAX_BUFFERED = 64 * 1024;
   var STATS_WINDOW_MS = 2000;
+  // Reconnect only when a frame has gone unacknowledged for this long, or when a handshake hangs. Campus
+  // Wi-Fi stalls for 10-20 s at a time and TCP recovers from those on its own; reconnecting mid-stall just
+  // drops the queued frame and starts a handshake that stalls too.
+  var ACK_TIMEOUT_MS = 20000, CONNECT_TIMEOUT_MS = 8000;
 
   var $ = function (id) { return document.getElementById(id); };
   var video = $("video"), overlay = $("overlay"), msgEl = $("msg");
@@ -76,6 +85,8 @@
 
   var stream = null, facing = "environment", running = false, timer = null;
   var ws = null, wsBackoff = 500, reconnectTimer = null, serverError = null;
+  var connectStartedAt = 0;   // when the current socket's handshake began
+  var pendingSince = 0;       // when the oldest unacknowledged frame was sent on this socket (0 = none)
   var framesSent = 0, skipped = 0, sendLog = [], lastAck = null, wakeLock = null;
 
   // ---- settings persistence (best effort) --------------------------------
@@ -107,24 +118,37 @@
   }
   function connect() {
     clearTimeout(reconnectTimer);
-    if (!running) return;
+    if (!running || ws) return;
     setConn("connecting", "warn");
     var sock;
     try { sock = new WebSocket(wsUrl()); } catch (e) { scheduleReconnect(); return; }
     sock.binaryType = "arraybuffer";
     ws = sock;
-    sock.onopen = function () { wsBackoff = 500; serverError = null; setConn("connected", "ok"); };
+    lastAck = null;
+    connectStartedAt = performance.now();
+    pendingSince = 0;
+    sock.onopen = function () {
+      if (ws !== sock || !running) return;
+      serverError = null;
+      setConn("waiting for server", "warn");
+    };
     sock.onmessage = function (ev) {
-      if (typeof ev.data !== "string") return;
+      if (ws !== sock || !running || typeof ev.data !== "string") return;
       try {
         var m = JSON.parse(ev.data);
         if (m.error) { serverError = m.error; setConn("server: " + m.error, "bad"); }
-        if (typeof m.fps_in === "number") lastAck = m;
+        if (typeof m.fps_in === "number") {
+          lastAck = m;
+          pendingSince = 0;
+          wsBackoff = 500;
+          if (!serverError) setConn("connected", "ok");
+        }
       } catch (e) {}
     };
     sock.onclose = function () {
       if (ws !== sock) return;
       ws = null;
+      lastAck = null;
       scheduleReconnect();
     };
     sock.onerror = function () { /* onclose follows */ };
@@ -138,7 +162,22 @@
   function disconnect() {
     clearTimeout(reconnectTimer);
     if (ws) { var s = ws; ws = null; try { s.close(); } catch (e) {} }
+    lastAck = null;
     setConn("idle");
+  }
+  function checkConnection() {
+    if (!running || document.hidden || !ws || serverError) return;
+    var now = performance.now();
+    if (ws.readyState === WebSocket.CONNECTING) {
+      if (now - connectStartedAt < CONNECT_TIMEOUT_MS) return;
+    } else if (!pendingSince || now - pendingSince < ACK_TIMEOUT_MS) {
+      return; // nothing sent yet, or the server has not been silent for long enough
+    }
+    // A network change can leave an OPEN socket that never delivers again; only a frame we sent going
+    // unacknowledged for ACK_TIMEOUT_MS tells us that. An idle socket (camera not ready, page just resumed)
+    // produces no ACKs and must not be torn down.
+    disconnect();
+    scheduleReconnect();
   }
 
   // ---- Camera ---------------------------------------------------------------
@@ -180,7 +219,8 @@
     return new Promise(function (resolve) { canvas.toBlob(resolve, "image/jpeg", q); });
   }
   async function captureAndSend() {
-    if (!ws || ws.readyState !== WebSocket.OPEN || serverError) return;
+    if (document.hidden || !ws || ws.readyState !== WebSocket.OPEN || serverError) return;
+    var sock = ws;
     if (ws.bufferedAmount > MAX_BUFFERED) { skipped++; return; }
     var vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh) return;
@@ -194,8 +234,9 @@
     var blob = await toJpeg(parseFloat(qualSel.value));
     if (!blob) return;
     var buf = await blobToArrayBuffer(blob);
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    ws.send(buf);
+    if (!running || document.hidden || ws !== sock || sock.readyState !== WebSocket.OPEN) return;
+    sock.send(buf);
+    if (!pendingSince) pendingSince = performance.now();
     framesSent++;
     sendLog.push({ t: performance.now(), bytes: buf.byteLength });
   }
@@ -280,11 +321,17 @@
       if (cameraEnded()) await openCamera();
       else if (video.paused) await video.play();
     } catch (e) { showMsg(String(e.message || e)); }
+    // Nothing was sent while hidden, so an old unacknowledged frame says nothing about this socket now.
+    // Start the watchdog clock fresh from the next frame; a socket the OS closed in the background
+    // reports onclose on resume and reconnects through the normal path.
+    pendingSince = 0;
     if (!ws) connect();
   });
+  window.addEventListener("online", function () { checkConnection(); if (running && !ws) connect(); });
 
   loadSettings();
   setInterval(updateStats, 500);
+  setInterval(checkConnection, 1000);
   if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
     showMsg("Warning: this page is not HTTPS, so the browser will block the camera.\nUse the https:// cloudflared tunnel URL.");
   }

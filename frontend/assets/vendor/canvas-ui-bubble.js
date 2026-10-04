@@ -461,6 +461,8 @@ function createBubble(elements, options = {}) {
   let presence = 0;
   let presenceTarget = 0;
   let hasPointer = false;
+  let pointerClientX = NaN;
+  let pointerClientY = NaN;
   let pointerRectLeft = NaN;
   let pointerRectTop = NaN;
   let time = 0;
@@ -606,14 +608,32 @@ function createBubble(elements, options = {}) {
   }
   wake = start;
   start();
+  function rebasePointer(rect) {
+    // Keep the entire droplet in viewport space as its canvas scrolls. Moving
+    // only the target would drag the old trail across the hero for several frames.
+    if (Number.isFinite(pointerRectLeft) && Number.isFinite(pointerRectTop)) {
+      const dx = pointerRectLeft - rect.left;
+      const dy = pointerRectTop - rect.top;
+      targetX += dx;
+      targetY += dy;
+      headX += dx;
+      headY += dy;
+      for (let i = 0; i < MAX_TRAIL; i++) {
+        trailX[i] += dx;
+        trailY[i] += dy;
+      }
+    }
+    pointerRectLeft = rect.left;
+    pointerRectTop = rect.top;
+  }
   function onPointerMove(event) {
     if (!enabled || reducedMotion || event.pointerType === "touch") return;
+    pointerClientX = event.clientX;
+    pointerClientY = event.clientY;
     // A pointer event can arrive before the browser's scroll event. Measure
     // here rather than positioning against a rectangle from the prior scroll.
     const rect = output.getBoundingClientRect();
-    if (rect.left !== pointerRectLeft || rect.top !== pointerRectTop) hasPointer = false;
-    pointerRectLeft = rect.left;
-    pointerRectTop = rect.top;
+    rebasePointer(rect);
     targetX = event.clientX - rect.left;
     targetY = event.clientY - rect.top;
     if (!hasPointer) {
@@ -636,16 +656,32 @@ function createBubble(elements, options = {}) {
   }
   eventTarget.addEventListener("pointermove", onPointerMove, { passive: true });
   eventTarget.addEventListener("pointerleave", onPointerLeave, { passive: true });
+  function rememberPointer(event) {
+    // Keep tracking outside the hero so scrolling back can restore the lens
+    // beneath the current cursor, even without another pointermove in the hero.
+    pointerClientX = event.pointerType === "touch" ? NaN : event.clientX;
+    pointerClientY = event.pointerType === "touch" ? NaN : event.clientY;
+  }
+  function forgetPointer() {
+    pointerClientX = pointerClientY = NaN;
+    onPointerLeave();
+  }
+  window.addEventListener("pointermove", rememberPointer, { passive: true, capture: true });
+  document.addEventListener("pointerleave", forgetPointer, { passive: true });
+  window.addEventListener("blur", forgetPointer);
   function onScroll() {
-    // The canvas moves with the hero, while the pointer is in viewport space.
-    // Drop the old trail immediately; the next pointer move seeds a fresh one.
-    if (!hasPointer) {
-      if (running) suspend();
-      return;
-    }
+    if (!enabled || !visible || reducedMotion || document.hidden ||
+        !Number.isFinite(pointerClientX) || !Number.isFinite(pointerClientY)) return;
     const rect = output.getBoundingClientRect();
-    // A pointer move may already have handled this scroll before its event.
-    if (rect.left !== pointerRectLeft || rect.top !== pointerRectTop) suspend();
+    rebasePointer(rect);
+    // Hit-testing also excludes fixed navigation sitting on top of the hero.
+    // Reconcile both exit and re-entry when scrolling beneath a still cursor.
+    const hit = document.elementFromPoint(pointerClientX, pointerClientY);
+    if (hit && eventTarget.contains(hit)) {
+      onPointerMove({ clientX: pointerClientX, clientY: pointerClientY, pointerType: "mouse" });
+    } else if (hasPointer) {
+      onPointerLeave();
+    }
   }
   window.addEventListener("scroll", onScroll, { passive: true });
   function onMotionChange() {
@@ -655,6 +691,7 @@ function createBubble(elements, options = {}) {
   motionQuery.addEventListener("change", onMotionChange);
   const observer = createCanvasResizeObserver(() => {
     syncCanvasSize();
+    onScroll();
     requestPaint();
     start();
   });
@@ -662,7 +699,7 @@ function createBubble(elements, options = {}) {
   observer.observe(content);
   const intersection = new IntersectionObserver((entries) => {
     visible = entries[entries.length - 1]?.isIntersecting ?? true;
-    if (visible) start();
+    if (visible) { onScroll(); start(); }
     else suspend();
   });
   intersection.observe(output);
@@ -695,6 +732,7 @@ function createBubble(elements, options = {}) {
     setEnabled(value) {
       enabled = Boolean(value);
       if (!enabled) suspend();
+      else onScroll();
     },
     setOptions(next) {
       if (!Object.entries(next).some(
@@ -715,6 +753,9 @@ function createBubble(elements, options = {}) {
       cancelAnimationFrame(raf);
       eventTarget.removeEventListener("pointermove", onPointerMove);
       eventTarget.removeEventListener("pointerleave", onPointerLeave);
+      window.removeEventListener("pointermove", rememberPointer, true);
+      document.removeEventListener("pointerleave", forgetPointer);
+      window.removeEventListener("blur", forgetPointer);
       window.removeEventListener("scroll", onScroll);
       observer.disconnect();
       intersection.disconnect();
