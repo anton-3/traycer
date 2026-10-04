@@ -273,11 +273,13 @@ Set `TRAYCER_VLM_AUTO_REVIEW=0` to keep all review decisions manual. These backe
 configuration and code changes require a vision-service restart. Existing reviewed
 captures are preserved; historical captures are not automatically re-reviewed.
 
+The shipped `config.yaml` sets `vlm.provider: openai` and `vlm.model: gpt-4.1`, so `OPENAI_API_KEY` is the key it needs. Change those two keys, or set `TRAYCER_VLM_PROVIDER` and `TRAYCER_VLM_MODEL`, to use another provider:
+
 - `vlm.provider: anthropic` - Claude (`vlm.model`, default `claude-sonnet-5-5`), `ANTHROPIC_API_KEY`, JSON enforced with structured outputs (`output_config.format`).
 - `vlm.provider: openai` - OpenAI chat completions, `OPENAI_API_KEY`, JSON enforced with a strict `json_schema` response format. A Claude id in `vlm.model` is replaced by `gpt-4.1`; set `TRAYCER_VLM_MODEL=...` to pick another OpenAI model.
 - `vlm.provider: auto` - Anthropic if its key is set, else OpenAI, else off.
 
-Keys can live in `vision/.env` (`KEY=VALUE` lines, loaded without overriding the environment; keep it out of git). Enable with `TRAYCER_VLM_ENABLED=1` (optional `TRAYCER_VLM_PROVIDER=auto`, `TRAYCER_VLM_EFFORT=low|medium|high` for Claude, default `low`).
+Keys can live in `vision/.env` (`KEY=VALUE` lines, loaded without overriding the environment; keep it out of git). Enable with `TRAYCER_VLM_ENABLED=1` (optional `TRAYCER_VLM_PROVIDER=openai`, `TRAYCER_VLM_EFFORT=low|medium|high` for Claude, default `low`).
 
 ```bash
 uv run python scripts/vlm_still.py samples/mockup_tray_cam.jpg --crop 0.36,0.30,0.71,0.72 --hint fries,chicken,rice [--provider openai]

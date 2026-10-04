@@ -261,8 +261,8 @@ vlm:
   # Optional: one vision-model call per tray observation on the cropped snapshot.
   # Overrides YOLO's food identification and the box-area leftover estimate.
   enabled: true                 # one VLM call per tray observation; needs a key in .env
-  provider: auto                # anthropic | openai | auto (first key found)
-  model: claude-sonnet-5-5
+  provider: openai              # anthropic | openai | auto (first key found)
+  model: gpt-4.1
   max_tokens: 2048
   timeout_seconds: 20
   max_crop_side: 1024           # downscale the crop before sending
