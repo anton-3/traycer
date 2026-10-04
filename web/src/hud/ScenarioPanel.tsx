@@ -5,7 +5,6 @@ import { kg, pct } from './format'
 /** Menu switch plus full-service totals for each menu on the current seed. */
 export function ScenarioPanel() {
   const menuId = useSim((s) => s.menuId)
-  const seed = useSim((s) => s.seed)
   const comparison = useSim((s) => s.comparison)
   const { setMenu, setShowAssumptions } = useSim.getState()
 
@@ -16,10 +15,10 @@ export function ScenarioPanel() {
 
   return (
     <section className="panel panel-dark scenario">
-      <h2>Menu Scenario</h2>
+      <h2>Menu scenario</h2>
       <div className="segmented wide" role="group" aria-label="Menu">
         {MENUS.map((menu) => (
-          <button key={menu.id} className={menu.id === menuId ? 'active' : ''} onClick={() => setMenu(menu.id)} title={menu.description}>
+          <button key={menu.id} className={menu.id === menuId ? 'active' : ''} aria-pressed={menu.id === menuId} onClick={() => setMenu(menu.id)} title={menu.description}>
             {menu.name.replace(' menu', '')}
           </button>
         ))}
@@ -51,7 +50,7 @@ export function ScenarioPanel() {
           </table>
           {base && last && base !== last && (
             <p className="delta">
-              {MENUS[MENUS.length - 1].name} wastes {kg(savedKg)} less ({kg(savedCo2e)} CO2e) in this scenario.
+              {kg(savedKg)} less waste · {kg(savedCo2e)} less CO2e
             </p>
           )}
         </>
@@ -59,9 +58,8 @@ export function ScenarioPanel() {
         <p className="footnote">Running both menus...</p>
       )}
       <p className="footnote">
-        Same diners, seed {seed}. A projection, not a measured saving.{' '}
         <button className="link" onClick={() => setShowAssumptions(true)}>
-          View assumptions
+          Assumptions
         </button>
       </p>
     </section>

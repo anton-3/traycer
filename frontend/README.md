@@ -62,7 +62,7 @@ browser-based scenario. The default live-agent configuration remains unchanged.
 - `src/simulation.html` + `src/simulation.js`: simulation and recipes page
 - `src/styles.css`: shared visual styles, layout, and animations for all pages
 - `src/navigation.js` and `src/appearance.js`: workspace navigation, resource cleanup, and subtle card motion
-- `assets/fonts/`: local Manrope, Aspekta and Roboto Mono font files
+- `assets/fonts/`: self-hosted Manrope; older Aspekta and Roboto Mono files remain as unused assets
 - `assets/`: generated mascot art, the procedural 3D scene, and self-hosted dependencies
 - `scripts/build.py`: bundles each page with CSS and fonts into `dist/`, copies `assets/`
 - `tests/live-camera.cjs`, `tests/dashboard.cjs`: UI state, capture and aggregation contract checks
@@ -98,8 +98,10 @@ node frontend/tests/cafeteria-routes.mjs
 vision/.venv/bin/python frontend/tests/routes.py
 ```
 
-Aspekta, Roboto Mono, and split-button transitions carry forward from the original
-site. The cafeteria supplies the current palette and capsule character; the public
+Manrope, sentence-case labels, capsule buttons, and warm-paper surfaces now match
+the landing across all three workspaces and the embedded simulator. Measurements
+use tabular numerals without a monospace font. The build embeds only Manrope.
+The cafeteria supplies the current palette and capsule character; the public
 landing adapts the scroll pacing of `at350/mind-robotics`. Motion respects the user's
 reduced-motion preference and the landing's motion control. The full implementation
 plan is in [`docs/design-plan.md`](../docs/design-plan.md).
