@@ -10,15 +10,27 @@
     observer.apply_vlm(id, VlmEstimate)        # async VLM result -> rewrites foods
     observer.load([(obs, rev), ...])           # startup hydration (no callbacks); observer.clear() forgets all
 
-Emission rules (per tray track_id, see config.yaml `observations`):
-  stable  - the tray box center stayed within max_motion of its anchor for >= stable_seconds -> emit
+Emission rules (per anchor track_id, see config.yaml `observations`):
+  stable  - the anchor box center stayed within max_motion of its anchor for >= stable_seconds
+            (plate_stable_seconds for plates/bowls) -> emit
   exit    - track not seen for track_timeout_seconds, never emitted, seen >= emit_on_exit_min_frames
             -> emit from the last frame where it was seen
   once    - a track_id is emitted at most once. A new track id that appears where an emitted
-            (or pending) tray was last seen within track_timeout_seconds (IoU >= relink_iou) is
-            treated as a ByteTrack id switch and inherits that tray's state.
-Tray boxes smaller than min_tray_area (e.g. a sliver of a tray at the frame edge) are ignored.
-Plates/bowls without any tray never auto-emit (avoids double counting); use capture_now().
+            (or pending) anchor of the same kind was last seen within track_timeout_seconds
+            (IoU >= relink_iou) is treated as a ByteTrack id switch and inherits that anchor's state.
+            An emitted id that expired and comes back (ByteTrack re-activates lost tracks for longer than
+            track_timeout_seconds) is remembered for DONE_MEMORY_S and never counted again.
+  exit frames use the sharpest crop the track produced (variance of the Laplacian), not the last frame,
+            because an anchor that leaves the view is usually moving and the last frame is motion-blurred.
+Anchors are trays and, with `emit_plates`, plates/bowls that are not on a tray:
+  covered - a plate/bowl whose center lies inside any tray box (even a sliver too small to anchor) or
+            inside a clearly larger plate/bowl is covered: the outer container is the observation and the
+            covered one never emits. Covered is sticky for the life of the track, so a tray detection that
+            flickers cannot let its plates slip through.
+  absorb  - if a plate was emitted on its own and a tray later emits with that plate inside it, the plate's
+            still-pending observation is rejected (superseded) so the dish is counted once.
+Anchor boxes smaller than min_tray_area / min_plate_area (e.g. a sliver at the frame edge) never anchor.
+capture_now() counts every dish in the captured region once and stops their auto-emission.
 """
 from __future__ import annotations
 
@@ -47,6 +59,11 @@ log = logging.getLogger(__name__)
 BASE_TABLEWARE = frozenset({"cup", "fork"})
 STATUSES: frozenset[str] = frozenset({"pending", "accepted", "rejected"})
 EVENT_LOG_LEN = 2000
+# How long an emitted track id stays remembered after its track expired. ByteTrack keeps lost tracks for
+# `track_buffer` frames and re-activates the same id, which can outlive track_timeout_seconds; without this
+# memory the re-activated id would look new and the same tray would be counted twice.
+DONE_MEMORY_S = 60.0
+SHARPNESS_SIDE = 256  # crops are downscaled to this before measuring sharpness
 
 
 def _get(node: Any, key: str, default: Any = None) -> Any:
@@ -65,6 +82,25 @@ def _iou(a: list[float], b: list[float]) -> float:
     return inter / union if union > 0 else 0.0
 
 
+def _sharpness(frame: np.ndarray, bbox: list[float]) -> float:
+    """Variance of the Laplacian of the (downscaled, gray) crop: motion blur drives it toward 0."""
+    try:
+        h, w = frame.shape[:2]
+        x1, y1 = int(max(0.0, bbox[0]) * w), int(max(0.0, bbox[1]) * h)
+        x2, y2 = int(min(1.0, bbox[2]) * w), int(min(1.0, bbox[3]) * h)
+        if x2 - x1 < 2 or y2 - y1 < 2:
+            return 0.0
+        crop = frame[y1:y2, x1:x2]
+        scale = SHARPNESS_SIDE / max(crop.shape[0], crop.shape[1])
+        if scale < 1.0:
+            crop = cv2.resize(crop, (max(2, int(crop.shape[1] * scale)), max(2, int(crop.shape[0] * scale))),
+                              interpolation=cv2.INTER_AREA)
+        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+        return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    except Exception:
+        return 0.0
+
+
 @dataclass
 class _TrayTrack:
     track_id: int
@@ -73,11 +109,18 @@ class _TrayTrack:
     anchor: tuple[float, float]          # center when the current still period began
     still_since: float
     bbox: list[float]
+    kind: str = "tray"                   # display class of the anchor: tray | plate | bowl
+    covered: bool = False                # plate/bowl seen inside a tray (or larger dish): sticky, never emits
     frames_seen: int = 0
     emitted: bool = False
-    obs: FrameObservation | None = None  # last frame where this tray was seen
+    obs_id: str | None = None            # observation emitted from this track (plates: absorbed by a later tray)
+    obs: FrameObservation | None = None  # last frame where this anchor was seen
     frame: np.ndarray | None = None
     det: Detection | None = None
+    best_sharp: float = -1.0             # sharpest crop seen while unemitted: exit emission uses that frame
+    best_obs: FrameObservation | None = None
+    best_frame: np.ndarray | None = None
+    best_det: Detection | None = None
     aliases: list[int] = field(default_factory=list)
 
 
@@ -93,6 +136,10 @@ class TrayObserver:
         self.track_timeout = float(_get(ocfg, "track_timeout_seconds", 3.0))
         self.relink_iou = float(_get(ocfg, "relink_iou", 0.5))
         self.min_tray_area = float(_get(ocfg, "min_tray_area", 0.0))
+        # Plates/bowls off a tray anchor observations too (one per dish); see the module docstring.
+        self.emit_plates = bool(_get(ocfg, "emit_plates", True))
+        self.plate_stable_seconds = float(_get(ocfg, "plate_stable_seconds", self.stable_seconds))
+        self.min_plate_area = float(_get(ocfg, "min_plate_area", self.min_tray_area))
         self.keep = max(1, int(_get(ocfg, "keep", 200)))
         self.snapshot_pad = float(_get(ocfg, "snapshot_pad", 0.03))
         snap = Path(str(_get(ocfg, "snapshot_dir", "snapshots"))).expanduser()
@@ -110,6 +157,7 @@ class TrayObserver:
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._tracks: dict[int, _TrayTrack] = {}
+        self._done: dict[int, tuple[str, float]] = {}  # emitted track ids (and aliases) -> (kind, expired at)
         self._items: deque[TrayObservation] = deque()
         self._by_id: dict[str, TrayObservation] = {}
         self._rev: dict[str, int] = {}
@@ -130,6 +178,10 @@ class TrayObserver:
     def is_container(self, d: Detection) -> bool:
         return self.display(d.cls) in CONTAINER_CLASSES
 
+    def is_dish(self, d: Detection) -> bool:
+        """A plate or bowl (a container that is not a tray)."""
+        return self.is_container(d) and not self.is_tray(d)
+
     def is_food(self, d: Detection) -> bool:
         disp = self.display(d.cls)
         return disp not in CONTAINER_CLASSES and d.cls not in self.tableware and disp not in self.tableware
@@ -146,45 +198,109 @@ class TrayObserver:
                 log.exception("TrayObserver.update failed (%d errors so far)", self.update_errors)
 
     def _update(self, obs: FrameObservation, frame: np.ndarray, now: float) -> None:
-        to_emit: list[tuple[FrameObservation, np.ndarray, Detection, str]] = []
+        to_emit: list[tuple[_TrayTrack, FrameObservation, np.ndarray, Detection, str]] = []
+        absorbed: list[str] = []
         with self._lock:
             self._latest = (obs, frame)
-            trays = [d for d in obs.detections if self.is_tray(d) and d.track_id is not None
-                     and quantity.box_area(d.bbox) >= self.min_tray_area]
-            present = {d.track_id for d in trays}
-            for d in trays:
+            tracked = [d for d in obs.detections if d.track_id is not None]
+            tray_boxes = [d.bbox for d in tracked if self.is_tray(d)]  # any size: a sliver still covers
+            anchors = [(d, "tray") for d in tracked
+                       if self.is_tray(d) and quantity.box_area(d.bbox) >= self.min_tray_area]
+            if self.emit_plates:
+                anchors += [(d, self.display(d.cls)) for d in tracked
+                            if self.is_dish(d) and quantity.box_area(d.bbox) >= self.min_plate_area]
+            present = {int(d.track_id) for d, _ in anchors}  # type: ignore[arg-type]
+            for d, kind in anchors:
                 tid = int(d.track_id)  # type: ignore[arg-type]
                 c = quantity.center(d.bbox)
                 st = self._tracks.get(tid)
                 if st is None:
-                    st = self._relink(d, present, now) or _TrayTrack(
-                        track_id=tid, first_seen=now, last_seen=now, anchor=c, still_since=now, bbox=list(d.bbox))
+                    done = self._done.pop(tid, None)
+                    if done is not None and now - done[1] < DONE_MEMORY_S and (done[0] == "tray") == (kind == "tray"):
+                        # ByteTrack re-activated an id that was already counted (its buffer outlives track_timeout)
+                        st = _TrayTrack(track_id=tid, first_seen=now, last_seen=now, anchor=c, still_since=now,
+                                        bbox=list(d.bbox), kind=kind, emitted=True)
+                        log.info("%s track %s came back after being counted: not emitted again", kind, tid)
+                    else:
+                        st = self._relink(d, kind, present, now) or _TrayTrack(
+                            track_id=tid, first_seen=now, last_seen=now, anchor=c, still_since=now,
+                            bbox=list(d.bbox), kind=kind)
                     self._tracks[tid] = st
+                if kind != "tray" and not st.covered and self._covered(d, tray_boxes, tracked):
+                    st.covered = True
+                    log.info("%s track %s sits in a tray or larger dish: covered, will not emit", kind, tid)
                 if max(abs(c[0] - st.anchor[0]), abs(c[1] - st.anchor[1])) > self.max_motion:
                     st.anchor, st.still_since = c, now
                 st.last_seen, st.bbox, st.frames_seen = now, list(d.bbox), st.frames_seen + 1
                 st.obs, st.frame, st.det = obs, frame, d
-                if not st.emitted and now - st.still_since >= self.stable_seconds:
+                if not st.emitted and not st.covered:
+                    sharp = _sharpness(frame, d.bbox)
+                    if sharp >= st.best_sharp:  # ties go to the newer frame
+                        st.best_sharp, st.best_obs, st.best_frame, st.best_det = sharp, obs, frame, d
+                stable_s = self.stable_seconds if kind == "tray" else self.plate_stable_seconds
+                if not st.emitted and not st.covered and now - st.still_since >= stable_s:
                     st.emitted = True
-                    to_emit.append((obs, frame, d, "stable"))
-            for tid, st in list(self._tracks.items()):
-                if tid in present or now - st.last_seen < self.track_timeout:
+                    to_emit.append((st, obs, frame, d, "stable"))
+            expired = [tid for tid, st in self._tracks.items()
+                       if tid not in present and now - st.last_seen >= self.track_timeout]
+            for tid in expired:
+                st = self._tracks[tid]
+                if not st.emitted and not st.covered and st.frames_seen >= self.exit_min_frames and st.obs is not None:
+                    st.emitted = True
+                    # the anchor left (or was lost) moving: use the sharpest frame it gave us, not the last one
+                    if st.best_obs is not None:
+                        to_emit.append((st, st.best_obs, st.best_frame, st.best_det, "exit"))  # type: ignore[arg-type]
+                    else:
+                        to_emit.append((st, st.obs, st.frame, st.det, "exit"))  # type: ignore[arg-type]
+            # A tray that emits absorbs dishes counted on their own earlier and now sitting inside it
+            # (plate observed alone, then placed on a tray; or the tray was detected late).
+            for st, _, _, det, _ in to_emit:
+                if st.kind != "tray":
                     continue
-                if not st.emitted and st.frames_seen >= self.exit_min_frames and st.obs is not None:
-                    st.emitted = True
-                    to_emit.append((st.obs, st.frame, st.det, "exit"))  # type: ignore[arg-type]
-                del self._tracks[tid]
-        for f_obs, f_frame, det, why in to_emit:
-            o = self._build(f_obs, f_frame, det, trigger="auto")
-            log.info("tray observation %s (%s): tray track %s, %d foods: %s", o.id, why, det.track_id,
+                for other in self._tracks.values():
+                    if (other.kind != "tray" and other.obs_id
+                            and now - other.last_seen < self.track_timeout
+                            and quantity.contains_point(det.bbox, quantity.center(other.bbox))):
+                        absorbed.append(other.obs_id)
+                        other.obs_id = None
+            for tid in expired:
+                st = self._tracks.pop(tid)
+                if st.emitted:
+                    for alias in (tid, *st.aliases):
+                        self._done[alias] = (st.kind, now)
+            if self._done:
+                self._done = {k: v for k, v in self._done.items() if now - v[1] < DONE_MEMORY_S}
+        for st, f_obs, f_frame, det, why in to_emit:
+            o = self._build(f_obs, f_frame, det, trigger="auto", anchor=st.kind)
+            st.obs_id = o.id
+            log.info("%s observation %s (%s): %s track %s, %d foods: %s", st.kind, o.id, why, st.kind, det.track_id,
                      len(o.foods), ", ".join(f.display for f in o.foods) or "-")
             self._add(o)
+        for oid in absorbed:
+            if self._status_of(oid) == "pending":  # a staff decision (accepted/rejected) stands
+                log.info("observation %s absorbed by the tray it now sits on: rejected (superseded)", oid)
+                self.set_status(oid, "rejected")
 
-    def _relink(self, d: Detection, present: set[int | None], now: float) -> _TrayTrack | None:
-        """ByteTrack id switch: a new id where a recently-seen, now-absent tray was. Caller holds the lock."""
+    def _covered(self, d: Detection, tray_boxes: list[list[float]], tracked: list[Detection]) -> bool:
+        """A dish whose center is inside any tray box, or inside a clearly larger dish (bowl on a plate)."""
+        c = quantity.center(d.bbox)
+        if any(quantity.contains_point(b, c) for b in tray_boxes):
+            return True
+        area = quantity.box_area(d.bbox)
+        return any(o.track_id != d.track_id and self.is_dish(o) and quantity.box_area(o.bbox) > 1.5 * area
+                   and quantity.contains_point(o.bbox, c) for o in tracked)
+
+    def _status_of(self, oid: str) -> str | None:
+        with self._lock:
+            o = self._by_id.get(oid)
+            return o.status if o is not None else None
+
+    def _relink(self, d: Detection, kind: str, present: set[int], now: float) -> _TrayTrack | None:
+        """ByteTrack id switch: a new id where a recently-seen, now-absent anchor of the same kind
+        (tray, or any dish) was. Caller holds the lock."""
         best, best_iou = None, self.relink_iou
         for tid, st in self._tracks.items():
-            if tid in present or now - st.last_seen >= self.track_timeout:
+            if tid in present or now - st.last_seen >= self.track_timeout or (st.kind == "tray") != (kind == "tray"):
                 continue
             iou = _iou(st.bbox, d.bbox)
             if iou >= best_iou:
@@ -192,7 +308,7 @@ class TrayObserver:
         if best is None:
             return None
         st = self._tracks.pop(best)
-        log.info("tray track %s relinked to %s (IoU %.2f, emitted=%s)", best, d.track_id, best_iou, st.emitted)
+        log.info("%s track %s relinked to %s (IoU %.2f, emitted=%s)", st.kind, best, d.track_id, best_iou, st.emitted)
         st.aliases.append(st.track_id)
         st.track_id = int(d.track_id)  # type: ignore[arg-type]
         return st
@@ -201,7 +317,9 @@ class TrayObserver:
 
     def capture_now(self, obs: FrameObservation | None = None, frame: np.ndarray | None = None,
                     trigger: str = "manual") -> TrayObservation | None:
-        """One observation for the largest tray in the frame (whole frame if no tray).
+        """One observation for the largest tray in the frame; with no tray, the single plate/bowl in view;
+        otherwise the whole frame. Every tray/dish track inside the captured region counts as emitted, so a
+        manual capture is never followed by an automatic one of the same dish.
         Defaults to the latest frame seen by update(); None if there is none yet."""
         with self._lock:
             if obs is None or frame is None:
@@ -209,20 +327,30 @@ class TrayObserver:
                     return None
                 obs, frame = self._latest
             trays = [d for d in obs.detections if self.is_tray(d)]
-            tray = max(trays, key=lambda d: quantity.box_area(d.bbox)) if trays else None
-            if tray is not None and tray.track_id is not None:
-                st = self._tracks.get(int(tray.track_id))
-                if st is not None:
-                    st.emitted = True
-        o = self._build(obs, frame, tray, trigger=trigger)  # type: ignore[arg-type]
-        log.info("tray observation %s (%s): tray track %s, %d foods", o.id, trigger,
-                 tray.track_id if tray else None, len(o.foods))
+            anchor_det = max(trays, key=lambda d: quantity.box_area(d.bbox)) if trays else None
+            kind = "tray" if anchor_det is not None else "frame"
+            if anchor_det is None and self.emit_plates:
+                dishes = [d for d in obs.detections if self.is_dish(d)]
+                if len(dishes) == 1:
+                    anchor_det, kind = dishes[0], self.display(dishes[0].cls)
+            region = list(anchor_det.bbox) if anchor_det is not None else [0.0, 0.0, 1.0, 1.0]
+            for d in obs.detections:
+                if d.track_id is None or not self.is_container(d):
+                    continue
+                if d is anchor_det or quantity.contains_point(region, quantity.center(d.bbox)):
+                    st = self._tracks.get(int(d.track_id))
+                    if st is not None:
+                        st.emitted = True
+        o = self._build(obs, frame, anchor_det, trigger=trigger, anchor=kind)  # type: ignore[arg-type]
+        log.info("%s observation %s (%s): track %s, %d foods", kind, o.id, trigger,
+                 anchor_det.track_id if anchor_det else None, len(o.foods))
         self._add(o)
         return o.model_copy(deep=True)
 
     # -- building ----------------------------------------------------------
 
-    def _build(self, obs: FrameObservation, frame: np.ndarray, tray: Detection | None, trigger: str) -> TrayObservation:
+    def _build(self, obs: FrameObservation, frame: np.ndarray, tray: Detection | None, trigger: str,
+               anchor: str = "tray") -> TrayObservation:
         bbox = list(tray.bbox) if tray is not None else [0.0, 0.0, 1.0, 1.0]
         containers = [d for d in obs.detections if self.is_container(d)]
         foods = [
@@ -240,6 +368,7 @@ class TrayObserver:
             bbox=bbox,
             foods=foods,
             trigger=trigger,  # type: ignore[arg-type]
+            anchor=anchor if tray is not None else "frame",  # type: ignore[arg-type]
             status="pending",
         )
         o.snapshot_path = self._save_snapshot(oid, frame, bbox)
@@ -452,7 +581,7 @@ class TrayObserver:
                     grams = quantity.mass_for(frac, key, self.cfg)
                 out.append(FoodItem(
                     cls=name, display=name, conf=float(item.confidence), track_id=None, bbox=list(o.bbox),
-                    area_frac=tray_area, container_cls="tray" if o.bbox != [0.0, 0.0, 1.0, 1.0] else None,
+                    area_frac=tray_area, container_cls=o.anchor if o.anchor != "frame" else None,
                     container_area_ratio=None, leftover_frac=round(frac, 3),
                     leftover_level=quantity.level_for(frac, self.cfg), est_mass_g=round(float(grams), 1),
                     method="vlm",

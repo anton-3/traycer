@@ -120,22 +120,51 @@ def _portion_table(cfg: Mapping[str, Any] | None) -> dict[str, float]:
     return {str(k): float(v) for k, v in grams.items() if k != "default"}
 
 
+def _serving_units(cfg: Mapping[str, Any] | None) -> dict[str, str]:
+    """Display name -> what one serving is, in units ("one slice of pizza"); see config.yaml quantity.serving_units."""
+    units = _section(_section(cfg, "quantity"), "serving_units")
+    return {str(k): str(v).strip() for k, v in units.items() if str(v).strip()}
+
+
+def serving_text(cfg: Mapping[str, Any] | None) -> str:
+    """'pizza: one slice of pizza (~140 g), bagel: one bagel (~100 g), ...' for the prompt.
+    Foods with a weight but no unit read 'fries ~120 g'; a unit without a weight reads 'lime: one or two lime wedges'."""
+    portions, units = _portion_table(cfg), _serving_units(cfg)
+    parts: list[str] = []
+    for food in dict.fromkeys([*portions, *(u for u in units if u != "default")]):
+        grams, unit = portions.get(food), units.get(food)
+        if unit and grams is not None:
+            parts.append(f"{food}: {unit} (~{grams:g} g)")
+        elif unit:
+            parts.append(f"{food}: {unit}")
+        else:
+            parts.append(f"{food} ~{grams:g} g")
+    if units.get("default"):
+        default_g = _section(_section(cfg, "quantity"), "full_portion_grams").get("default")
+        parts.append(f"anything else: {units['default']}" + (f" (~{float(default_g):g} g)" if default_g is not None else ""))
+    return ", ".join(parts)
+
+
 def build_system_prompt(cfg: Mapping[str, Any] | None) -> str:
     vocab = food_vocabulary(cfg)
-    portions = _portion_table(cfg)
-    portion_txt = ", ".join(f"{k} ~{v:g} g" for k, v in portions.items())
+    servings = serving_text(cfg)
     return (
         "You estimate cafeteria food waste from photos. Each image is a roughly top-down photo "
         "of one cafeteria tray AFTER the meal, cropped from a fixed overhead camera. Your output "
         "feeds a food-waste dashboard, so be calibrated rather than optimistic.\n\n"
+        "ONE SERVING means the unit listed here, not what a person might take in a meal: "
+        f"{servings or 'one plated portion'}.\n\n"
         "For each distinct food item still visible on the tray (including on plates or in bowls):\n"
         "- name: short lowercase name. Prefer one of these vocabulary names when it fits: "
         f"{', '.join(vocab) if vocab else '(none)'}. Use another short name when none fits.\n"
-        "- leftover_fraction: fraction of a typical single serving still on the tray, 0 to 1 "
-        "(0 = eaten or empty, 1 = untouched). Inedible remains such as bones, wrappers, peels, "
+        "- leftover_fraction: fraction of ONE serving (the unit above) still on the tray, 0 to 1. "
+        "An untouched serving is 1 (a whole slice of pizza, a whole bagel, a full scoop of rice); "
+        "half of it left is 0.5; a bite missing from a slice is about 0.8; more than one serving left "
+        "is still 1. 0 = eaten or empty. Inedible remains such as bones, wrappers, peels, "
         "or crumbs alone count as near 0 for the food they came from; mention them in notes.\n"
         "- est_mass_g: estimated grams of that food remaining, or null if you cannot reasonably "
-        f"guess. Typical full single servings for reference: {portion_txt or 'n/a'}.\n"
+        "guess. Keep it consistent with leftover_fraction times the serving weight above unless "
+        "you can see that this portion was clearly larger or smaller than a typical serving.\n"
         "- confidence: 0 to 1, how sure you are about the name and the amount together.\n"
         "- notes: a few words (for example 'half eaten', 'only bones left'), or null.\n\n"
         "Ignore the tray itself, empty plates and bowls, cups, cans, bottles, cutlery, napkins, "

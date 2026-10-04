@@ -60,10 +60,11 @@ See `traycer_vision/schema.py`. Boxes are normalized `[x1, y1, x2, y2]`. Downstr
 
 - **stable**: a tray track whose box center stays within `max_motion` (fraction of frame) for `stable_seconds` is emitted once.
 - **exit**: a tray track that disappears for `track_timeout_seconds` without ever becoming stable is emitted from its last frame, if it was seen for at least `emit_on_exit_min_frames` frames.
-- **once per tray**: a track id is emitted at most once. A new track id appearing where a recently lost tray was (IoU >= `relink_iou`) counts as a tracker id switch, not a new tray. Tray boxes smaller than `min_tray_area` (partial trays at the frame edge) are ignored.
-- Plates/bowls with no tray never auto-emit (avoids double counting). Use **Capture tray** (`POST /capture`): it captures the largest tray in the current frame, or the whole frame if there is none.
+- **once per tray**: a track id is emitted at most once. A new track id appearing where a recently lost tray was (IoU >= `relink_iou`) counts as a tracker id switch, not a new tray. An emitted id the tracker brings back after the observer forgot it (ByteTrack's `track_buffer` outlives `track_timeout_seconds`) is remembered for a minute and not counted again. Tray boxes smaller than `min_tray_area` (partial trays at the frame edge) are ignored. Exit observations use the sharpest frame the track produced, since the last frame of something leaving the view is usually motion-blurred.
+- **plates and bowls off a tray** (`emit_plates: true`) are anchors too, one observation per dish, after `plate_stable_seconds` (a little longer than trays so a slow tray detection can still claim them). A dish whose center sits inside any tray box, even a sliver too small to anchor, or inside a clearly larger dish (a bowl on a plate) is *covered*: the outer container is the observation and the covered dish never emits. Covered is sticky for the life of the track, so a tray detection that flickers cannot let its plates through. If a plate was counted on its own and a tray then emits with that plate inside it, the plate's still-pending observation is rejected (superseded) so the dish is counted once; an accepted one is left alone. `TrayObservation.anchor` says what each observation is anchored on (`tray`, `plate`, `bowl`, or `frame`).
+- **Capture tray** (`POST /capture`) captures the largest tray in the current frame, else the single plate/bowl in view, else the whole frame, and marks every dish in that region as counted so no automatic observation follows for it.
 
-Each observation lists the foods whose box center lies inside the tray box (cups, forks and `detector.always_keep` drinks are excluded), saves a JPEG crop to `snapshots/<id>.jpg`, and starts as `pending`. If `vlm.enabled` and `traycer_vision/vlm.py` loads, a VLM estimate is attached asynchronously and rewrites `foods` (`method: "vlm"`).
+Each observation lists the foods whose box center lies inside the anchor box (cups, forks and `detector.always_keep` drinks are excluded), saves a JPEG crop to `snapshots/<id>.jpg`, and starts as `pending`. If `vlm.enabled` and `traycer_vision/vlm.py` loads, a VLM estimate is attached asynchronously and rewrites `foods` (`method: "vlm"`).
 
 `FoodItem` fields: `cls` (raw prompt), `display` (short label), `conf`, `track_id`, `bbox` (normalized), `area_frac`, `container_cls` (smallest plate/bowl containing the food center, else tray), `container_area_ratio` (food box area / container box area), `leftover_frac` (`min(1, ratio / quantity.full_ratio)`), `leftover_level` (`none`/`some`/`most`/`full` per `quantity.levels`), `est_mass_g`, `method` (`box-area` | `vlm`).
 
@@ -122,6 +123,8 @@ uv run python scripts/detect_still.py samples/mockup_tray_cam.jpg --out samples/
 ```
 
 ## VLM estimate (optional)
+
+The prompt defines **one serving in units** per food (`quantity.serving_units`: "one slice of pizza", "one bagel", "one scoop of rice", ...) next to its weight from `quantity.full_portion_grams`, and asks for `leftover_fraction` against that unit (a whole untouched slice = 1.0, half a slice = 0.5) with `est_mass_g` consistent with it. Without that, the model picked its own idea of a serving: a partially eaten slice came back as 0.12 of a serving and 17 g.
 
 Once per tray observation, `traycer_vision/vlm.py` sends the cropped snapshot (longer side downscaled to `vlm.max_crop_side`) to a vision model with the YOLO food guesses as hints, and gets back `{items: [{name, leftover_fraction, est_mass_g, confidence, notes}], summary}` as a `VlmEstimate` on the observation (`obs.vlm`). Failures show up as `vlm.error` and never block the pipeline.
 
