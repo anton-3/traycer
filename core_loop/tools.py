@@ -1,10 +1,13 @@
 """One dispatcher for text Responses and Pipecat video calls."""
 import asyncio
 import json
+import logging
 import re
 import subprocess
 from .records import Store, RUNTIME, ROOT, BASELINE, evidence
 from .cloud import camera_snapshot, query
+
+LOG = logging.getLogger('traycer.tools')
 
 RULES = '''Use tools for ALL camera, simulation, recipe and numeric claims. Read demo_handoff to retrieve the selected immutable recommendation and its exactly linked completed test; state results using its headline figures as given. Never inherit an older result for a new menu. Tool failures mean data is unavailable: do not invent numbers. A completed test is distinct from the live preview. The test comparison's baseline, repeat and candidate figures are whole-menu leftover grams per tray, not one food's; a single food's figures are in each run's completedReturns. Preparation and provenance questions must be answered accurately from saved timestamps/source metadata. Reuse concerns unserved kitchen ingredients, never returned plate food. Conversation never starts preparation or a measured test. Two actions are allowed. what_if_serving gives an instant scripted estimate for a different serving size: always call it a quick estimate, never a tested result, and quote only the figures it returns. serve_candidate_menu starts the already prepared live preview of the saved menu: call it only when the person asks to serve, start or run the menu, and say the students are now being served.'''
 
@@ -108,10 +111,15 @@ class Dispatcher:
     def response_tools(self):
         return [dict(type='function',name=name,description=description,parameters=dict(type='object',properties=properties,required=list(properties),additionalProperties=False)) for name,description,properties in self.definitions()]
     async def dispatch(self, name, args):
+        # Neither the call log nor the text log showed which tool a character used or why it
+        # failed, so "Gordon did not serve the menu" could not be read from agent.log.
         try:
             if name not in {d[0] for d in self.definitions()}: raise ValueError('Tool not permitted for this role')
-            return await asyncio.to_thread(self._dispatch, name, args)
+            result = await asyncio.to_thread(self._dispatch, name, args)
+            LOG.info('Tool %s role=%s ok', name, self.role)
+            return result
         except Exception as e:
+            LOG.warning('Tool %s role=%s failed: %s', name, self.role, str(e)[:300])
             return dict(error=str(e), instruction='Say the requested data is unavailable; do not invent figures.')
     def _dispatch(self, name, args):
         if name == 'demo_handoff':

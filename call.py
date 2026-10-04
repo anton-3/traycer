@@ -297,7 +297,8 @@ class CallMonitor:
         call.on('error', lambda error: LOG.warning(
             'Call %s transport error=%s code=%s', call_id, type(error).__name__, getattr(error, 'code', None)))
         call.on('ended', lambda frame: LOG.info('Call %s room ended reason=%s', call_id, frame.get('reason')))
-        call.on('close', lambda event: LOG.info('Call %s room socket closed code=%s', call_id, getattr(event, 'code', None)))
+        call.on('close', lambda event: LOG.info('Call %s room socket closed code=%s reason=%r', call_id,
+                                                getattr(event, 'code', None), getattr(event, 'reason', None)))
 
     def snapshot(self, call, final=False):
         LOG.info('Call %s media%s: %s; agent audio subscribed=%s; camera %s',
