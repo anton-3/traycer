@@ -45,6 +45,80 @@ node frontend/tests/phone-camera.cjs  # from the repository root
 
 Same Wi-Fi only: open `http://<laptop-lan-ip>:8000/camera` instead (HTTP getUserMedia is blocked on non-localhost origins by most phone browsers, so the tunnel is the reliable path).
 
+## Android over USB (Wi-Fi fallback)
+
+Use a USB-C **data** cable between the Android phone and this Mac. The phone's
+browser sends the same JPEG frames through an ADB USB connection to the existing
+vision service. No phone webcam app, Wi-Fi, cellular service, tunnel, or service
+restart is needed to switch from the network camera to USB.
+
+Prepare once, while Internet is available:
+
+1. Install Android SDK Platform Tools on the Mac: `brew install --cask android-platform-tools`.
+2. On the phone, enable Developer options (tap **Build number** seven times in
+   Settings → About phone; some phones put it under Software information), then
+   turn on **USB debugging**. Connect the cable, unlock the phone, and accept
+   **Allow USB debugging?** for this computer.
+3. Have Chrome installed on the phone and the normal vision service running on
+   the Mac with `source.kind: push` (the default).
+
+From the repository root, run:
+
+```sh
+python3 vision/scripts/connect_usb.py
+```
+
+The helper checks the USB device and local service, creates and verifies
+`adb -d reverse tcp:8000 tcp:8000`, and opens Chrome on the phone at
+`http://localhost:8000/camera?transport=usb`. Stop the old network camera tab,
+tap **Start camera** on the new page, and allow camera access. Watch on the Mac at
+**http://localhost:8000/live**, using the local address instead of the tunnel.
+The phone page displays **USB · localhost** to identify the setup URL; a green
+**connected** status means frames are being acknowledged by the server.
+
+The helper always selects a USB device, even when wireless ADB or an emulator is
+available. The browser uses `ws://localhost:8000/ws/push`; it never falls back to
+the public tunnel. `localhost` allows camera access without setting up an HTTPS
+certificate. See [Chrome's USB port-forwarding guide](https://developer.chrome.com/docs/devtools/remote-debugging/local-server),
+[Android's ADB reference](https://android.googlesource.com/platform/packages/modules/adb/+/HEAD/docs/user/adb.1.md),
+and [camera secure-context requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia#privacy_and_security).
+
+Keep the phone's camera page visible and the cable connected. After unplugging,
+reconnecting, or restarting the phone, rerun the command to restore the forwarding
+rule; the open camera page will retry its socket. If no phone appears, check USB
+debugging, its authorization prompt, and the cable; try **File transfer** in the
+phone's USB preferences. Connect only one Android USB device at a time.
+
+Options:
+
+```sh
+python3 vision/scripts/connect_usb.py --port 8010              # a different local service/proxy port
+python3 vision/scripts/connect_usb.py --phone-port 9000        # phone port 8000 already used
+python3 vision/scripts/connect_usb.py --no-open                # print the URL; open Chrome yourself
+python3 vision/scripts/connect_usb.py --disconnect             # remove only this forwarding rule
+```
+
+For a custom mapping, pass the same port flags when disconnecting. Existing
+unrelated forwarding rules are preserved. The helper also finds ADB under
+`ANDROID_HOME`, `ANDROID_SDK_ROOT`, or the usual Android Studio SDK folders; use
+`--adb /path/to/adb` if needed.
+
+**Rehearse before the demo:** connect and start the camera, turn off Wi-Fi and
+mobile data on the phone, and confirm that the local `/live` feed and **Capture
+tray** still work. Unplug the cable, confirm the disconnected state, reconnect,
+rerun the helper, and confirm recovery. Camera streaming, cached local YOLO
+detection, and local capture review work without Internet. Gemini estimates,
+Gemini summaries, and the cloud dashboard still need Internet; captures are
+journaled locally for later cloud sync. This fallback does not make those cloud
+features available offline.
+
+Automated checks (no phone, no live captures):
+
+```sh
+python3 vision/scripts/test_connect_usb.py
+node frontend/tests/phone-camera.cjs
+```
+
 ## Other sources
 
 Set `source.kind` in `config.yaml` or override with env vars:
