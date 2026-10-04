@@ -1,6 +1,7 @@
 import { foodById } from '../config/foods'
 import type { Layout, Rect, Vec2 } from '../config/layout'
 import type { Menu } from '../config/menus'
+import { stanchionFootprint } from '../../../packages/sim-core/src/layout'
 
 export interface Seat {
   id: number
@@ -99,7 +100,7 @@ export function buildWorld(layout: Layout, menu: Menu): World {
   const obstacles: Rect[] = [
     layout.counter,
     ws,
-    { minX: st.x - 0.1, maxX: st.x + 0.1, minZ: st.minZ, maxZ: st.maxZ },
+    stanchionFootprint(st),
     ...layout.tables.map((t) => ({
       minX: t.x - t.width / 2,
       maxX: t.x + t.width / 2,

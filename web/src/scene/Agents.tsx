@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { RemoteSimulationSource } from '../data/remote'
 import { useMemo, useRef } from 'react'
@@ -135,6 +135,10 @@ export function Agents() {
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
+    // Raycasting caches these bounds, including when no agents have arrived yet.
+    // Keep them current as instances spawn, move, and leave so hover/clicks hit.
+    bodies.current!.computeBoundingSphere()
+    heads.current!.computeBoundingSphere()
     trays.current!.count = trayCount
     trays.current!.instanceMatrix.needsUpdate = true
     foods.current!.count = foodCount
@@ -143,13 +147,20 @@ export function Agents() {
   })
 
   const selectStudent = useSim(s => s.selectStudent)
+  const onPointerOver = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation()
+    document.body.style.cursor = 'pointer'
+  }
+  const onPointerOut = () => {
+    document.body.style.cursor = 'auto'
+  }
   return (
     <group>
       <SpeechBubbles />
-      <instancedMesh onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={bodies} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
+      <instancedMesh onPointerOver={onPointerOver} onPointerOut={onPointerOut} onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={bodies} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
         <capsuleGeometry args={[0.26, 0.42, 6, 14]} />
       </instancedMesh>
-      <instancedMesh onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={heads} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
+      <instancedMesh onPointerOver={onPointerOver} onPointerOut={onPointerOut} onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={heads} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
         <sphereGeometry args={[0.25, 18, 14]} />
       </instancedMesh>
       <instancedMesh ref={halos} args={[haloGeometry, undefined, MAX_AGENTS]} frustumCulled={false}>
@@ -173,6 +184,13 @@ function SpeechBubbles() {
   if(!(source instanceof RemoteSimulationSource))return null
   return <group>{source.messages.filter(m=>source.time*1000>=m.started&&source.time*1000<m.ends).slice(-6).map(m=>{
     const a=source.agents.find(a=>a.serverId===m.speaker)
-    return a?<Html key={m.id} position={[a.x,1.8,a.z]} center distanceFactor={30}><div className="speech-bubble">{m.text}</div></Html>:null
+    // Keep labels in screen pixels across the perspective/orthographic transition.
+    // Html's distanceFactor multiplies orthographic zoom, making a bubble cover
+    // the entire scene when the overview camera becomes active.
+    return a ? (
+      <Html key={m.id} position={[a.x, 1.8, a.z]} center style={{ pointerEvents: 'none' }}>
+        <div className="speech-bubble">{m.text}</div>
+      </Html>
+    ) : null
   })}</group>
 }
