@@ -1,0 +1,17 @@
+{
+  "name": "traycer-observations",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SpacetimeDB module for Traycer camera observations (database traycer)",
+  "scripts": {
+    "build": "spacetime build",
+    "typecheck": "tsc --noEmit",
+    "publish": "sh publish.sh"
+  },
+  "dependencies": {
+    "spacetimedb": "2.10.2"
+  },
+  "devDependencies": {
+    "typescript": "~5.6.2"
+  }
+}

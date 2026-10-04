@@ -1,6 +1,16 @@
-(() => {
+(mount => {
+  if (globalThis.TraycerNavigation) globalThis.TraycerNavigation.register('/dashboard', mount);
+  else mount(null);
+})(scope => {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = id => scope ? scope.root.querySelector('#' + id) : document.getElementById(id);
+  const setTimeout = scope ? scope.timeout : globalThis.setTimeout;
+  const clearTimeout = scope ? scope.clearTimeout : globalThis.clearTimeout;
+  const setInterval = scope ? scope.interval : globalThis.setInterval;
+  const fetch = scope ? scope.fetch : globalThis.fetch;
+  const WebSocket = scope ? scope.WebSocket : globalThis.WebSocket;
+  const ResizeObserver = scope ? scope.ResizeObserver : globalThis.ResizeObserver;
+  const listen = scope ? scope.listen : (target, type, callback) => target.addEventListener(type, callback);
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[ch]);
@@ -19,10 +29,11 @@
   const SERVICE_MS = 90 * 60 * 1000;
 
   // ---- aggregation (pure; exercised by tests/dashboard.cjs) ----
+  // The SpacetimeDB module (vision/spacetimedb/src/index.ts) mirrors these rules; change both together.
   function foodGrams(food) {
     if (Number.isFinite(food.est_mass_g)) return Math.max(0, food.est_mass_g);
     const frac = Number.isFinite(food.leftover_frac) ? food.leftover_frac : LEVEL_FRAC[food.leftover_level];
-    return Number.isFinite(frac) ? frac * factor(PORTION, food.display) : 0;
+    return Number.isFinite(frac) ? frac * factor(PORTION, String(food.display || food.cls || 'other').toLowerCase()) : 0;
   }
   function summarize(observations, options = {}) {
     const counted = observations.filter(o => o.status !== 'rejected');
@@ -246,7 +257,7 @@
       return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e mono">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="split-button small mono${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-pressed="${c.on}"><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
     }).join('');
   }
-  $('changes').addEventListener('click', event => {
+  listen($('changes'), 'click', event => {
     const button = event.target.closest('button[data-i]');
     if (!button) return;
     changes[+button.dataset.i].on = !changes[+button.dataset.i].on;
@@ -262,7 +273,9 @@
     renderKpis(s); renderBins(s); renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderImpact(s); renderChanges(s);
     observations.forEach(o => { o._new = false; });
     const h = state.health;
-    $('serviceMeta').textContent = state.fixture ? 'Lunch service · service offline' : h ? `Lunch service · ${h.connected ? (h.mode === 'recorded' ? 'Recorded feed' : 'Live') : 'Camera disconnected'}` : 'Connecting…';
+    const db = h?.spacetimedb;
+    const dbText = !db ? '' : !db.enabled ? '' : db.connected ? ` · SpacetimeDB connected${db.pending ? ` (${db.pending} pending)` : ''}` : ' · SpacetimeDB offline';
+    $('serviceMeta').textContent = state.fixture ? 'Lunch service · service offline' : h ? `Lunch service · ${h.connected ? (h.mode === 'recorded' ? 'Recorded feed' : 'Live') : 'Camera disconnected'}${dbText}` : 'Connecting…';
     $('sourceTag').hidden = !state.fixture;
   }
 
@@ -276,18 +289,19 @@
       return data;
     } finally { clearTimeout(timer); }
   }
-  function connectSocket(path, onMessage) {
+  function connectSocket(path, onMessage, onOpen = () => {}) {
     let backoff = 500;
     const connect = () => {
       let ws;
       try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${path}`); } catch { return; }
-      ws.onopen = () => { backoff = 500; };
+      ws.onopen = () => { backoff = 500; onOpen(); };
       ws.onmessage = event => { try { onMessage(JSON.parse(event.data)); } catch (error) { console.warn('Could not display update:', error.message); } };
       ws.onclose = () => { setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
     };
     connect();
   }
   function upsert(o) {
+    if (o?.reset) { state.observations.clear(); render(); load(); return; }  // service reset: start over
     if (!o?.id) return;
     if (!state.observations.has(o.id)) o._new = true;
     state.observations.set(o.id, o);
@@ -298,7 +312,10 @@
       const [items, health] = await Promise.all([request('/observations?limit=1000'), request('/health')]);
       state.fixture = false;
       state.health = health;
-      items.forEach(o => state.observations.set(o.id, o));
+      // Replace, do not merge: a reconnect or a service reset must drop trays the service no longer has.
+      const fresh = new Map(items.map(o => [o.id, state.observations.get(o.id) && JSON.stringify(state.observations.get(o.id)) === JSON.stringify(o) ? state.observations.get(o.id) : o]));
+      state.observations.clear();
+      fresh.forEach((o, id) => state.observations.set(id, o));
       render();
     } catch {
       if (!state.observations.size) {
@@ -315,11 +332,11 @@
     }
   }
   if (typeof window !== 'undefined' && location.protocol !== 'file:') {
-    connectSocket('/ws/observations', upsert);
+    connectSocket('/ws/observations', upsert, load);  // every (re)connect re-fetches the open service
     setInterval(async () => { try { state.health = await request('/health'); if (state.fixture) { state.fixture = false; state.observations.clear(); load(); } else render(); } catch { if (!state.fixture) { state.health = null; render(); } } }, 5000);
   }
-  document.querySelectorAll('.pills button').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+  (scope ? scope.root : document).querySelectorAll('.pills button').forEach(b => listen(b, 'click', () => { (scope ? scope.root : document).querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
   if ('ResizeObserver' in window) new ResizeObserver(() => renderBins(lastSummary)).observe($('bins'));
   load();
   if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures };
-})();
+});

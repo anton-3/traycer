@@ -31,19 +31,36 @@ export function parseAction(name:string,args:string,c:DecisionContext):Action {
 export function wireAction(a:Action){return {...a,portions:a.portions??[],targets:a.targets??[],invitationId:a.invitationId??'',join:a.join??false,message:a.message??'',topic:a.topic??''};}
 export interface Attempt {id:string;tokens:number;latencyMs:number;status:string;model:string;requestId:string;estimated:boolean}
 export interface DecisionResult {action:Action;source:'model'|'fallback'}
+export interface Backend {name:'openai'|'openrouter';model:string;client:OpenAI}
+const OPENROUTER_URL='https://openrouter.ai/api/v1';
+/** OpenAI when OPENAI_API_KEY is set, else OpenRouter via OPENROUTER_API_KEY. Throws on missing keys or an unknown OPENROUTER_MODEL. */
+export async function resolveBackend(env:NodeJS.ProcessEnv=process.env,fetchFn:typeof fetch=fetch):Promise<Backend> {
+  const openaiKey=env.OPENAI_API_KEY?.trim(),routerKey=env.OPENROUTER_API_KEY?.trim();
+  if(openaiKey)return {name:'openai',model:env.OPENAI_MODEL?.trim()||'gpt-6-luna',client:new OpenAI({apiKey:openaiKey,maxRetries:0})};
+  if(!routerKey)throw Error('Neither OPENAI_API_KEY nor OPENROUTER_API_KEY is set');
+  const model=env.OPENROUTER_MODEL?.trim();
+  if(!model)throw Error('OPENROUTER_MODEL is not set');
+  let res:Response;
+  try{res=await fetchFn(`${OPENROUTER_URL}/models`,{headers:{Authorization:`Bearer ${routerKey}`},signal:AbortSignal.timeout(15000)});}
+  catch(e){throw Error(`Could not verify OPENROUTER_MODEL against OpenRouter: ${(e as Error).message}`);}
+  if(!res.ok)throw Error(`Could not verify OPENROUTER_MODEL: OpenRouter /models returned ${res.status}`);
+  const ids=((await res.json()) as {data?:{id:string}[]}).data?.map(m=>m.id)??[];
+  if(!ids.includes(model))throw Error(`OPENROUTER_MODEL "${model}" is not a valid OpenRouter model`);
+  return {name:'openrouter',model,client:new OpenAI({apiKey:routerKey,baseURL:OPENROUTER_URL,maxRetries:0})};
+}
 export class OpenAIProvider {
-  private client:OpenAI;private blockedUntil=0;
-  constructor(readonly model:string,client?:OpenAI){this.client=client??new OpenAI({apiKey:process.env.OPENAI_API_KEY,maxRetries:0});}
+  private blockedUntil=0;
+  constructor(readonly model:string,private client:OpenAI,private readonly openrouter=false){}
   async decide(context:DecisionContext,config:Config,jobId:string,onAttempt:(a:Attempt)=>Promise<void>,signal?:AbortSignal):Promise<DecisionResult>{
     let correction='',charged=0;const start=Date.now();let repairs=0;
-    const input=JSON.stringify(context),reservation=Math.ceil((input.length+SYSTEM_PROMPT.length)/2)+512;
+    const input=JSON.stringify(context),reservation=Math.ceil((input.length+SYSTEM_PROMPT.length)/2)+(this.openrouter?2048:512);
     if(Date.now()<this.blockedUntil||context.student.tokens+reservation>config.tokenLimit)return {action:fallback(context),source:'fallback'};
     for(let index=0;index<3&&Date.now()-start<config.jobMs-1000;index++){
       if(signal?.aborted)throw Error('Aborted');if(context.student.tokens+charged+reservation>config.tokenLimit)break;
       const began=Date.now(),attemptId=`${jobId}:${index}:${began}`;
       let response:OpenAI.Responses.Response|undefined;
       try {
-        response=await this.client.responses.create({model:this.model,reasoning:{effort:'none'},store:false,max_output_tokens:512,parallel_tool_calls:false,
+        response=await this.client.responses.create({model:this.model,...(this.openrouter?{max_output_tokens:2048}:{reasoning:{effort:'none'},max_output_tokens:512}),store:false,parallel_tool_calls:false,
           tools:toolsFor(context),tool_choice:context.legal.length===1?{type:'function',name:context.legal[0]}:'required',
           input:[{role:'system',content:SYSTEM_PROMPT},{role:'user',content:input+(correction?`\nCorrection: ${correction}`:'')}]
         },{timeout:Math.min(config.requestMs,config.jobMs-(Date.now()-start)),signal});
