@@ -85,6 +85,7 @@ class FakeOpenAI:
 
 def _cfg(**vlm_over) -> Config:
     cfg = load_config(ROOT / "config.yaml")
+    cfg.vlm["provider"] = "anthropic"  # fake-client tests must not depend on the machine's API keys
     for k, v in vlm_over.items():
         cfg.vlm[k] = v
     return cfg
@@ -322,7 +323,7 @@ def test_worker_disabled_without_key():
     saved = _pop_keys()
     try:
         obs = FakeObserver()
-        w = vlm.VlmWorker(_cfg(enabled=True), obs, dotenv=False)
+        w = vlm.VlmWorker(_cfg(enabled=True, provider="auto"), obs, dotenv=False)
         assert not w.enabled and len(obs.on_emit) == 1
         w.on_emit(_obs("a", None))
         w.close()
