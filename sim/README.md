@@ -9,7 +9,7 @@ A continuous cafeteria simulation with independent fictional students. OpenAI ch
 - `src/service.ts` claims durable decision jobs, calls OpenAI concurrently, records usage, and submits actions. Transient failures retry; invalid or failed decisions fall back to deterministic actions.
 - The TUI and browser subscribe to the same database. Closing the browser does not stop the simulation.
 
-Defaults: 20 active students, beans/rice/salad, eight concurrent requests, and a 256,000-token limit per student visit. Departing students are replaced. Each student keeps their full personal visit history. Configurations live in `config/`; defaults are defined in `packages/sim-core/src/config.ts`.
+Defaults: 20 active students, rice/pizza/bagels, eight concurrent requests, and a 256,000-token limit per student visit. Departing students are replaced. Each student keeps their full personal visit history. Configurations live in `config/`; defaults are defined in `packages/sim-core/src/config.ts`.
 
 The worker renews a 15-second lease. If it disappears, the database changes the run to `awaiting_worker`. Ctrl-C checkpoints and pauses the run. Completed visits are exported to `sim/archives/<run>/` before database retention removes old records.
 
@@ -95,10 +95,13 @@ npm run attach --workspace @traycer/sim -- --run cafeteria --observer
 npm run control --workspace @traycer/sim -- pause --run cafeteria
 npm run control --workspace @traycer/sim -- resume --run cafeteria
 npm run control --workspace @traycer/sim -- drain --run cafeteria
+npm run control --workspace @traycer/sim -- delete --run cafeteria
 npm run report --workspace @traycer/sim -- cafeteria
 ```
 
 Resume requires an active worker. After stopping the worker, rerun `start` with the same run ID. `drain` stops admissions and lets current students exit. Use `--headless` on `start` to omit the TUI, `--fake` to run without OpenAI, or `--population 1` for a small new run.
+
+`delete` permanently removes the run, checkpoint, students, decisions, messages, visit records, and scheduled ticks from the database. It preserves operator grants. Local exports in `sim/archives/<run>/` must be removed separately.
 
 ## Verification
 

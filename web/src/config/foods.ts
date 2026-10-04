@@ -22,6 +22,8 @@ export const EMISSIONS_NOTE =
 export const FOODS: Food[] = [
   { id: 'beans', name: 'Beans', wasteLabel: 'Beans', color: '#a8553a', co2ePerKg: 1.8, featured: true },
   { id: 'rice', name: 'Rice', wasteLabel: 'Rice', color: '#f1ead9', co2ePerKg: 4.5, featured: true },
+  { id: 'pizza', name: 'Pizza', wasteLabel: 'Pizza', color: '#e88942', co2ePerKg: 0, featured: true },
+  { id: 'bagels', name: 'Bagels', wasteLabel: 'Bagels', color: '#c99658', co2ePerKg: 0, featured: true },
   { id: 'salad', name: 'Salad', wasteLabel: 'Salad', color: '#4fbf6b', co2ePerKg: 0.5, featured: true },
   { id: 'chicken', name: 'Chicken', wasteLabel: 'Chicken', color: '#e8b04a', co2ePerKg: 9.9, featured: false },
 ]
