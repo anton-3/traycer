@@ -83,6 +83,12 @@ trusted page templates and controller functions, so navigation never evaluates
 scripts from fetched HTML. Leaving a page stops its timers, requests, sockets,
 resize observers, streaming image, and any loaded simulation frame.
 
+Dashboard updates ease numbers and chart values over 600 ms. New tray rows fade
+in while existing rows move into place without reloading their snapshots. Rapid
+updates continue from the values currently on screen. Reduced motion applies
+updates immediately, including when the preference changes during an animation;
+hidden tabs and page navigation stop pending dashboard motion.
+
 ## Verify
 
 ```sh
@@ -92,6 +98,7 @@ node --check frontend/src/simulation.js
 node --check frontend/src/landing.js
 node frontend/tests/live-camera.cjs
 node frontend/tests/dashboard.cjs
+node frontend/tests/dashboard-motion.cjs
 node frontend/tests/navigation.cjs
 node frontend/tests/simulation.cjs
 node frontend/tests/cafeteria-routes.mjs
