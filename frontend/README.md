@@ -1,13 +1,15 @@
 # Traycer website
 
-The product frontend, three pages on one visual system:
+The public landing page and product workspace share the cafeteria simulation's
+lavender, slate, and warm-paper visual system:
 
-1. `/` Live camera: the feed, what the detector sees now, tray captures with accept and reject.
-2. `/dashboard` Dashboard: totals for the service, food left per five minutes, waste by food,
+1. `/` Landing: the Traycer story, interactive 3D food-service scene, and entry to the workspace.
+2. `/live` Live camera: the feed, what the detector sees now, tray captures with accept and reject.
+3. `/dashboard` Dashboard: totals for the service, food left per five minutes, waste by food,
    tray returns, latest trays, environmental impact, next-service changes. Everything is computed
    in the browser from `/observations` and `/ws/observations`; when the vision service cannot be
    reached the page shows labeled fixture data so the design can be reviewed.
-3. `/simulation` Simulation: the cafeteria simulation (its own app, loaded on request), the
+4. `/simulation` Simulation: the cafeteria simulation (its own app, loaded on request), the
    baseline-versus-proposed scenario, and recipes for the next service.
 
 Camera ingest, detection, and the vision API live separately in `../vision/`.
@@ -23,38 +25,51 @@ uv sync
 uv run python -m traycer_vision.server
 ```
 
-Open http://localhost:8000. Edit the files in `frontend/src/`, rebuild, and refresh.
+Open http://localhost:8000 for the landing page, or http://localhost:8000/live for the
+camera workspace. Edit the files in `frontend/src/`, rebuild, and refresh.
 The build uses Python's standard library; no frontend package installation is
-required. An already-running vision service does not need to restart for UI edits.
+required. An already-running vision service does not need to restart for template edits.
+This route migration adds `/live` and `/assets`: older processes need a restart
+to serve these routes, or use the separate proxy below to keep camera ingest running.
 
-If the vision service is already running an older version without the dashboard
-routes, run this from the repository root:
+If the vision service is already running an older version without the website
+routes, run a website proxy from the repository root. Port 8014 is useful for a
+separate review session without stopping an existing server:
 
 ```sh
-vision/.venv/bin/python frontend/scripts/serve.py
+vision/.venv/bin/python frontend/scripts/serve.py --port 8014
 ```
 
-Open http://localhost:8010. This server serves the current website and forwards
+Open http://localhost:8014. This server serves the current website and forwards
 HTTP APIs, camera video, and WebSockets to the vision service on port 8000, keeping
 the connected camera and captures available. A plain static file server cannot
 provide the camera endpoints. Use `--upstream http://HOST:PORT` to select another
-vision service, or `--port` to change the website port.
+vision service, or `--port` to change the website port (default: 8010).
+
+To run the separate interactive cafeteria, first run `npm ci` from the repository
+root (the live-agent bindings use the shared `spacetimedb` dependency), then run
+`pnpm install --frozen-lockfile` and `pnpm dev --host 127.0.0.1` in `web/`. It runs at
+http://localhost:5183. The simulation workspace loads it on request; a
+`?sim=http://HOST:PORT` query parameter selects another simulator. If the agent
+service is unavailable, use the simulator's **Offline demo** control for its
+browser-based scenario. The default live-agent configuration remains unchanged.
 
 ## Files
 
-- `src/index.html` + `src/app.js`: live camera page
+- `src/landing.html` + `src/landing.css` + `src/landing.js`: public landing page
+- `src/index.html` + `src/app.js`: live camera source, built to `dist/live.html`
 - `src/dashboard.html` + `src/dashboard.js`: dashboard page (aggregation, charts, timeline)
 - `src/simulation.html` + `src/simulation.js`: simulation and recipes page
 - `src/styles.css`: shared visual styles, layout, and animations for all pages
-- `src/appearance.js`: subtle pointer-responsive card borders and scroll reveals
-- `src/navigation.js`: persistent header shell, internal navigation, and page resource cleanup
-- `assets/fonts/`: local Manrope variable, Aspekta, and Roboto Mono font files; Manrope's SIL Open Font License is included as `Manrope-OFL.txt`
-- `scripts/build.py`: bundles each page with the shared CSS and fonts into `dist/`
+- `src/navigation.js` and `src/appearance.js`: workspace navigation, resource cleanup, and subtle card motion
+- `assets/fonts/`: local Manrope, Aspekta and Roboto Mono font files
+- `assets/`: generated mascot art, the procedural 3D scene, and self-hosted dependencies
+- `scripts/build.py`: bundles each page with CSS and fonts into `dist/`, copies `assets/`
 - `tests/live-camera.cjs`, `tests/dashboard.cjs`: UI state, capture and aggregation contract checks
-- `tests/navigation.cjs`: internal routing, history, and page resource lifetime checks
+- `tests/cafeteria-routes.mjs`: diner paths, furniture clearance, tray lifecycle and sustained traffic checks
 - `dist/`: generated output, ignored by Git; rebuild after a fresh clone
 
-The service currently serves the built website at `/`, so all camera HTTP and
+The service serves all website pages and `/assets/`, so camera HTTP and
 WebSocket requests use the same origin. `/camera` remains the vision service's
 phone capture utility. `vision/static/index.html` is a compatibility symlink to
 the build output for existing server processes; it contains no website source.
@@ -71,19 +86,20 @@ resize observers, streaming image, and any loaded simulation frame.
 ## Verify
 
 ```sh
-node --check frontend/src/app.js frontend/src/dashboard.js frontend/src/simulation.js
-node --check frontend/src/appearance.js
-node --check frontend/src/navigation.js
+node --check frontend/src/app.js
+node --check frontend/src/dashboard.js
+node --check frontend/src/simulation.js
+node --check frontend/src/landing.js
 node frontend/tests/live-camera.cjs
 node frontend/tests/dashboard.cjs
 node frontend/tests/navigation.cjs
+node frontend/tests/simulation.cjs
+node frontend/tests/cafeteria-routes.mjs
+vision/.venv/bin/python frontend/tests/routes.py
 ```
 
-The visual refresh draws on [`at350/mind-robotics`](https://github.com/at350/mind-robotics)
-for tightly tracked Manrope headings and subtle card, pointer, and scroll response.
-The original cream / evergreen / lime palette, cards, and navigation from the
-[`at350/integrated-bio`](https://github.com/at350/integrated-bio) direction are retained,
-along with the dashboard's layout and copy. Manrope is bundled locally under the
-SIL Open Font License; the existing Aspekta and Roboto Mono files remain bundled.
-Motion respects the user's reduced-motion preference, and route changes preserve
-the header while transitioning the main content.
+Aspekta, Roboto Mono, and split-button transitions carry forward from the original
+site. The cafeteria supplies the current palette and capsule character; the public
+landing adapts the scroll pacing of `at350/mind-robotics`. Motion respects the user's
+reduced-motion preference and the landing's motion control. The full implementation
+plan is in [`docs/design-plan.md`](../docs/design-plan.md).

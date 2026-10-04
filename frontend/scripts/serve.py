@@ -15,11 +15,12 @@ import uvicorn
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
+from starlette.staticfiles import StaticFiles
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
-PAGES = {"/": "index.html", "/dashboard": "dashboard.html", "/simulation": "simulation.html"}
+PAGES = {"/": "index.html", "/live": "live.html", "/dashboard": "dashboard.html", "/simulation": "simulation.html"}
 # Transport headers describe the upstream connection, not the downstream one.
 HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
                "te", "trailer", "transfer-encoding", "upgrade", "host"}
@@ -36,6 +37,9 @@ def create_app(upstream: str = "http://127.0.0.1:8000") -> FastAPI:
             yield
 
     app = FastAPI(lifespan=lifespan)
+    # StaticFiles confines requests to this directory, including encoded traversal
+    # and symlink checks. Mount before the API proxy so assets never hit vision.
+    app.mount("/assets", StaticFiles(directory=DIST / "assets", check_dir=False), name="website-assets")
 
     @app.api_route("/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
     async def serve(request: Request, path: str):

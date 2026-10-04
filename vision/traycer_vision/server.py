@@ -26,6 +26,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.requests import HTTPConnection
+from starlette.staticfiles import StaticFiles
 
 from traycer_vision.capture import FrameSource, PushSource, make_source
 from traycer_vision.config import PROJECT_DIR, Config, load_config
@@ -253,6 +254,11 @@ async def viewer_page() -> FileResponse:
     return _website_page("index.html")
 
 
+@app.get("/live", include_in_schema=False)
+async def live_page() -> FileResponse:
+    return _website_page("live.html")
+
+
 @app.get("/dashboard", include_in_schema=False)
 async def dashboard_page() -> FileResponse:
     return _website_page("dashboard.html")
@@ -266,6 +272,9 @@ async def simulation_page() -> FileResponse:
 @app.get("/camera", include_in_schema=False)
 async def camera_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "camera.html", headers=NO_CACHE)
+
+
+app.mount("/assets", StaticFiles(directory=WEBSITE_INDEX.parent / "assets", check_dir=False), name="website-assets")
 
 
 # ---------------------------------------------------------------------------
