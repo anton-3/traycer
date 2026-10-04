@@ -194,6 +194,23 @@ class CloudSnapshotEndpointTests(unittest.TestCase):
         self.assertEqual(response.json()["totals"]["grams"], 100)
         self.assertEqual(len(self.insights.calls), 1)
 
+    def test_mixed_sources_preserve_provenance_and_dashboard_totals(self):
+        body = self.wire(tray("live", est_mass_g=100), tray("recorded", est_mass_g=40),
+                         tray("synthetic", "pending", est_mass_g=60),
+                         tray("rejected", "rejected", est_mass_g=900))
+        sources = ["live", "recorded", "synthetic", "synthetic"]
+        for observation, source in zip(body["observations"], sources):
+            observation["source"] = source
+        response = self.post(body)
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["totals"]["trays"], 3)
+        self.assertEqual(result["totals"]["pending"], 1)
+        self.assertEqual(result["totals"]["grams"], 200)
+        [received] = self.insights.calls
+        self.assertEqual([o.source for o in received], sources)
+
     def test_rejected_captures_do_not_count(self):
         response = self.post(self.wire(tray("a", est_mass_g=100), tray("x", status="rejected", est_mass_g=900)))
         self.assertEqual(response.json()["totals"]["grams"], 100)
@@ -213,6 +230,7 @@ class CloudSnapshotEndpointTests(unittest.TestCase):
     def test_malformed_bodies_are_422_and_never_reach_insights(self):
         good = tray("a", est_mass_g=10).model_dump(mode="json")
         bad_status = {**good, "status": "maybe"}
+        bad_source = {**good, "source": "unknown"}
         bad_id = {k: v for k, v in good.items() if k != "id"}
         bad_bbox = {**good, "bbox": [0, 0, 1]}
         bad_food = {**good, "foods": [{"display": "rice"}]}
@@ -224,6 +242,7 @@ class CloudSnapshotEndpointTests(unittest.TestCase):
             ("object instead of list", {"observations": {"a": good}}),
             ("scalar entry", {"observations": [1]}),
             ("bad status", {"observations": [bad_status]}),
+            ("bad source", {"observations": [bad_source]}),
             ("missing id", {"observations": [bad_id]}),
             ("bad bbox", {"observations": [bad_bbox]}),
             ("bad food", {"observations": [bad_food]}),
