@@ -496,26 +496,29 @@
     $('fCost').textContent = '$' + s.cost.toFixed(2);
   }
 
-  const changes = [
-    { food: 'rice', title: 'Rice: 120 g scoop instead of 158 g', evidence: '14 of 20 trays · about 60% left', expected: 'Expected −0.4 kg food, −0.5 kg CO₂e per service', on: true },
-    { food: 'fries', title: 'Fries: 85 g portion by default', evidence: '11 of 20 trays · about 45% left', expected: 'Expected −0.3 kg food, −0.4 kg CO₂e per service', on: false },
-    { food: 'salad', title: 'Salad: dress to order, 6 oz bowl', evidence: '9 of 20 trays · about 70% left', expected: 'Expected −0.15 kg food, −0.1 kg CO₂e per service', on: false },
-  ];
-  function renderChanges(s) {
-    const byName = Object.fromEntries(s.foods.map(f => [f.name, f]));
-    $('changes').innerHTML = changes.map((c, i) => {
-      const live = byName[c.food];
-      const evidence = live && s.trays ? `${live.leftover} of ${s.trays} trays · over half left` : c.evidence;
-      return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e ui-label">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="pill-button small ui-label${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-label="Include ${escape(c.title)} in example menu" aria-pressed="${c.on}"><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
-    }).join('');
+  let menuReader = null, loadedRun = null;
+  function selectedRunChanged(id) {
+    // A different run must never inherit the previous run's menu on a failed read.
+    if (loadedRun?.id !== id) { loadedRun = null; $('changes').innerHTML = ''; }
+    $('nextRun').value = id;
+    $('nextSource').textContent = 'SpacetimeDB menu';
+    $('nextStatus').textContent = id ? `Loading menu for ${id}…` : 'Select a simulation run to see its menu.';
+    $('nextSimulation').href = '/simulation' + (id ? '?run=' + encodeURIComponent(id) : '');
   }
-  listen($('changes'), 'click', event => {
-    const button = event.target.closest('button[data-i]');
-    if (!button) return;
-    changes[+button.dataset.i].on = !changes[+button.dataset.i].on;
-    renderChanges(lastSummary);
-  });
-
+  function renderRunMenu({ selectedId, runs, run }) {
+    const picker = $('nextRun');
+    picker.innerHTML = '<option value="">Select run</option>' + runs.map(r => `<option value="${escape(r.id)}">${escape(r.id)} · ${escape(r.status)}</option>`).join('');
+    if (selectedId && !runs.some(r => r.id === selectedId)) {
+      picker.insertAdjacentHTML('beforeend', `<option value="${escape(selectedId)}">${escape(selectedId)} · unavailable</option>`);
+    }
+    picker.value = selectedId;
+    loadedRun = run;
+    $('nextSource').textContent = run ? 'SpacetimeDB menu' : selectedId ? 'Run unavailable' : 'Select run';
+    $('nextStatus').textContent = run ? `${run.id} · ${run.status}`
+      : selectedId ? 'The selected simulation run is unavailable.' : 'Select a simulation run to see its menu.';
+    $('changes').innerHTML = run ? run.menu.map(d => `<div class="change"><i class="swatch round" style="--c:${color(d.preferenceKey)}"></i><div><div class="t">${escape(d.name)}</div><div class="e ui-label">${escape(d.description)} · Up to ${d.maxGrams} g per serving</div></div></div>`).join('') : '';
+  }
+  listen($('nextRun'), 'change', () => globalThis.TraycerSimulationMenu?.selectRun($('nextRun').value));
   let lastSummary = summarize([]);
   let insightsKey = null, insightsGeneratedKey = null, insightsVersion = 0, insightsTimer = null;
   let insightsInFlight = false, insightsShown = false, insightsDue = 0;
@@ -604,7 +607,7 @@
     const s = summarize(observations);
     lastSummary = s;
     renderInsights(s);
-    renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderChanges(s);
+    renderFoods(s); renderTimeline(s, observations); renderTrays(observations);
     animateSummary(s);
     observations.forEach(o => { o._new = false; });
     $('serviceMeta').textContent = state.fixture ? 'Sample service'
@@ -690,6 +693,26 @@
       const width = entries[0].contentRect.width;
       if (width !== timelineWidth) { timelineWidth = width; layoutTimeline(); }
     }).observe($('timeline'));
+  }
+  if (location.protocol === 'file:' || !globalThis.TraycerSimulationMenu || !globalThis.TraycerCloudObservations?.createSql) {
+    $('nextRun').disabled = true;
+    $('nextSource').textContent = 'Unavailable';
+    $('nextStatus').textContent = 'Open the website to load the selected simulation menu from SpacetimeDB.';
+  } else {
+    menuReader = globalThis.TraycerSimulationMenu.create(scope, {
+      onSelection: selectedRunChanged,
+      onSnapshot: data => { if (!disposed) renderRunMenu(data); },
+      onError: (_error, id) => {
+        if (disposed) return;
+        const retained = loadedRun?.id === id;
+        if (!retained) { loadedRun = null; $('changes').innerHTML = ''; }
+        $('nextSource').textContent = retained ? 'Last loaded menu' : 'Unavailable';
+        $('nextStatus').textContent = retained ? `Could not refresh ${id}. Showing its last loaded menu.`
+          : 'Could not load the selected simulation menu from SpacetimeDB.';
+      },
+    });
+    listen(document, 'visibilitychange', () => { if (!document.hidden) void menuReader.refresh(); });
+    if (!scope && window.addEventListener) listen(window, 'pagehide', () => menuReader.dispose());
   }
   render();
   if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries, kpiTrends };

@@ -115,9 +115,11 @@
       </div>
 
       <section class="section next-service" aria-labelledby="nextTitle">
-        <div class="section-head"><h2 id="nextTitle">Next service</h2><span class="example-label ui-label">Example</span></div>
+        <div class="section-head"><h2 id="nextTitle">Next service</h2><span class="example-label ui-label" id="nextSource">SpacetimeDB menu</span></div>
+        <label class="ui-label next-run">Simulation run <select id="nextRun" aria-label="Next service simulation run"><option value="">Select run</option></select></label>
+        <p class="ui-label" id="nextStatus" role="status" aria-live="polite">Loading simulation runs…</p>
         <div class="changes" id="changes"></div>
-        <a class="more ui-label" href="/simulation">Simulation</a>
+        <a class="more ui-label" id="nextSimulation" href="/simulation">View simulation</a>
       </section>
     </div>
   </main>

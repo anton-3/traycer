@@ -285,6 +285,8 @@ details.assumptions summary::after { content: '+'; font-size: 14px; }
 details.assumptions[open] summary::after { content: '–'; }
 details.assumptions .body { margin-top: 12px; color: var(--sage); font-size: 13px; line-height: 1.6; max-width: 70ch; }
 .changes { margin-top: 20px; display: grid; }
+.next-run { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.next-run select { max-width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); font: inherit; }
 .change { display: grid; grid-template-columns: 14px minmax(0,1fr) auto; gap: 16px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .change:last-child { border-bottom: 0; }
 .change .t { font-size: 19px; letter-spacing: -.02em; line-height: 1.2; }

@@ -145,7 +145,9 @@ export const useSim = create<SimState>((set, get) => {
     demo: cachedDemo(),
     loadDemo: async () => {
       // A requested live run takes precedence over the dashboard's saved preview.
-      if (get().mode === 'remote' && (new URLSearchParams(location.search).get('run') || import.meta.env.VITE_SIM_RUN)) {
+      const liveSource = get().source
+      if (get().mode === 'remote' && (new URLSearchParams(location.search).get('run') || import.meta.env.VITE_SIM_RUN
+        || liveSource instanceof RemoteSimulationSource && liveSource.hasRequestedRun)) {
         set({demo: null})
         return
       }
