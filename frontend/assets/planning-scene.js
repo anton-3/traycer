@@ -2,9 +2,9 @@
 import * as THREE from './vendor/three.module.min.js';
 
 const COLORS = {
-  floor: '#f0e8dc', edge: '#aaa3c0', slate: '#515b7e', steel: '#abb1c2',
+  floor: '#f0e8dc', edge: '#a7bfab', slate: '#515b7e', steel: '#abb1c2',
   wood: '#d9b48b', tray: '#41495c', rice: '#fff5d9', bean: '#b96c50',
-  lavender: '#b49ade', yellow: '#edc96c', coral: '#eb957e', blue: '#84a8dd',
+  lavender: '#8fcfa3', yellow: '#edc96c', coral: '#eb957e', blue: '#84a8dd',
   mint: '#91c8a3', pink: '#d79fbd', leaf: '#729771',
 };
 // Volume ratios mirror the menu presets; they say nothing about future waste.
@@ -172,11 +172,11 @@ class PlanningScene {
     this.renderer.toneMappingExposure=1.05;
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=THREE.PCFShadowMap;
-    this.scene.add(new THREE.HemisphereLight('#fff9ee','#8885ad',2.05));
+    this.scene.add(new THREE.HemisphereLight('#fff9ee','#8aa591',2.05));
     const sun=new THREE.DirectionalLight('#fff6de',2.8);sun.position.set(-5,9,8);sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:.1,far:30});
     sun.shadow.normalBias=.025;sun.shadow.bias=-.0001;this.scene.add(sun);
-    const fill=new THREE.DirectionalLight('#cdcfff',.8);fill.position.set(5,4,-6);this.scene.add(fill);
+    const fill=new THREE.DirectionalLight('#d9efde',.8);fill.position.set(5,4,-6);this.scene.add(fill);
     this.model=buildRoom();this.scene.add(this.model.root);
     this.resizeObserver=new ResizeObserver(()=>{this.resize();this.request();});this.resizeObserver.observe(canvas);
     this.intersectionObserver=new IntersectionObserver(([entry])=>{this.visible=entry.isIntersecting;this.sync();},{rootMargin:'80px'});this.intersectionObserver.observe(canvas);
