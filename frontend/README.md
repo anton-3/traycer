@@ -89,6 +89,17 @@ updates continue from the values currently on screen. Reduced motion applies
 updates immediately, including when the preference changes during an animation;
 hidden tabs and page navigation stop pending dashboard motion.
 
+The compact Gemini insights card summarizes the actual captures counted by the
+dashboard (pending included, rejected excluded). Its "At a glance" figures come
+directly from those totals. Sample data never goes to Gemini. Set `GEMINI_API_KEY`
+in `vision/.env` and restart the vision service to enable `/insights`; unchanged
+totals reuse the summary. Changes are batched for 800 ms with a 15-second
+cooldown between generations. Further arrivals do not postpone a scheduled batch;
+data arriving during generation gets one follow-up using the latest totals.
+The last summary stays visible between generations, with shimmer bars while a
+request is running. The shimmer respects reduced motion.
+The dashboard remains usable when Gemini is unavailable.
+
 ## Verify
 
 ```sh
@@ -98,6 +109,7 @@ node --check frontend/src/simulation.js
 node --check frontend/src/landing.js
 node frontend/tests/live-camera.cjs
 node frontend/tests/dashboard.cjs
+node frontend/tests/dashboard-insights.cjs
 node frontend/tests/dashboard-motion.cjs
 node frontend/tests/navigation.cjs
 node frontend/tests/simulation.cjs

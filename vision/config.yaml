@@ -248,6 +248,12 @@ quantity:
     carrots: one handful of carrot sticks
     default: one plated portion
 
+insights:
+  # Short dashboard summary of actual captures; requires GEMINI_API_KEY in vision/.env.
+  model: gemini-2.5-flash
+  timeout_seconds: 20
+  refresh_seconds: 15          # burst updates share a generation; unchanged totals stay cached
+
 vlm:
   # Optional: one vision-model call per tray observation on the cropped snapshot.
   # Overrides YOLO's food identification and the box-area leftover estimate.

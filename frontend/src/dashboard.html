@@ -38,6 +38,20 @@
         <div class="card kpi"><div class="top"><div class="label">Est. cost</div><svg id="sCost" aria-hidden="true"></svg></div><div class="value num" id="kCost">—</div><div class="bottom"><span class="since">At retail prices</span><span class="delta num" id="kCostDelta"></span></div></div>
       </section>
 
+      <section class="section insights-card" aria-labelledby="insightsTitle">
+        <div class="insights-copy">
+          <div class="section-head"><h2 id="insightsTitle">Insights <span>(powered by Gemini)</span></h2></div>
+          <div id="insightsOutput" role="status" aria-live="polite" aria-busy="false">
+            <p class="insights-summary" id="insightsSummary">Waiting for tray captures.</p>
+            <div class="insights-shimmer" id="insightsLoading" aria-hidden="true" hidden><span></span><span></span><span></span></div>
+          </div>
+        </div>
+        <div class="insights-glance">
+          <h3 class="ui-label">At a glance</h3>
+          <ul id="insightsGlance"><li>Waiting for tray captures.</li></ul>
+        </div>
+      </section>
+
       <div class="two">
         <section class="section grow" aria-labelledby="binsTitle">
           <div class="section-head"><h2 id="binsTitle">Food left per 5 minutes</h2>
