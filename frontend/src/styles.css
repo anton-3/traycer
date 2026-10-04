@@ -485,10 +485,12 @@ main { view-transition-name: traycer-main; }
 ::view-transition-group(traycer-main) { animation: none; }
 ::view-transition-old(traycer-main) { animation: page-out .16s ease-out both; }
 ::view-transition-new(traycer-main) { animation: page-in .28s cubic-bezier(.22,1,.36,1) both; }
-html[data-route-transition] h1 > span,
-html[data-route-transition] .page-meta,
-html[data-route-transition] .stack > *,
-html[data-route-transition] .workspace { animation: none; }
+/* Routed content already has a page transition; its entrance effects must not
+   restart when the temporary transition flag is cleared. */
+main[data-route-mounted] h1 > span,
+main[data-route-mounted] .page-meta,
+main[data-route-mounted] .stack > *,
+main[data-route-mounted] .workspace { animation: none; }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media(prefers-reduced-motion:reduce) {
