@@ -84,25 +84,49 @@ Each observation lists the foods whose box center lies inside the anchor box (cu
 ## SpacetimeDB mirror
 
 Every change of a tray observation (new tray, VLM rewrite, accept/reject) is mirrored into the SpacetimeDB
-module in [`spacetimedb/`](spacetimedb/) (database `traycer`, tables `service`, `tray_observation`, `food_item`,
+module in [`spacetimedb/`](spacetimedb/) (cloud database `traycer-camera`, tables `service`, `tray_observation`, `food_item`,
 `impact_factor`, `food_total`, `service_total`). `traycer_vision/spacetime.py` does it journal-first and
 write-behind, so the camera pipeline never waits on the database:
 
 1. `TrayObserver` gives each observation a revision (`rev`, +1 per change) and calls `on_change(snapshot, rev)`.
 2. The mirror appends the snapshot to `.runtime/observations.jsonl`, then posts it to the reducer
-   `upsert_observation` over HTTP (`POST /v1/database/traycer/call/upsert_observation`, body `["<json>"]`).
+   `upsert_observation` over HTTP (`POST /v1/database/traycer-camera/call/upsert_observation`, body `["<json>"]`).
    The reducer replaces the observation's food rows atomically and recomputes the per-food and per-service
    totals with the dashboard's counting rules, and ignores a snapshot whose `rev` is not newer.
 3. On startup the service hydrates the open service's rows from SpacetimeDB, merges the journal by `rev`, reloads
    them into memory (snapshots relink to `snapshots/`), re-sends anything without an ack, and resubmits
    observations that never got a VLM result. If SpacetimeDB is unreachable it hydrates from the journal alone.
 
-Run it:
+The live configuration targets `https://maincloud.spacetimedb.com`, database
+`traycer-camera`, with a separate `.runtime/spacetimedb_cloud_token`. The camera
+database is a child of `traycer-agent-sim` and inherits its team permissions. The
+original local database remains available for rollback. Capture records, food
+estimates, review decisions, and totals are stored in the cloud; JPEG crops remain
+in `vision/snapshots/` and are served by the vision service.
+
+Publish cloud module updates without deleting data:
+
+```bash
+cd spacetimedb
+spacetime publish --env maincloud --delete-data=never --yes=remote,skip-login
+```
+
+When moving an existing pipeline to another database, back up the journal and
+snapshots, replay the journal into the destination, and compare observation IDs,
+revisions, payloads, and totals before switching the URL and database. Journal
+acknowledgements belong to the previous destination, so changing the URL alone
+does not backfill older captures. Replay is idempotent:
+
+```bash
+uv run python scripts/stdb_replay.py --url https://maincloud.spacetimedb.com --database traycer-camera
+```
+
+Local development (use these environment overrides when starting the vision service):
 
 ```bash
 spacetime start --listen-addr 127.0.0.1:3100                       # the team's local server, once
 cd spacetimedb && ./publish.sh                                      # build + publish (destructive reset: --delete-data=always --yes=delete-data)
-uv run python -m traycer_vision.server                             # mirrors automatically (config.yaml `spacetimedb:`)
+TRAYCER_SPACETIMEDB_URL=http://127.0.0.1:3100 TRAYCER_SPACETIMEDB_DATABASE=traycer TRAYCER_SPACETIMEDB_TOKEN_FILE=.runtime/spacetimedb_token uv run python -m traycer_vision.server
 uv run python scripts/stdb_smoke.py                                # insert -> VLM rewrite -> reject against the module
 spacetime sql traycer "SELECT * FROM service_total" -s local3100   # totals the agent and the sim read
 curl -X POST 'localhost:8000/service/start?name=Lunch'             # reset: new service, memory cleared, pages re-fetch
