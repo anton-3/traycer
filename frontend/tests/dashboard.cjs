@@ -6,7 +6,8 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../src/dashboard.js'), 'utf8');
 class Node {
   constructor() { this.dataset = {}; this.style = { setProperty() {} }; this.classList = { toggle() {}, add() {}, remove() {} }; this.innerHTML = ''; this.textContent = ''; this.hidden = false; this.className = ''; this.clientWidth = 800; }
-  addEventListener() {} setAttribute() {} querySelectorAll() { return []; } insertAdjacentHTML() {} appendChild() {}
+  addEventListener() {} setAttribute() {} querySelectorAll() { return []; } querySelector(selector) { return selector === 'img' ? null : new Node(); }
+  insertAdjacentHTML() {} appendChild() {} insertBefore() {}
 }
 const nodes = new Map();
 const ctx = {
