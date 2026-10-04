@@ -9,11 +9,7 @@ lavender, slate, and warm-paper visual system:
    tray returns, latest trays, environmental impact, next-service changes. Everything is computed
    in the browser from `/observations` and `/ws/observations`; when the vision service cannot be
    reached the page shows labeled fixture data so the design can be reviewed.
-<<<<<<< ours
-4. `/simulation` Simulation: the cafeteria simulation (its own app, loaded on request), the
-=======
-3. `/simulation` Simulation: the cafeteria demo simulation (its own app, loaded on request), the
->>>>>>> theirs
+4. `/simulation` Simulation: the cafeteria demo simulation (its own app, loaded on request), the
    baseline-versus-proposed scenario, and recipes for the next service.
 
 Camera ingest, detection, and the vision API live separately in `../vision/`.

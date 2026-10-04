@@ -1,12 +1,8 @@
 # Traycer
 
-<<<<<<< ours
-Traycer is a food waste project with a live camera website, a cafeteria agent simulation, and two fictional characters on Relay.
-=======
 Traycer is food-waste intelligence for food operations: cameras identify what gets wasted, a dashboard estimates cost and environmental impact, and recommendations help operators change what they buy, prepare, and serve. It applies to restaurants, hotels, catering, cafeterias, and institutional kitchens. The current demo uses a cafeteria as its first setting.
 
-This repository has a live camera website, an agent simulation of the cafeteria demo, and a fictional chef on Relay.
->>>>>>> theirs
+This repository has a live camera website, an agent simulation of the cafeteria demo, and two fictional characters on Relay.
 
 ## Project parts
 
