@@ -1,7 +1,7 @@
 # Traycer website
 
-The public landing page and product workspace share the cafeteria simulation's
-lavender, slate, and warm-paper visual system:
+The public landing page and product workspace share one pastel-green, navy-ink,
+warm-paper visual system with small leaf marks wherever the sustainability thread surfaces:
 
 1. `/` Landing: the Traycer story, interactive 3D food-service scene, and entry to the workspace.
 2. `/live` Live camera: the feed, what the detector sees now, tray captures with accept and reject.
