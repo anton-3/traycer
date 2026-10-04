@@ -40,7 +40,7 @@
 
       <section class="section insights-card" aria-labelledby="insightsTitle">
         <div class="insights-copy">
-          <div class="section-head"><h2 id="insightsTitle">Insights <span>(powered by Gemini)</span></h2></div>
+          <div class="section-head"><h2 id="insightsTitle">Insights <span class="insights-attribution">(powered by <img class="gemini-wordmark" src="/assets/brand/gemini-wordmark.svg" alt="Gemini" width="80" height="18">)</span></h2></div>
           <div id="insightsOutput" role="status" aria-live="polite" aria-busy="false">
             <p class="insights-summary" id="insightsSummary">Waiting for tray captures.</p>
             <div class="insights-shimmer" id="insightsLoading" aria-hidden="true" hidden><span></span><span></span><span></span></div>
@@ -83,42 +83,41 @@
         </section>
       </div>
 
-      <div class="two">
-        <section class="section impact-section" aria-labelledby="impactTitle">
-          <div class="section-head"><h2 id="impactTitle">Environmental impact</h2><span class="meta ui-label">Estimates</span></div>
-          <div class="carbon-card">
-            <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4C9 3 3 8 5 15c2 6 11 5 14-2 1-3 1-6 0-9Z"/><path d="m4 21 11-12"/></svg>Carbon footprint</div>
-            <div class="carbon-value num"><span id="fTotal">—</span><span class="carbon-unit">kg CO<sub>2</sub>e</span></div>
-            <p class="carbon-equivalent" id="fMiles">—</p>
-            <div class="carbon-bar" aria-hidden="true"><span id="fProductionBar"></span><span id="fLandfillBar"></span></div>
-            <div class="carbon-breakdown">
-              <div><span class="breakdown-label"><i class="production-dot"></i>Farm to plate</span><strong class="num" id="fEmbodied">—</strong><small>Already emitted</small></div>
-              <div><span class="breakdown-label"><i class="landfill-dot"></i>Landfill</span><strong class="num" id="fLandfill">—</strong><small>Additional if landfilled</small></div>
-            </div>
+      <section class="section impact-section" aria-labelledby="impactTitle">
+        <div class="section-head"><h2 id="impactTitle">Environmental impact</h2><span class="meta ui-label">Estimates</span></div>
+        <div class="carbon-card">
+          <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4C9 3 3 8 5 15c2 6 11 5 14-2 1-3 1-6 0-9Z"/><path d="m4 21 11-12"/></svg>Carbon footprint</div>
+          <div class="carbon-value num"><span id="fTotal">—</span><span class="carbon-unit">kg CO<sub>2</sub>e</span></div>
+          <p class="carbon-equivalent" id="fMiles">—</p>
+          <div class="carbon-bar" aria-hidden="true"><span id="fProductionBar"></span><span id="fLandfillBar"></span></div>
+          <div class="carbon-breakdown">
+            <div><span class="breakdown-label"><i class="production-dot"></i>Farm to plate</span><strong class="num" id="fEmbodied">—</strong><small>Already emitted</small></div>
+            <div><span class="breakdown-label"><i class="landfill-dot"></i>Landfill</span><strong class="num" id="fLandfill">—</strong><small>Additional if landfilled</small></div>
           </div>
-          <div class="resource-grid">
-            <div class="resource-card water-card">
-              <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3S5 11 5 15a7 7 0 0 0 14 0c0-4-7-12-7-12Z"/><path d="M8 15a4 4 0 0 0 4 4"/></svg>Water footprint</div>
-              <div class="resource-value num" id="fWater">—</div>
-              <div class="resource-equivalent" id="fShowers">—</div>
-            </div>
-            <div class="resource-card food-card">
-              <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>Food left uneaten</div>
-              <div class="resource-value num" id="fMass">—</div>
-              <div class="resource-equivalent" id="fMeals">—</div>
-            </div>
+        </div>
+        <div class="resource-grid">
+          <div class="resource-card water-card">
+            <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3S5 11 5 15a7 7 0 0 0 14 0c0-4-7-12-7-12Z"/><path d="M8 15a4 4 0 0 0 4 4"/></svg>Water footprint</div>
+            <div class="resource-value num" id="fWater">—</div>
+            <div class="resource-equivalent" id="fShowers">—</div>
           </div>
-          <div class="impact-cost"><span>Estimated food value <small>at retail prices</small></span><strong class="num" id="fCost">—</strong></div>
-          <details class="assumptions"><summary class="ui-label">Assumptions</summary>
-            <div class="body">Weights are camera estimates of what was left on each tray, not scale readings. CO<sub>2</sub>e per kilogram as served: chicken 7.5, pizza 3.5, fries 1.5, rice 1.3, pasta 1.0, bread 1.0, salad 0.7, other 3.5 (Agribalyse 3.1, Poore and Nemecek 2018). Landfill adds 0.55 kg per kg (EPA WARM v16). Water from the Water Footprint Network. Prices from BLS retail prices, August 2026, likely above purchase prices. Equivalents: 0.39 kg CO<sub>2</sub>e per car mile (EPA), 76 litres per shower, 0.42 kg of food per meal (WRAP). Farm-to-plate emissions already occurred; landfill emissions apply only if landfilled. These figures describe the footprint of leftovers.</div>
-          </details>
-        </section>
-        <section class="section next-service" aria-labelledby="nextTitle">
-          <div class="section-head"><h2 id="nextTitle">Next service</h2><span class="example-label ui-label">Example</span></div>
-          <div class="changes" id="changes"></div>
-          <a class="more ui-label" href="/simulation">Simulation</a>
-        </section>
-      </div>
+          <div class="resource-card food-card">
+            <div class="impact-label ui-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>Food left uneaten</div>
+            <div class="resource-value num" id="fMass">—</div>
+            <div class="resource-equivalent" id="fMeals">—</div>
+          </div>
+        </div>
+        <div class="impact-cost"><span>Estimated food value <small>at retail prices</small></span><strong class="num" id="fCost">—</strong></div>
+        <details class="assumptions"><summary class="ui-label">Assumptions</summary>
+          <div class="body">Weights are camera estimates of what was left on each tray, not scale readings. CO<sub>2</sub>e per kilogram as served: chicken 7.5, pizza 3.5, fries 1.5, rice 1.3, pasta 1.0, bread 1.0, salad 0.7, other 3.5 (Agribalyse 3.1, Poore and Nemecek 2018). Landfill adds 0.55 kg per kg (EPA WARM v16). Water from the Water Footprint Network. Prices from BLS retail prices, August 2026, likely above purchase prices. Equivalents: 0.39 kg CO<sub>2</sub>e per car mile (EPA), 76 litres per shower, 0.42 kg of food per meal (WRAP). Farm-to-plate emissions already occurred; landfill emissions apply only if landfilled. These figures describe the footprint of leftovers.</div>
+        </details>
+      </section>
+
+      <section class="section next-service" aria-labelledby="nextTitle">
+        <div class="section-head"><h2 id="nextTitle">Next service</h2><span class="example-label ui-label">Example</span></div>
+        <div class="changes" id="changes"></div>
+        <a class="more ui-label" href="/simulation">Simulation</a>
+      </section>
     </div>
   </main>
   <script>/* BUILD:JS */</script>

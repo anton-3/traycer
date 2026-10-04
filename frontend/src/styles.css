@@ -344,7 +344,9 @@ details.assumptions .body { margin-top: 12px; color: var(--sage); font-size: 13p
 .workspace-page .kpi svg circle { stroke: var(--slate); }
 .workspace-page .next-service { background: #e9e2f2; }
 .insights-card { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); gap: 32px; background: #eee8f5; }
-.insights-copy h2 span { font-size: 14px; font-weight: 500; letter-spacing: -.01em; color: var(--slate); white-space: nowrap; }
+.insights-copy h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.insights-copy h2 .insights-attribution { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; letter-spacing: -.01em; color: var(--slate); white-space: nowrap; }
+.gemini-wordmark { display: block; width: 80px; height: 18px; flex: none; }
 .insights-summary { margin: 16px 0 0; max-width: 65ch; font-size: 17px; line-height: 1.65; overflow-wrap: anywhere; }
 .insights-shimmer { display: grid; gap: 12px; margin-top: 22px; padding-bottom: 8px; }
 .insights-shimmer span { position: relative; height: 14px; width: 96%; border-radius: 8px; overflow: hidden; background: #ddd5e8; }
