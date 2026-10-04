@@ -1,0 +1,13 @@
+Path A — precise recolor edit (attempt 1)
+
+Use case: precise-object-edit. Recolor the supplied 1536x1024 Traycer cover from a lavender scheme to a pastel green scheme, and remove one line of text. Change ONLY colors and that text, and keep every shape, position, size and piece of typography identical.
+
+1. Remove ONLY the small line "AI food-waste intelligence" below the two-line tagline, filling it with clean background.
+2. Backdrop: change the pale lavender background to a pastel green #dbeadf with a very soft lighter #e5efe7 glow behind the "traycer" wordmark. Change the cream floor to a warm paper #f7f4ee.
+3. The translucent scan beam from the camera to the tray: change from lavender to translucent mint #a6dfbb, softer at its edges.
+4. The thin curved connector between the tray and the "Waste insights" card: change to green #75d49d, and its end dot to deep leaf green #2f7048.
+5. The descending bar chart on the card: change the bars from lavender to a descending mint #a6dfbb to green #75d49d. Recolor the card's rice bar to a warm butter yellow, keep the broccoli bar green, and make the beans bar a soft coral #fca38e. Keep the small leaf icon, in deep leaf green #2f7048 with a mint #a6dfbb fill.
+6. Detection corner brackets around the rice, broccoli and beans: bright green #75d49d.
+7. The large purple mascot, its tray and the food: KEEP THE MASCOT'S LAVENDER BODY COLOR AND ALL FOOD EXACTLY AS IS. Only replace the violet glow/halo around the mascot with a soft neutral-green contact shadow on the floor so it does not tint the green backdrop.
+
+Keep unchanged: the exact wordmark "traycer", exact tagline "See what food gets wasted," / "then waste less.", all typography sizes, positions and the dark ink #292b45 color, the camera, the mascot's shape and material, the tray and food, the card's layout and its text "Waste insights" and "Plan the next service", lighting, composition and the 1536x1024 output size. Add no new text, no extra leaves, no new objects.
