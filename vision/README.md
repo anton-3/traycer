@@ -159,6 +159,8 @@ See `traycer_vision/schema.py`. Boxes are normalized `[x1, y1, x2, y2]`. Downstr
 
 Each observation lists the foods whose box center lies inside the anchor box (cups, forks and `detector.always_keep` drinks are excluded), saves a JPEG crop to `snapshots/<id>.jpg`, and starts as `pending`. If `vlm.enabled` and `traycer_vision/vlm.py` loads, a VLM estimate is attached asynchronously and rewrites `foods` (`method: "vlm"`).
 
+The live overlay can label cups, soda cans, soda bottles, and water bottles, including beside a tray. These containers are excluded from food-waste totals, and liquid quantities are not estimated. Soda and water bottle labels compete in the detector; similar shapes or obscured branding can still cause confusion.
+
 `FoodItem` fields: `cls` (raw prompt), `display` (short label), `conf`, `track_id`, `bbox` (normalized), `area_frac`, `container_cls` (smallest plate/bowl containing the food center, else tray), `container_area_ratio` (food box area / container box area), `leftover_frac` (`min(1, ratio / quantity.full_ratio)`), `leftover_level` (`none`/`some`/`most`/`full` per `quantity.levels`), `est_mass_g`, `method` (`box-area` | `vlm`).
 
 `est_mass_g` is an **estimate**: `leftover_frac` times the configured full-portion weight in `quantity.full_portion_grams` (not a measurement). The box-area heuristic is coarse (a full bowl and a bowl-shaped box look the same); the VLM refines it.

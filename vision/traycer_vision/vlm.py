@@ -60,7 +60,7 @@ JPEG_QUALITY = 85
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 # Detector prompts that are never food (containers are added from schema).
-_NON_FOOD = {"cup", "fork", "knife", "spoon", "soda can", "water bottle", "napkin"}
+_NON_FOOD = {"cup", "fork", "knife", "spoon", "soda can", "soda bottle", "water bottle", "napkin"}
 
 # JSON schema for Anthropic output_config.format and OpenAI strict json_schema. Numeric
 # ranges are stated in the prompt and enforced client-side (minimum/maximum unsupported).

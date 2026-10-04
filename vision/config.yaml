@@ -60,6 +60,7 @@ detector:
     - lime                       # wedges left on plates; strict, green cups and limes look alike
     - carrots
     - soda can                   # drinks: exempt from containment (see always_keep)
+    - soda bottle                # plastic soft-drink bottles compete with water bottles
     - water bottle
   # Short label shown on the box chip (prompt -> label). Also used for color lookup,
   # containment (a prompt displayed as tray/plate/bowl counts as a container) and dedup.
@@ -71,6 +72,7 @@ detector:
   # Non-container classes allowed outside a tray/plate/bowl (fork and cup are built in).
   always_keep:
     - soda can
+    - soda bottle
     - water bottle
   # Global floor; per-class overrides below. YOLO-World open-vocab scores run low,
   # especially for food, so food floors are ~0.15-0.2 and containment does the cleanup.
@@ -111,6 +113,7 @@ detector:
     lime: 0.30                   # lookalike-prone (green cups, lemons); stricter
     carrots: 0.18
     soda can: 0.20
+    soda bottle: 0.20
     water bottle: 0.20
   # Drop food boxes whose center is not inside a tray/plate/bowl box
   containment: true
