@@ -2,7 +2,7 @@ import { LAYOUT } from './layout';
 import type { Config } from './types';
 export const DEFAULT_CONFIG: Config = {
   population:20,seed:42,layout:LAYOUT,
-  menu:[{id:'beans',name:'Beans',description:'Warm savory beans, soft texture.',maxGrams:300,tags:['vegan']},{id:'rice',name:'Rice',description:'Plain fluffy rice.',maxGrams:300,tags:['vegan']},{id:'salad',name:'Salad',description:'Crisp greens with a tangy dressing.',maxGrams:300,tags:['vegan']}],
+  menu:[{id:'rice',name:'Rice',description:'Plain fluffy rice.',maxGrams:300,tags:['vegan']},{id:'pizza',name:'Pizza',description:'Cheese pizza with tomato sauce and a crisp crust.',maxGrams:300,tags:['vegetarian']},{id:'bagels',name:'Bagels',description:'Plain bagels with a chewy center and golden crust.',maxGrams:300,tags:['vegan']}],
   arrivalMs:3000,walkSpeed:1.5,serviceMs:2000,eatRate:[4,8],maxTrayGrams:650,mealMs:180000,visitMs:300000,
   maxDecisions:64,tokenLimit:256000,proximity:2.8,socialIntervalMs:15000,socialProbability:.6,
   conversationMs:30000,queueConversationMs:12000,maxUtterances:8,maxGroup:4,invitationMs:12000,cooldownMs:20000,pairCooldownMs:45000,
