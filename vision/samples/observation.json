@@ -1,0 +1,352 @@
+{
+  "insert": {
+    "id": "smoke0001abcd",
+    "tray_track_id": 14,
+    "ts": "2026-10-03T23:00:00.000+00:00",
+    "camera_id": "phone-1",
+    "source": "recorded",
+    "frame_id": 1,
+    "bbox": [
+      0.1,
+      0.1,
+      0.9,
+      0.9
+    ],
+    "foods": [
+      {
+        "cls": "rice",
+        "display": "rice",
+        "conf": 0.91,
+        "track_id": null,
+        "bbox": [
+          0.2,
+          0.2,
+          0.5,
+          0.5
+        ],
+        "area_frac": 0.09,
+        "container_cls": "plate",
+        "container_area_ratio": 0.31,
+        "leftover_frac": 0.6,
+        "leftover_level": "most",
+        "est_mass_g": 100.0,
+        "method": "box-area"
+      },
+      {
+        "cls": "fries",
+        "display": "fries",
+        "conf": 0.62,
+        "track_id": null,
+        "bbox": [
+          0.5,
+          0.2,
+          0.8,
+          0.5
+        ],
+        "area_frac": 0.09,
+        "container_cls": "plate",
+        "container_area_ratio": 0.31,
+        "leftover_frac": 0.4,
+        "leftover_level": "some",
+        "est_mass_g": 50.0,
+        "method": "box-area"
+      }
+    ],
+    "snapshot_path": null,
+    "trigger": "manual",
+    "status": "pending",
+    "vlm": null,
+    "rev": 1,
+    "service_id": 1791066000000,
+    "service_name": "Lunch",
+    "ts_ms": 1791068400000,
+    "snapshot_url": "/observations/smoke0001abcd/snapshot.jpg"
+  },
+  "vlm": {
+    "id": "smoke0001abcd",
+    "tray_track_id": 14,
+    "ts": "2026-10-03T23:00:00.000+00:00",
+    "camera_id": "phone-1",
+    "source": "recorded",
+    "frame_id": 1,
+    "bbox": [
+      0.1,
+      0.1,
+      0.9,
+      0.9
+    ],
+    "foods": [
+      {
+        "cls": "rice",
+        "display": "rice",
+        "conf": 0.91,
+        "track_id": null,
+        "bbox": [
+          0.2,
+          0.2,
+          0.5,
+          0.5
+        ],
+        "area_frac": 0.09,
+        "container_cls": "plate",
+        "container_area_ratio": 0.31,
+        "leftover_frac": 0.7,
+        "leftover_level": "most",
+        "est_mass_g": 120.0,
+        "method": "vlm"
+      }
+    ],
+    "snapshot_path": null,
+    "trigger": "manual",
+    "status": "pending",
+    "vlm": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "latency_ms": 2300.0,
+      "items": [
+        {
+          "name": "rice",
+          "leftover_fraction": 0.7,
+          "est_mass_g": 120,
+          "confidence": 0.8,
+          "notes": null
+        }
+      ],
+      "summary": "One plate of rice, mostly left.",
+      "error": null
+    },
+    "rev": 2,
+    "service_id": 1791066000000,
+    "service_name": "Lunch",
+    "ts_ms": 1791068400000,
+    "snapshot_url": "/observations/smoke0001abcd/snapshot.jpg"
+  },
+  "reject": {
+    "id": "smoke0001abcd",
+    "tray_track_id": 14,
+    "ts": "2026-10-03T23:00:00.000+00:00",
+    "camera_id": "phone-1",
+    "source": "recorded",
+    "frame_id": 1,
+    "bbox": [
+      0.1,
+      0.1,
+      0.9,
+      0.9
+    ],
+    "foods": [
+      {
+        "cls": "rice",
+        "display": "rice",
+        "conf": 0.91,
+        "track_id": null,
+        "bbox": [
+          0.2,
+          0.2,
+          0.5,
+          0.5
+        ],
+        "area_frac": 0.09,
+        "container_cls": "plate",
+        "container_area_ratio": 0.31,
+        "leftover_frac": 0.7,
+        "leftover_level": "most",
+        "est_mass_g": 120.0,
+        "method": "vlm"
+      }
+    ],
+    "snapshot_path": null,
+    "trigger": "manual",
+    "status": "rejected",
+    "vlm": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "latency_ms": 2300.0,
+      "items": [
+        {
+          "name": "rice",
+          "leftover_fraction": 0.7,
+          "est_mass_g": 120,
+          "confidence": 0.8,
+          "notes": null
+        }
+      ],
+      "summary": "One plate of rice, mostly left.",
+      "error": null
+    },
+    "rev": 3,
+    "service_id": 1791066000000,
+    "service_name": "Lunch",
+    "ts_ms": 1791068400000,
+    "snapshot_url": "/observations/smoke0001abcd/snapshot.jpg"
+  },
+  "bad": {
+    "tray_track_id": 14,
+    "ts": "2026-10-03T23:00:00.000+00:00",
+    "camera_id": "phone-1",
+    "source": "recorded",
+    "frame_id": 1,
+    "bbox": [
+      0.1,
+      0.1,
+      0.9,
+      0.9
+    ],
+    "foods": [
+      {
+        "cls": "rice",
+        "display": "rice",
+        "conf": 0.91,
+        "track_id": null,
+        "bbox": [
+          0.2,
+          0.2,
+          0.5,
+          0.5
+        ],
+        "area_frac": 0.09,
+        "container_cls": "plate",
+        "container_area_ratio": 0.31,
+        "leftover_frac": 0.7,
+        "leftover_level": "most",
+        "est_mass_g": 120.0,
+        "method": "vlm"
+      }
+    ],
+    "snapshot_path": null,
+    "trigger": "manual",
+    "status": "pending",
+    "vlm": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "latency_ms": 2300.0,
+      "items": [
+        {
+          "name": "rice",
+          "leftover_fraction": 0.7,
+          "est_mass_g": 120,
+          "confidence": 0.8,
+          "notes": null
+        }
+      ],
+      "summary": "One plate of rice, mostly left.",
+      "error": null
+    },
+    "rev": 2,
+    "service_id": 1791066000000,
+    "service_name": "Lunch",
+    "ts_ms": 1791068400000,
+    "snapshot_url": "/observations/smoke0001abcd/snapshot.jpg"
+  },
+  "expected": {
+    "_note": "Keys are the SQL column names of food_total/service_total. Compare floats with abs tolerance 1e-9. 'replay_insert' re-sends the insert payload (rev 1) after reject and must change nothing.",
+    "service_id": 1791066000000,
+    "observation_id": "smoke0001abcd",
+    "insert": {
+      "food_item_count": 2,
+      "food_total": {
+        "rice": {
+          "grams": 100,
+          "carbon_kg": 0.13,
+          "cost_usd": 0.09,
+          "water_l": 89,
+          "trays": 1,
+          "trays_leftover": 1
+        },
+        "fries": {
+          "grams": 50,
+          "carbon_kg": 0.075,
+          "cost_usd": 0.2,
+          "water_l": 54,
+          "trays": 1,
+          "trays_leftover": 0
+        }
+      },
+      "service_total": {
+        "trays": 1,
+        "pending": 1,
+        "grams": 150,
+        "carbon_kg": 0.205,
+        "landfill_kg": 0.0825,
+        "cost_usd": 0.29,
+        "water_l": 143
+      },
+      "tray_observation": {
+        "rev": 1,
+        "status": "pending",
+        "foods_method": "box-area",
+        "vlm_provider": ""
+      }
+    },
+    "vlm": {
+      "food_item_count": 1,
+      "food_total": {
+        "rice": {
+          "grams": 120,
+          "carbon_kg": 0.156,
+          "cost_usd": 0.108,
+          "water_l": 106.8,
+          "trays": 1,
+          "trays_leftover": 1
+        }
+      },
+      "service_total": {
+        "trays": 1,
+        "pending": 1,
+        "grams": 120,
+        "carbon_kg": 0.156,
+        "landfill_kg": 0.066,
+        "cost_usd": 0.108,
+        "water_l": 106.8
+      },
+      "tray_observation": {
+        "rev": 2,
+        "status": "pending",
+        "foods_method": "vlm",
+        "vlm_provider": "anthropic"
+      }
+    },
+    "reject": {
+      "food_item_count": 1,
+      "food_total": {},
+      "service_total": {
+        "trays": 0,
+        "pending": 0,
+        "grams": 0,
+        "carbon_kg": 0,
+        "landfill_kg": 0,
+        "cost_usd": 0,
+        "water_l": 0
+      },
+      "tray_observation": {
+        "rev": 3,
+        "status": "rejected",
+        "foods_method": "vlm",
+        "vlm_provider": "anthropic"
+      }
+    },
+    "replay_insert": {
+      "food_item_count": 1,
+      "food_total": {},
+      "service_total": {
+        "trays": 0,
+        "pending": 0,
+        "grams": 0,
+        "carbon_kg": 0,
+        "landfill_kg": 0,
+        "cost_usd": 0,
+        "water_l": 0
+      },
+      "tray_observation": {
+        "rev": 3,
+        "status": "rejected",
+        "foods_method": "vlm",
+        "vlm_provider": "anthropic"
+      }
+    },
+    "bad": {
+      "http_status": 530,
+      "error_contains": "traycer:invalid"
+    }
+  }
+}

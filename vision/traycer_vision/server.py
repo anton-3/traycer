@@ -13,11 +13,12 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+import os
 import socket
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from starlette.requests import HTTPConnection
 
 from traycer_vision.capture import FrameSource, PushSource, make_source
-from traycer_vision.config import Config, load_config
+from traycer_vision.config import PROJECT_DIR, Config, load_config
 from traycer_vision.observations import TrayObserver
 from traycer_vision.pipeline import AnnotateFn, Pipeline
 
@@ -51,6 +52,9 @@ class ServiceState:
     detector_name: str
     observer: TrayObserver
     vlm_worker: Any | None = None
+    mirror: Any | None = None                                 # traycer_vision.spacetime.SpacetimeMirror
+    ws_clients: set[WebSocket] = field(default_factory=set)   # open /ws/observations sockets (reset broadcast)
+    lock_file: Any | None = None
 
 
 def setup_logging() -> None:
@@ -109,13 +113,59 @@ def load_vlm_worker(cfg: Config, observer: TrayObserver) -> Any | None:
     return worker
 
 
+def load_mirror(cfg: Config, observer: TrayObserver) -> Any | None:
+    """SpacetimeDB mirror (traycer_vision/spacetime.py): journals every change and writes behind to the module.
+    Hydrates the observer from SpacetimeDB and the journal before the pipeline starts; bounded, never fatal."""
+    try:
+        from traycer_vision.spacetime import SpacetimeMirror
+    except Exception as e:
+        log.warning("SpacetimeDB mirror unavailable (%s: %s); observations stay in memory only", type(e).__name__, e)
+        return None
+    try:
+        mirror = SpacetimeMirror(cfg, observer)
+        mirror.hydrate()
+    except Exception:
+        log.exception("SpacetimeMirror failed to initialize; continuing without it")
+        return None
+    return mirror
+
+
+def acquire_process_lock(cfg: Config) -> Any:
+    """One vision service per checkout: two writers would diverge. Raises SystemExit if another holds the lock."""
+    import fcntl
+
+    path = PROJECT_DIR / ".runtime" / "vision.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(path, "a+", encoding="utf-8")
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        fh.seek(0)
+        other = fh.read().strip() or "?"
+        fh.close()
+        raise SystemExit(f"another vision service (pid {other}) holds {path}; stop it first "
+                         f"(lsof -nP -iTCP:{int(cfg.server.port)} -sTCP:LISTEN)") from None
+    fh.seek(0)
+    fh.truncate()
+    fh.write(str(os.getpid()))
+    fh.flush()
+    return fh
+
+
 def build_service(cfg: Config) -> ServiceState:
     source = make_source(cfg)
     detector, detector_name = load_detector(cfg)
     observer = TrayObserver(cfg, camera_id=str(cfg.source.get("camera_id", "phone-1")), source_kind=source.kind)
+    mirror = load_mirror(cfg, observer)  # hydrates before the pipeline can emit
     pipeline = Pipeline(cfg, source, detector=detector, annotate_fn=load_annotate(cfg), observer=observer)
+    vlm_worker = load_vlm_worker(cfg, observer)
+    if mirror is not None and vlm_worker is not None and cfg.get("vlm", {}).get("resubmit_on_start", True):
+        try:
+            mirror.resubmit_vlm(vlm_worker)
+        except Exception:
+            log.exception("VLM resubmission after hydration failed")
     return ServiceState(cfg=cfg, source=source, pipeline=pipeline, detector_name=detector_name,
-                        observer=observer, vlm_worker=load_vlm_worker(cfg, observer))
+                        observer=observer, vlm_worker=vlm_worker, mirror=mirror)
 
 
 def lan_ip() -> str | None:
@@ -140,16 +190,21 @@ def log_urls(cfg: Config) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_logging()
     cfg = load_config()
+    lock_file = acquire_process_lock(cfg)
     svc = await asyncio.to_thread(build_service, cfg)  # model load can take seconds
+    svc.lock_file = lock_file
     app.state.svc = svc
     svc.source.start()
     svc.pipeline.start()
+    if svc.mirror is not None:
+        svc.mirror.start()
     log.info("source=%s (%s) detector=%s camera_id=%s", cfg.source.kind, svc.source.kind, svc.detector_name,
              svc.pipeline.camera_id)
     log_urls(cfg)
     try:
         yield
     finally:
+        # Producers first, then the VLM, then the mirror (journals what is queued, brief grace to send).
         svc.pipeline.stop()
         svc.source.stop()
         vlm_close = getattr(svc.vlm_worker, "close", None)
@@ -158,9 +213,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 vlm_close()
             except Exception:
                 log.exception("VLM worker close failed")
+        if svc.mirror is not None:
+            try:
+                svc.mirror.close()
+            except Exception:
+                log.exception("SpacetimeDB mirror close failed")
         close = getattr(svc.pipeline.detector, "close", None)
         if callable(close):
             close()
+        try:
+            lock_file.close()
+        except OSError:
+            pass
         log.info("shutdown complete")
 
 
@@ -384,9 +448,12 @@ async def reject_observation(conn: Request, oid: str) -> Response:
 
 @app.websocket("/ws/observations")
 async def ws_observations(ws: WebSocket) -> None:
-    """Pushes each new or updated TrayObservation (status change, VLM result) as JSON."""
+    """Pushes each new or updated TrayObservation (status change, VLM result) as JSON.
+    After a service reset it pushes {"reset": true, "service_id": N}: clients drop their list and re-fetch."""
     await ws.accept()
-    observer = svc_of(ws).observer
+    svc = svc_of(ws)
+    observer = svc.observer
+    svc.ws_clients.add(ws)
     closed = asyncio.create_task(_until_closed(ws))
     last_seq = observer.seq
     try:
@@ -400,7 +467,35 @@ async def ws_observations(ws: WebSocket) -> None:
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
+        svc.ws_clients.discard(ws)
         closed.cancel()
+
+
+async def _broadcast(svc: ServiceState, message: dict[str, Any]) -> int:
+    sent = 0
+    for ws in list(svc.ws_clients):
+        try:
+            await ws.send_json(message)
+            sent += 1
+        except Exception:
+            svc.ws_clients.discard(ws)
+    return sent
+
+
+@app.post("/service/start")
+async def service_start(conn: Request, name: str = Query("Lunch", min_length=1, max_length=64)) -> dict[str, Any]:
+    """Reset for the next service: flush the mirror, open a new SpacetimeDB service, forget the in-memory
+    observations, and tell every connected page to re-fetch. Previous services stay queryable by service_id."""
+    svc = svc_of(conn)
+    if svc.mirror is not None:
+        service_id = await asyncio.to_thread(svc.mirror.start_service, name)
+    else:
+        service_id = int(time.time() * 1000)
+    cleared = svc.observer.clear()
+    notified = await _broadcast(svc, {"reset": True, "service_id": service_id, "name": name})
+    log.info("service started: %s (%d) cleared %d observation(s), notified %d client(s)", name, service_id,
+             cleared, notified)
+    return {"service_id": service_id, "name": name, "cleared": cleared, "notified": notified}
 
 
 @app.get("/health")
@@ -420,6 +515,7 @@ async def health(conn: Request) -> dict[str, Any]:
         "observations": counts["total"],
         "pending": counts["pending"],
         "vlm": svc.vlm_worker is not None,
+        "spacetimedb": svc.mirror.status() if svc.mirror is not None else {"enabled": False},
     }
 
 
