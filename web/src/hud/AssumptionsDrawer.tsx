@@ -2,8 +2,6 @@ import { EMISSIONS_NOTE, FOODS, foodById } from '../config/foods'
 import { MENUS } from '../config/menus'
 import { SIM_PARAMS } from '../config/sim'
 import { useSim } from '../store'
-import { pct } from './format'
-import { RemoteSimulationSource } from '../data/remote'
 
 /** Everything the numbers on screen are built from, read straight from config. */
 export function AssumptionsDrawer() {
@@ -13,7 +11,7 @@ export function AssumptionsDrawer() {
   const source = useSim(s=>s.source)
   if (!show) return null
   const p = SIM_PARAMS
-  const live=source instanceof RemoteSimulationSource?source.config:null
+  const live=source.remote?source.config:null
 
   return (
     <div className="drawer-backdrop" onClick={() => setShow(false)}>
@@ -31,22 +29,18 @@ export function AssumptionsDrawer() {
 
         {live ? <><h3>Autonomous students</h3><ul>
           <li>The server maintains {live.population} concurrent visits after gradual arrivals, replacing each departing student.</li>
-          <li>GPT-6 Luna chooses whole grams, eating steps, invitations, and dialogue using each student's personal history. Paths, seating, service, and food accounting are deterministic.</li>
+          <li>The configured model chooses whole grams, eating steps, invitations, and dialogue using each student's personal history. Paths, seating, service, and food accounting are deterministic.</li>
           <li>Students must eat something, cannot get seconds, and stop walking and eating during conversations. Conversations need individual consent, proximity within {live.proximity} m, and line of sight.</li>
           <li>Visits have a {live.visitMs/1000} s safety deadline and {live.maxDecisions} decision / {live.tokenLimit.toLocaleString()} token limits. Failures retry before a legal deterministic fallback.</li>
           <li>Waste is counted once when deposited. Percentages compare waste to served mass on returned trays; active trays are excluded.</li>
-        </ul><h3>Current menu</h3><ul>{live.menu.map(f=><li key={f.id}>{f.name}: up to {f.maxGrams} g, with a {live.maxTrayGrams} g total cap and an individual appetite cap.</li>)}</ul><p>No emissions factors or predicted menu comparisons are applied to the live agent run.</p></> : <><h3>Diners</h3>
+        </ul><h3>Current menu</h3><ul>{live.menu.map(f=><li key={f.id}>{f.name}: up to {f.maxGrams} g, with a {live.maxTrayGrams} g total cap and an individual appetite cap.</li>)}</ul><p>No emissions factors or predicted menu comparisons are applied to the live agent run.</p></> : <><h3>Scripted students</h3>
         <ul>
-          <li>
-            Arrive at random, one every {p.meanInterarrivalSec} s on average, for {(p.serviceDurationSec * p.clockSecondsPerSimSecond) / 3600}{' '}
-            hours of service on the clock.
-          </li>
-          <li>Pass every food station and take each item with the probability listed below.</li>
-          <li>Pick a free seat at random among {seats} seats, eat, then empty their tray at the return station.</li>
-          <li>
-            Leftovers vary between diners: most leave little and a few leave a lot, averaging out to the menu's figure below.
-            Leftovers count as waste when the tray is returned.
-          </li>
+          <li>The demo uses the same cafeteria rules as the live agent simulation, with 20 concurrent visits and gradual arrivals among {seats} seats.</li>
+          <li>Thirteen named characters have fixed traits and outfits. Other students have seeded random traits and no shirts or hats. All body colors are random.</li>
+          <li>Scripted decisions use hunger, appetite, preferences, sustainability, peer influence, haste, and sociability. Eating speed controls consumption time.</li>
+          <li>Conversations require proximity and consent and pause eating and walking. Dialogue is scripted; no model or network connection is required.</li>
+          <li>Admissions stop after {p.serviceDurationSec} simulation seconds; existing visits finish. Waste is accounted for at tray return.</li>
+          <li>Menu figures below are serving ceilings. Demo totals and comparisons reflect character choices, rather than assumed take rates or mean consumption.</li>
         </ul>
 
         {MENUS.map((menu) => (
@@ -58,8 +52,6 @@ export function AssumptionsDrawer() {
                 <tr>
                   <th>Food</th>
                   <th className="num">Portion</th>
-                  <th className="num">Taken by</th>
-                  <th className="num">Avg eaten</th>
                 </tr>
               </thead>
               <tbody>
@@ -70,8 +62,6 @@ export function AssumptionsDrawer() {
                       {item.note && <div className="note">{item.note}</div>}
                     </td>
                     <td className="num">{item.portionGrams} g</td>
-                    <td className="num">{pct(item.takeRate)}</td>
-                    <td className="num">{pct(item.meanEaten)}</td>
                   </tr>
                 ))}
               </tbody>

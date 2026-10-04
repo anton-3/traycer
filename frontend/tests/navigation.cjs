@@ -677,7 +677,7 @@ async function testControllerLifetimes() {
   h.document.getElementById('simLoad').dispatchEvent({ type: 'click' });
   const simulationRequest = h.requests.at(-1);
   assert.equal(simulationRequest.url.href, 'http://localhost:5173/', 'simulation is checked only when requested');
-  simulationRequest.resolve({ ok: true, text: async () => '<title>Traycer — Food Waste Simulation</title>' });
+  simulationRequest.resolve({ ok: true, text: async () => '<title>Traycer Agent Sim</title>' });
   await h.settle();
   const frame = h.document.querySelector('iframe');
   assert.equal(frame.src, 'http://localhost:5173/');

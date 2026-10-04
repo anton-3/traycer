@@ -3,7 +3,7 @@ import { LAYOUT } from './config/layout'
 import { MENUS, menuById } from './config/menus'
 import { AGENT_COLORS, SIM_PARAMS } from './config/sim'
 import { LocalSimulationSource, type SimulationSource } from './data/source'
-import { runToCompletion, type SimConfig } from './sim/engine'
+import { type SimConfig } from './sim/engine'
 import { summarize, type Summary } from './sim/metrics'
 import { RemoteSimulationSource } from './data/remote'
 
@@ -75,7 +75,7 @@ function snapshot(source: SimulationSource): HudSnapshot {
     tableOccupancy[seat.tableId] = (tableOccupancy[seat.tableId] ?? 0) + 1
   })
   return {
-    clockLabel: formatClock(source.remote ? source.time / SIM_PARAMS.clockSecondsPerSimSecond : source.time),
+    clockLabel: formatClock(source.time / SIM_PARAMS.clockSecondsPerSimSecond),
     finished: source.finished,
     summary: source.remote ? { ...summarize(source.stats), co2eKg: 0, foods: summarize(source.stats).foods.map(f => ({...f, co2eKg: 0})) } : summarize(source.stats),
     dinersInside: source.agents.length,
@@ -86,13 +86,23 @@ function snapshot(source: SimulationSource): HudSnapshot {
 
 const comparisonCache = new Map<number, Record<string, Summary>>()
 
-function compareMenus(seed: number): Record<string, Summary> {
-  let result = comparisonCache.get(seed)
-  if (!result) {
-    result = Object.fromEntries(MENUS.map((menu) => [menu.id, summarize(runToCompletion(configFor(menu.id, seed)))]))
-    comparisonCache.set(seed, result)
-  }
-  return result
+const pendingComparisons = new Map<number,Promise<Record<string,Summary>>>()
+function compareMenus(seed:number):Promise<Record<string,Summary>> {
+  const cached=comparisonCache.get(seed)
+  if(cached)return Promise.resolve(cached)
+  const pending=pendingComparisons.get(seed)
+  if(pending)return pending
+  const promise=new Promise<Record<string,Summary>>((resolve,reject)=>{
+    const worker=new Worker(new URL('./sim/comparison.worker.ts',import.meta.url),{type:'module'})
+    worker.onmessage=event=>{
+      worker.terminate()
+      if(event.data.error)reject(Error(event.data.error))
+      else {comparisonCache.set(seed,event.data.result);resolve(event.data.result)}
+    }
+    worker.onerror=event=>{worker.terminate();reject(Error(event.message))}
+  }).finally(()=>pendingComparisons.delete(seed))
+  pendingComparisons.set(seed,promise)
+  return promise
 }
 
 export const useSim = create<SimState>((set, get) => {
@@ -104,8 +114,7 @@ export const useSim = create<SimState>((set, get) => {
     // The headless runs take a moment, so let the new scene paint first.
     if (!cached) {
       setTimeout(() => {
-        const comparison = compareMenus(seed)
-        if (get().mode === 'local' && get().seed === seed) set({ comparison })
+        void compareMenus(seed).then(comparison=>{ if(get().mode==='local'&&get().seed===seed)set({comparison}) }).catch(error=>{if(get().mode==='local'&&get().seed===seed)set({remoteError:error.message})})
       }, 50)
     }
   }
@@ -122,7 +131,7 @@ export const useSim = create<SimState>((set, get) => {
   }
   const initialMode = import.meta.env.VITE_SIM_MODE === 'local' ? 'local' : 'remote'
   const initialSource = initialMode === 'remote' ? live() : new LocalSimulationSource(configFor(MENUS[0].id, SIM_PARAMS.defaultSeed))
-  if (initialMode === 'local') setTimeout(() => set({ comparison: compareMenus(SIM_PARAMS.defaultSeed) }), 50)
+  if (initialMode === 'local') setTimeout(() => {void compareMenus(SIM_PARAMS.defaultSeed).then(comparison=>{if(get().mode==='local'&&get().seed===SIM_PARAMS.defaultSeed)set({comparison})}).catch(error=>set({remoteError:error.message}))}, 50)
 
   return {
     mode: initialMode, remoteStatus: 'connecting', remoteAllowed: false, remoteError: '', selectedStudentId: null,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { validateConfig, fallback } from '@traycer/sim-core';
+import { CHARACTERS, personaForCharacter, validateConfig, fallback } from '@traycer/sim-core';
 import { loadEnvironment } from '../src/environment';
 import { connect, subscribe, bootstrapOperator } from '../src/connection';
 import { wireAction } from '../src/llm';
@@ -40,6 +40,11 @@ try{
   await conn.reducers.controlRun({runId,command:'pause',value:0});await conn.reducers.releaseWorker({runId,epoch});
   const service=new Service(conn,runId,config,true);await service.start();await service.conn.reducers.controlRun({runId,command:'pause',value:0});service.conn.disconnect();
   await until(()=>service.conn!==conn&&service.conn.isActive);assert.equal(service.conn.db.run.runId.find(runId)!.status,'paused');
-  await service.conn.reducers.controlRun({runId,command:'resume',value:0});await until(()=>JSON.parse(service.conn.db.run.runId.find(runId)!.metricsJson).exited>=2,30000);
-  await service.stop();service.conn.disconnect();console.log(JSON.stringify({verified:runId,authorization:true,claimRace:true,usageIdempotency:true,pauseBuffer:true,submitIdempotency:true,staleFence:true,watchdog:true,reconnect:true,replacement:true}));
+  await service.conn.reducers.controlRun({runId,command:'resume',value:0});await until(()=>JSON.parse(service.conn.db.run.runId.find(runId)!.metricsJson).exited>=2,60000);
+  const completed=[...service.conn.db.summary.iter()].filter(v=>v.runId===runId).map(v=>JSON.parse(v.json));
+  const special=completed.find(v=>v.student.characterId==='spacetime-fan');assert.ok(special,'The second visit should be Spacetime Fan');
+  assert.equal(special.student.name,'Spacetime Fan');assert.deepEqual(special.student.appearance,{shirt:'spacetime',hat:'black-snapback'});
+  assert.deepEqual(special.student.persona,personaForCharacter(CHARACTERS[0],config.menu));
+  assert.ok(completed.some(v=>v.student.characterId===null));
+  await service.stop();service.conn.disconnect();console.log(JSON.stringify({verified:runId,authorization:true,claimRace:true,usageIdempotency:true,pauseBuffer:true,submitIdempotency:true,staleFence:true,watchdog:true,reconnect:true,replacement:true,characterPersistence:true}));
 }finally{viewer.disconnect();if(conn.isActive){await conn.reducers.controlRun({runId,command:'pause',value:0}).catch(()=>{});conn.disconnect();}}

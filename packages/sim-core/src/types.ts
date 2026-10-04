@@ -1,6 +1,7 @@
 import type { Layout, Vec2 } from './layout';
 export type { Layout, Vec2 } from './layout';
 export const VERSION = '1.0.0';
+export interface AgentAppearance { shirt?: string|null; hat?: string|null }
 export interface Food { id: string; name: string; description: string; maxGrams: number; tags: string[] }
 export interface Config {
   population: number; seed: number; menu: Food[]; layout: Layout; arrivalMs: number; walkSpeed: number;
@@ -18,6 +19,7 @@ export interface TrayItem { foodId: string; chosen: number; served: number; cons
 export interface Memory { sequence: number; time: number; type: string; detail: unknown }
 export interface EatAction { started: number; ends: number; portions: Portion[]; base: Record<string, number> }
 export interface Student {
+  characterId?: string|null; appearance?: AgentAppearance;
   id: string; name: string; color: string; phase: Phase; activity: Activity; position: Vec2; heading: number; path: Vec2[];
   motionRevision: number; phaseStarted: number; activityStarted: number; activityEnds: number;
   entered: number; seated: number|null; seatId: string|null; queueId: number|null; station: number;
@@ -32,7 +34,7 @@ export type ActionKind = 'choose_food'|'eat'|'finish_meal'|'invite_nearby'|'resp
 export interface Action { kind: ActionKind; explanation: string; portions?: Portion[]; targets?: string[]; invitationId?: string; join?: boolean; message?: string; topic?: string }
 export interface DecisionContext {
   version: string; time: number; config: { menu: Food[]; maxTrayGrams: number; mealMs: number; visitMs: number; maxGroup: number };
-  student: Pick<Student,'id'|'name'|'phase'|'activity'|'entered'|'seated'|'persona'|'tray'|'memory'|'tokens'|'decisions'>;
+  student: Pick<Student,'characterId'|'id'|'name'|'phase'|'activity'|'entered'|'seated'|'persona'|'tray'|'memory'|'tokens'|'decisions'>;
   nearby: { id: string; name: string; activity: Activity; distance: number }[];
   conversation: { id: string; members: {id:string;name:string}[]; turn: number; remainingMs: number }|null;
   invitation: { id: string; from: string; topic: string }|null; legal: ActionKind[];
@@ -46,6 +48,7 @@ export interface Waste { id: string; studentId: string; foodId: string; served: 
 export interface Summary { id: string; entered: number; exited: number; student: Student; waste: Waste[]; reason: string }
 export interface State {
   version: string; runId: string; config: Config; status: 'running'|'paused'|'draining'|'stopped'|'awaiting_worker'|'storage_blocked';
+  castCursor?: number;
   resumeStatus?: 'running'|'draining'|null;
   time: number; speed: number; sequence: number; visitSequence: number; nextAdmission: number; admissionTarget: number;
   students: Record<string,Student>; jobs: Record<string,Job>; conversations: Record<string,Conversation>; invitations: Record<string,Invitation>;

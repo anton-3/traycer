@@ -2,11 +2,12 @@ import { DbConnection } from '../../../sim/src/module_bindings'
 import type { Config, Student, World as CoreWorld, Message, Waste, Persona, Memory } from '../../../packages/sim-core/src/types'
 import { interpolateMotion, motionSnapshot, type MotionSnapshot } from '../../../packages/sim-core/src/snapshot'
 import { LAYOUT } from '../config/layout'
-import { registerLiveFoods, foodById } from '../config/foods'
+import { registerLiveFoods } from '../config/foods'
 import { MENUS } from '../config/menus'
 import { buildWorld, type World } from '../sim/world'
 import type { Agent, SimStats, WasteEvent } from '../sim/engine'
 import type { SimulationSource } from './source'
+import { projectStudent, projectWorld, projectWaste } from './projection'
 
 export class RemoteSimulationSource implements SimulationSource {
   readonly remote=true
@@ -53,23 +54,22 @@ export class RemoteSimulationSource implements SimulationSource {
     if(!run){this.status=this.requestedRun?'run not found':'waiting for a run';return}
     this.runId=run.runId;this.status=run.status;this.speed=run.speed;this.finished=run.status==='stopped';
     const key=run.runId+run.configJson;if(key!==this.worldKey){this.worldKey=key;this.config=JSON.parse(run.configJson);registerLiveFoods(this.config!.menu);const w=JSON.parse(run.worldJson) as CoreWorld;
-      this.world={layout:this.config!.layout,seats:w.seats.map((p,i)=>({id:i,tableId:p.tableId,x:p.x,z:p.z,facing:Math.cos(p.heading)>0?1:-1})),stations:w.stations,bins:[{id:'trays',kind:'trays',label:'Trays',color:'#8a93a6',x:this.config!.layout.wasteStation.minX,z:this.config!.layout.wasteStation.minZ},...w.bins.map(p=>({id:p.foodId,kind:'food' as const,foodId:p.foodId,label:foodById(p.foodId).name,color:foodById(p.foodId).color,x:p.x,z:this.config!.layout.wasteStation.minZ+.5}))],linePositions:w.queue,standPoints:w.bins,obstacles:[]};this.frames.clear();}
+      this.world=projectWorld(this.config!,w);this.frames.clear();}
     const core=JSON.parse(run.worldJson) as CoreWorld,seatIndex=new Map(core.seats.map((p,i)=>[p.id,i]));
     const records=[...conn.db.student.iter()].filter(r=>r.runId===run.runId);
     const changedTime=this.time!==run.time/1000;this.time=run.time/1000;if(changedTime)this.receivedAt=performance.now();
     this.details.clear();this.seatOccupant=this.world.seats.map(()=>-1);
     this.agents=records.map(r=>{const base=JSON.parse(r.stateJson),inspection=conn.db.inspection.id.find(r.id);const persona=inspection?JSON.parse(inspection.personaJson):null,memory=inspection?JSON.parse(inspection.memoryJson):[];
       const items=[...conn.db.tray.iter()].filter(t=>t.studentId===r.id),s={...base,persona,memory,tray:items.map(t=>({foodId:t.foodId,chosen:base.chosenPortions?.[t.foodId]??t.served,served:t.served,consumed:t.consumed,remaining:t.remaining,deposited:t.deposited}))} as Student;
-      this.details.set(r.id,{student:s,persona,memory});const id=Number(r.id.split(':').slice(-1)[0]),seatId=s.seatId?seatIndex.get(s.seatId)??-1:-1;
+      if(persona)this.details.set(r.id,{student:s,persona,memory});const id=Number(r.id.split(':').slice(-1)[0]),seatId=s.seatId?seatIndex.get(s.seatId)??-1:-1;
       if(seatId>=0&&s.phase!=='walking_to_return'&&s.phase!=='depositing'&&s.phase!=='exiting')this.seatOccupant[seatId]=id;
       const snap=motionSnapshot(s,run.time),previous=this.frames.get(r.id);if(!previous)this.frames.set(r.id,{a:snap,b:snap});else if(previous.b.time!==snap.time)this.frames.set(r.id,{a:previous.b,b:snap});
-      const phases:Record<Student['phase'],Agent['phase']>={entering:'entering',queueing:'queue',selecting_food:'queue',collecting_food:'queue',waiting_for_seat:'toSeat',walking_to_seat:'toSeat',dining:'eating',walking_to_return:'toReturn',depositing:'dumping',exiting:'exiting'};
-      return {id,serverId:r.id,name:r.name,activity:r.activity,explanation:s.explanation,color:s.color,x:s.position.x,z:s.position.z,hx:Math.sin(s.heading),hz:Math.cos(s.heading),phase:phases[s.phase],path:s.activity==='walking'?s.path:[],lineIndex:s.queueId??-1,servedAt:s.station-1,timer:0,eatDuration:0,tray:items.filter(t=>t.served>0&&!t.deposited).map(t=>({foodId:t.foodId,servedGrams:t.served,eatenFraction:t.served?t.consumed/t.served:0,remainingGrams:t.remaining})),seatId};
+      return projectStudent(s,seatIndex);
     });
     for(const key of this.frames.keys())if(!this.details.has(key))this.frames.delete(key);
     const m=JSON.parse(run.metricsJson);this.stats={dinersEntered:m.entered,traysReturned:m.trays,byFood:Object.fromEntries(Object.entries(m.byFood).map(([id,value])=>{const v=value as {served:number;waste:number};return [id,{servedGrams:v.served,wastedGrams:v.waste}]}))};
     this.messages=[...conn.db.message.iter()].filter(m=>m.runId===run.runId).map(m=>JSON.parse(m.json)).sort((a,b)=>a.started-b.started);
-    this.wasteEvents=[...conn.db.waste.iter()].filter(w=>w.runId===run.runId).map(w=>{const x=JSON.parse(w.json) as Waste;return {time:x.time/1000,foodId:x.foodId,grams:x.grams,tableId:'',seat:x.seat??x.bin,bin:x.bin}}).sort((a,b)=>a.time-b.time);
+    this.wasteEvents=[...conn.db.waste.iter()].filter(w=>w.runId===run.runId).map(w=>{const x=JSON.parse(w.json) as Waste;return projectWaste(x,core);}).sort((a,b)=>a.time-b.time);
     this.dinersRemaining=Math.max(0,run.target-run.active);
   }
   /** Presentation interpolation only; never advance the authoritative world. */

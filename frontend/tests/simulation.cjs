@@ -21,7 +21,7 @@ class Node {
   remove() { this.removed = true; }
   focus() { this.focused = true; }
 }
-function setup(address = 'http://localhost:8010/simulation', online = true, body = '<title>Traycer - Food Waste Simulation</title>', responseType = 'cors') {
+function setup(address = 'http://localhost:8010/simulation', online = true, body = '<title>Traycer Agent Sim</title>', responseType = 'cors') {
   const nodes = new Map([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Node()]));
   const get = id => { assert.ok(nodes.has(id), `Missing simulation UI element: ${id}`); return nodes.get(id); };
   get('simEmbed').dataset.simUrl = 'http://localhost:5183';
