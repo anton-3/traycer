@@ -141,5 +141,131 @@ class EndpointTests(unittest.TestCase):
             client.close()
 
 
+class CloudSnapshotEndpointTests(unittest.TestCase):
+    """POST /insights summarizes the dashboard's SpacetimeDB snapshot, independent of the camera observer."""
+
+    def setUp(self):
+        from traycer_vision.server import app
+
+        class Untouched:  # any use of the live observer by the cloud path is a bug
+            def __getattr__(self, name):
+                raise AssertionError(f"POST /insights touched observer.{name}")
+
+        class Insights:
+            def __init__(self):
+                self.calls = []
+
+            async def get(self, observations):
+                self.calls.append(observations)
+                return {"status": "ready", "summary": "From cloud.", "totals": waste_totals(observations)}
+
+        self.insights = Insights()
+        self.app = app
+        self.svc = SimpleNamespace(cfg={}, observer=Untouched(), insights=self.insights)
+        self.client = TestClient(app)  # No lifespan: no detector or camera starts.
+        self.patch = patch.object(app.state, "svc", self.svc, create=True)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.client.close()
+
+    def post(self, body):
+        return self.client.post("/insights", json=body)
+
+    @staticmethod
+    def wire(*trays):
+        return {"observations": [t.model_dump(mode="json") for t in trays]}
+
+    def test_cloud_snapshot_is_summarized_without_the_observer(self):
+        response = self.post(self.wire(tray("a", est_mass_g=100), tray("b", est_mass_g=40)))
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["totals"]["grams"], 140)
+        self.assertIn("no-store", response.headers["cache-control"])
+        [received] = self.insights.calls
+        self.assertTrue(all(isinstance(o, TrayObservation) for o in received), "captures are validated into models")
+        self.assertEqual([o.id for o in received], ["a", "b"])
+
+    def test_totals_are_recomputed_not_taken_from_the_browser(self):
+        body = self.wire(tray("a", est_mass_g=100))
+        body.update({"grams": 999999, "totals": {"grams": 999999}, "summary": "injected"})
+        response = self.post(body)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["totals"]["grams"], 100)
+        self.assertEqual(len(self.insights.calls), 1)
+
+    def test_rejected_captures_do_not_count(self):
+        response = self.post(self.wire(tray("a", est_mass_g=100), tray("x", status="rejected", est_mass_g=900)))
+        self.assertEqual(response.json()["totals"]["grams"], 100)
+
+    def test_empty_snapshot_and_exactly_the_limit_are_accepted(self):
+        self.assertEqual(self.post({"observations": []}).status_code, 200)
+        many = self.wire(*[tray(f"t{i}", est_mass_g=1) for i in range(1000)])
+        response = self.post(many)
+        self.assertEqual(response.status_code, 200, response.text[:200])
+        self.assertEqual(len(self.insights.calls[-1]), 1000)
+
+    def test_oversized_snapshot_is_rejected_before_insights_run(self):
+        response = self.post(self.wire(*[tray(f"t{i}") for i in range(1001)]))
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.insights.calls, [])
+
+    def test_malformed_bodies_are_422_and_never_reach_insights(self):
+        good = tray("a", est_mass_g=10).model_dump(mode="json")
+        bad_status = {**good, "status": "maybe"}
+        bad_id = {k: v for k, v in good.items() if k != "id"}
+        bad_bbox = {**good, "bbox": [0, 0, 1]}
+        bad_food = {**good, "foods": [{"display": "rice"}]}
+        bad_conf = {**good, "foods": [{**good["foods"][0], "conf": 2}]}
+        for label, body in [
+            ("missing observations", {}),
+            ("null observations", {"observations": None}),
+            ("not a list", {"observations": "rice"}),
+            ("object instead of list", {"observations": {"a": good}}),
+            ("scalar entry", {"observations": [1]}),
+            ("bad status", {"observations": [bad_status]}),
+            ("missing id", {"observations": [bad_id]}),
+            ("bad bbox", {"observations": [bad_bbox]}),
+            ("bad food", {"observations": [bad_food]}),
+            ("confidence out of range", {"observations": [bad_conf]}),
+            ("one bad among good", {"observations": [good, bad_status]}),
+        ]:
+            response = self.post(body)
+            self.assertEqual(response.status_code, 422, label)
+        self.assertEqual(self.insights.calls, [], "invalid snapshots never reach Gemini")
+        for raw in (b"not json", b"[]", b"null", b""):
+            response = self.client.post("/insights", content=raw, headers={"content-type": "application/json"})
+            self.assertEqual(response.status_code, 422, raw)
+
+    def test_snapshot_does_not_mutate_server_state(self):
+        before = dict(vars(self.svc))
+        self.post(self.wire(tray("a", est_mass_g=100)))
+        self.assertEqual(vars(self.svc).keys(), before.keys())
+        self.assertIs(self.svc.insights, self.insights)
+        self.assertIs(self.svc.observer, before["observer"], "observer object untouched and never read")
+
+    def test_legacy_snapshot_without_review_metadata_is_accepted(self):
+        o = tray("a", est_mass_g=10).model_dump(mode="json")
+        for key in ("reviewed_by", "review_reason", "vlm"):
+            o.pop(key, None)
+        self.assertEqual(self.post({"observations": [o]}).status_code, 200)
+
+    def test_get_still_reads_the_observer(self):
+        class Observer:
+            def list(self, limit):
+                return [tray(est_mass_g=70)]
+        self.svc.observer = Observer()
+        response = self.client.get("/insights")
+        self.assertEqual(response.json()["totals"]["grams"], 70)
+
+    def test_post_works_when_the_camera_has_no_observations(self):
+        class Empty:
+            def list(self, limit):
+                return []
+        self.svc.observer = Empty()
+        response = self.post(self.wire(tray("a", est_mass_g=55)))
+        self.assertEqual(response.json()["totals"]["grams"], 55, "cloud data does not depend on camera captures")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

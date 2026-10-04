@@ -27,12 +27,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.requests import HTTPConnection
 from starlette.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from traycer_vision.capture import FrameSource, PushSource, make_source
 from traycer_vision.config import PROJECT_DIR, Config, load_config
 from traycer_vision.insights import GeminiInsights
 from traycer_vision.observations import TrayObserver
 from traycer_vision.pipeline import AnnotateFn, Pipeline
+from traycer_vision.schema import TrayObservation
 
 log = logging.getLogger("traycer_vision.server")
 
@@ -423,6 +425,24 @@ async def service_insights(conn: Request) -> Response:
         svc.insights = GeminiInsights(svc.cfg.get("insights", {}))
     # Exactly the same newest 1,000 captures requested by the dashboard.
     result = await svc.insights.get(svc.observer.list(limit=1000))
+    return JSONResponse(result, headers=NO_CACHE)
+
+
+class CloudInsightsRequest(BaseModel):
+    observations: list[TrayObservation] = Field(..., max_length=1000)
+
+
+@app.post("/insights")
+async def cloud_insights(conn: Request, snapshot: CloudInsightsRequest) -> Response:
+    """Summarize the dashboard's cloud snapshot; keep the Gemini key here.
+
+    Validate captures and calculate totals server-side instead of trusting
+    browser-supplied aggregate numbers. This does not mutate the observer.
+    """
+    svc = svc_of(conn)
+    if svc.insights is None:
+        svc.insights = GeminiInsights(svc.cfg.get("insights", {}))
+    result = await svc.insights.get(snapshot.observations)
     return JSONResponse(result, headers=NO_CACHE)
 
 

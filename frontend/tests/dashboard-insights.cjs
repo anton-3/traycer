@@ -6,6 +6,87 @@ const tray = (id, grams, status = 'accepted', display = 'rice') => ({ id, status
   ts: new Date().toISOString(), foods: [{ display, est_mass_g: grams, leftover_frac: .5 }] });
 const resolve = (request, data) => request.resolve({ ok: true, json: async () => data });
 
+async function mount(url = '/dashboard', options = {}) {
+  const h = createHarness(url, { deferAPI: true, ...options });
+  h.run('navigation.js'); h.run('dashboard.js');
+  h.context.TraycerNavigation.start({ routes: routeTemplates(h.files) });
+  return h;
+}
+
+async function cloudStates() {
+  const text = (h, id) => h.document.getElementById(id).textContent;
+  // A failed first read: no sample data on a live page, no Gemini calls, and recovery on its own.
+  let h = await mount();
+  assert.equal(text(h, 'serviceMeta'), 'Connecting to cloud…');
+  h.cloud.error();
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'Cloud unavailable');
+  assert.equal(h.document.getElementById('sourceTag').hidden, true, 'no sample-data tag on a live page');
+  assert.equal(h.document.getElementById('trayList').querySelectorAll('.tray').length, 0, 'sample trays are never shown after a live error');
+  assert.equal(text(h, 'kTrays'), '0');
+  assert.equal(text(h, 'kMass'), '0g');
+  assert.ok(!h.requests.some(r => r.url.pathname === '/insights'), 'sample data never goes to Gemini');
+  assert.ok(![...h.timers.values()].some(t => t.interval), 'no fixture ticker');
+  const tray1 = tray('a', 100);
+  h.cloud.snapshot([tray1]);
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'Lunch service · Cloud connected');
+  assert.equal(text(h, 'kTrays'), '1');
+
+  // Errors keep the last snapshot on screen and say so.
+  const mass = text(h, 'kMass'), rows = h.document.getElementById('trayList').querySelectorAll('.tray').length;
+  h.cloud.error(new Error('offline'));
+  h.cloud.error(new Error('offline again'));
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'Cloud unavailable · Showing last update');
+  assert.equal(text(h, 'kMass'), mass, 'the last snapshot is preserved');
+  assert.equal(text(h, 'kTrays'), '1');
+  assert.equal(h.document.getElementById('trayList').querySelectorAll('.tray').length, rows);
+  assert.equal(h.document.getElementById('sourceTag').hidden, true);
+  h.cloud.snapshot([tray1, tray('b', 50)]);
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'Lunch service · Cloud connected', 'a later snapshot restores the connected state');
+  assert.equal(text(h, 'kTrays'), '2');
+
+  // No open service clears the page; a new service id replaces the old data at once.
+  h.cloud.snapshot([], null);
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'No open service');
+  assert.equal(text(h, 'kTrays'), '0');
+  assert.equal(h.document.getElementById('trayList').querySelectorAll('.tray').length, 0);
+  h.cloud.snapshot([tray('z', 10)], { id: '2', name: 'Dinner' });
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'Dinner service · Cloud connected');
+  assert.equal(text(h, 'kTrays'), '1');
+
+  // Returning to a hidden tab refreshes immediately; hiding does not.
+  const reader = h.cloud.live();
+  h.document.hidden = true; h.document.dispatchEvent({ type: 'visibilitychange' });
+  assert.equal(reader.refreshes, 0);
+  h.document.hidden = false; h.document.dispatchEvent({ type: 'visibilitychange' });
+  assert.equal(reader.refreshes, 1, 'visible again triggers a cloud refresh');
+  h.window.dispatchEvent({ type: 'pagehide' });
+  assert.equal(reader.disposed, true, 'page disposal disposes the reader');
+
+  // The cloud script failed to load: say so, never fabricate trays.
+  h = await mount('/dashboard', { cloud: false });
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'Cloud unavailable');
+  assert.equal(h.document.getElementById('sourceTag').hidden, true);
+  assert.equal(text(h, 'kTrays'), '0');
+  assert.equal(h.requests.length, 0, 'no fallback to the local camera API');
+
+  // Opening the HTML file directly is the only sample-data preview.
+  h = createHarness('file:///tmp/dashboard.html', { pageFile: 'dashboard.html' });
+  h.run('navigation.js'); h.run('dashboard.js');
+  h.context.TraycerNavigation.start({ routes: routeTemplates(h.files), initialPath: '/dashboard' });
+  await h.settle();
+  assert.equal(h.cloud.instances.length, 0, 'file previews never contact the cloud');
+  assert.equal(text(h, 'serviceMeta'), 'Sample service');
+  assert.equal(h.document.getElementById('sourceTag').hidden, false);
+  assert.ok(!h.requests.some(r => r.url.pathname === '/insights'));
+}
+
 async function main() {
   const h = createHarness('/dashboard', { deferAPI: true });
   let now = Date.now();
@@ -22,11 +103,22 @@ async function main() {
   const router = h.context.TraycerNavigation.start({ routes: routeTemplates(h.files) });
   const node = id => h.document.getElementById(id);
   const requests = () => h.requests.filter(r => r.url.pathname === '/insights');
-  const socket = h.sockets.find(s => s.url.endsWith('/ws/observations'));
-  const send = observation => socket.onmessage({ data: JSON.stringify(observation) });
-  resolve(h.requests.find(r => r.url.pathname === '/observations'), [tray('a', 100), tray('b', 50, 'pending', 'salad'), tray('c', 999, 'rejected')]);
-  resolve(h.requests.find(r => r.url.pathname === '/health'), { connected: true });
+  assert.equal(h.sockets.length, 0, 'no observation socket');
+  let list = [tray('a', 100), tray('b', 50, 'pending', 'salad'), tray('c', 999, 'rejected')], serviceId = 1;
+  const deliver = () => h.cloud.snapshot([...list].reverse(), { id: String(serviceId), name: 'Lunch' });
+  // One capture arriving or changing in the next cloud poll; { reset } is a new service.
+  const send = observation => {
+    if (observation.reset) { serviceId++; list = []; } else {
+      const at = list.findIndex(o => o.id === observation.id);
+      if (at >= 0) list[at] = observation; else list.push(observation);
+    }
+    deliver();
+  };
+  assert.equal(requests().length, 0, 'nothing is sent before the first snapshot');
+  assert.equal(node('serviceMeta').textContent, 'Connecting to cloud…');
+  deliver();
   await h.settle();
+  assert.equal(node('serviceMeta').textContent, 'Lunch service · Cloud connected');
   assert.equal(node('insightsTitle').textContent, 'Insights (powered by Gemini)');
   assert.equal(node('insightsNote'), null, 'metadata line is removed');
   assert.match(node('insightsGlance').textContent, /150 g/);
@@ -38,7 +130,15 @@ async function main() {
   assert.equal(timer(800)[0], initialTimer, 'continuous arrivals cannot postpone the first batch');
   fire(800);
   assert.equal(requests().length, 1);
-  assert.equal(requests()[0].init.body, undefined, 'the server reads actual captures itself');
+  const first = requests()[0];
+  assert.equal(first.init.method, 'POST', 'the cloud snapshot is posted for summarizing');
+  assert.equal(new Headers(first.init.headers).get('content-type'), 'application/json');
+  const sent = JSON.parse(first.init.body);
+  assert.deepEqual(Object.keys(sent), ['observations'], 'only the captures are sent; totals are the server\'s job');
+  assert.deepEqual(sent.observations.map(o => o.id).sort(), ['a', 'b', 'c'], 'the whole snapshot is sent, rejected included');
+  assert.deepEqual(sent.observations.find(o => o.id === 'a').foods, list.find(o => o.id === 'a').foods);
+  assert.ok(sent.observations.every(o => !('label' in o) && !('_new' in o)), 'display-only fields never leave the browser');
+  assert.ok(requests().every(r => r.url.pathname === '/insights'));
   resolve(requests()[0], { status: 'ready', summary: '<script>plain text only</script>', refresh_after: 15 });
   await h.settle();
   assert.equal(node('insightsSummary').textContent, '<script>plain text only</script>');
@@ -57,6 +157,7 @@ async function main() {
   assert.equal(node('insightsLoading').hidden, false, 'generation shows shimmer');
   for (let i = 0; i < 100; i++) send(tray('e', i + 1));
   assert.equal(requests().length, 2, 'only one request is in flight');
+  assert.equal(JSON.parse(requests()[1].init.body).observations.find(o => o.id === 'd').foods[0].est_mass_g, 199, 'a request carries the data as of sending');
   resolve(requests()[1], { status: 'ready', summary: 'Completed snapshot.', refresh_after: 15 });
   await h.settle();
   assert.equal(node('insightsSummary').textContent, 'Completed snapshot.', 'incoming data does not starve completed summaries');
@@ -67,6 +168,7 @@ async function main() {
   assert.equal(node('insightsSummary').textContent, 'Completed snapshot.');
   assert.equal(node('insightsSummary').hidden, false, 'server cooldown preserves completed text');
   fire(6000);
+  assert.ok(JSON.parse(requests()[3].init.body).observations.some(o => o.id === 'e'), 'the follow-up includes captures that arrived during generation');
   resolve(requests()[3], { status: 'ready', summary: 'Latest totals.', refresh_after: 15 });
   await h.settle();
   assert.ok(!timer(15000), 'follow-up stops once current totals are summarized');
@@ -82,14 +184,8 @@ async function main() {
   await router.navigate('/simulation');
   assert.equal(h.timers.size, 0, 'navigation removes all dashboard timers');
 
-  const offline = createHarness('/dashboard', { deferAPI: true });
-  offline.run('navigation.js'); offline.run('dashboard.js');
-  offline.context.TraycerNavigation.start({ routes: routeTemplates(offline.files) });
-  offline.requests.filter(r => ['/observations', '/health'].includes(r.url.pathname)).forEach(r => r.reject(new Error('offline')));
-  await offline.settle();
-  assert.match(offline.document.getElementById('insightsSummary').textContent, /Connect the camera service/);
-  assert.ok(!offline.requests.some(r => r.url.pathname === '/insights'), 'fixtures never go to Gemini');
-  console.log('PASS: bounded bursts, one in-flight request, cooldowns, latest-data follow-up, shimmer, safe text, reset and disposal');
+  await cloudStates(routeTemplates);
+  console.log('PASS: cloud snapshot posts, bounded bursts, one in-flight request, cooldowns, latest-data follow-up, shimmer, safe text, reset and disposal');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

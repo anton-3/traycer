@@ -6,9 +6,7 @@
   const $ = id => scope ? scope.root.querySelector('#' + id) : document.getElementById(id);
   const setTimeout = scope ? scope.timeout : globalThis.setTimeout;
   const clearTimeout = scope ? scope.clearTimeout : globalThis.clearTimeout;
-  const setInterval = scope ? scope.interval : globalThis.setInterval;
   const fetch = scope ? scope.fetch : globalThis.fetch;
-  const WebSocket = scope ? scope.WebSocket : globalThis.WebSocket;
   const ResizeObserver = scope ? scope.ResizeObserver : globalThis.ResizeObserver;
   const listen = scope ? scope.listen : (target, type, callback) => target.addEventListener(type, callback);
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -98,7 +96,7 @@
   }
 
   // ---- rendering ----
-  const state = { observations: new Map(), fixture: false, health: null };
+  const state = { observations: new Map(), fixture: false, service: null, cloudStatus: 'connecting' };
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const DURATION = 600;
   let frame = 0, displayed = null, destination = null, transition = null, disposed = false, visualFixture = null;
@@ -472,7 +470,9 @@
     insightsInFlight = true;
     setInsightsLoading(true);
     try {
-      const result = await request('/insights', {}, 25000);
+      const observations = [...state.observations.values()].map(({ label, _new, ...o }) => o);
+      const result = await request('/insights', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ observations }) }, 25000);
       if (disposed || version !== insightsVersion) return;
       insightsDue = Date.now() + Math.max(1000, (result.retry_after || result.refresh_after || 15) * 1000);
       if (result.status === 'ready' && typeof result.summary === 'string') {
@@ -511,7 +511,7 @@
         : '<li>No food left on these trays</li>',
       `<li><strong class="num">${Math.round(s.perTray)} g</strong> per tray</li>`,
     ].join('') : '<li>Waiting for tray captures.</li>';
-    const key = JSON.stringify([state.fixture, s.trays, s.pending, s.grams, foods.map(f => [f.name, f.grams])]);
+    const key = JSON.stringify([state.service?.id, state.fixture, s.trays, s.pending, s.grams, foods.map(f => [f.name, f.grams])]);
     if (key === insightsKey) return;
     insightsKey = key;
     if (state.fixture || !s.trays) {
@@ -537,8 +537,10 @@
     renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderChanges(s);
     animateSummary(s);
     observations.forEach(o => { o._new = false; });
-    const h = state.health;
-    $('serviceMeta').textContent = state.fixture ? 'Service offline' : h ? `Lunch service · ${h.connected ? (h.mode === 'recorded' ? 'Recorded feed' : 'Live') : 'Camera disconnected'}` : 'Connecting…';
+    $('serviceMeta').textContent = state.fixture ? 'Sample service'
+      : state.cloudStatus === 'connecting' ? 'Connecting to cloud…'
+      : state.cloudStatus === 'unavailable' ? (state.service ? 'Cloud unavailable · Showing last update' : 'Cloud unavailable')
+      : state.service ? `${state.service.name || 'Current'} service · Cloud connected` : 'No open service';
     $('sourceTag').hidden = !state.fixture;
   }
 
@@ -552,51 +554,52 @@
       return data;
     } finally { clearTimeout(timer); }
   }
-  function connectSocket(path, onMessage, onOpen = () => {}) {
-    let backoff = 500;
-    const connect = () => {
-      let ws;
-      try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${path}`); } catch { return; }
-      ws.onopen = () => { backoff = 500; onOpen(); };
-      ws.onmessage = event => { try { onMessage(JSON.parse(event.data)); } catch (error) { console.warn('Could not display update:', error.message); } };
-      ws.onclose = () => { setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 5000); };
-    };
-    connect();
-  }
-  function upsert(o) {
-    if (o?.reset) { state.observations.clear(); render(); load(); return; }  // service reset: start over
-    if (!o?.id) return;
-    if (!state.observations.has(o.id)) o._new = true;
-    state.observations.set(o.id, o);
+  function cloudSnapshot({ service, observations }) {
+    if (disposed) return;
+    const serviceChanged = String(state.service?.id ?? '') !== String(service?.id ?? '');
+    if (serviceChanged) {
+      state.observations.clear();
+      insightsVersion++;
+      clearTimeout(insightsTimer);
+      insightsTimer = null;
+      insightsGeneratedKey = null;
+      insightsShown = false;
+      insightsDue = 0;
+      state.service = service;
+      // Clear a previous service immediately, including in-flight insight text.
+      render();
+    }
+    const previous = state.observations;
+    state.observations = new Map(observations.map(o => {
+      const old = previous.get(o.id);
+      const { label, _new, ...clean } = old || {};
+      return [o.id, old && JSON.stringify(clean) === JSON.stringify(o) ? old : {
+        ...o, _new: !serviceChanged && !old,
+      }];
+    }));
+    state.service = service;
+    state.fixture = false;
+    state.cloudStatus = 'connected';
     render();
   }
-  async function load() {
-    try {
-      const [items, health] = await Promise.all([request('/observations?limit=1000'), request('/health')]);
-      state.fixture = false;
-      state.health = health;
-      // Replace, do not merge: a reconnect or a service reset must drop trays the service no longer has.
-      const fresh = new Map(items.map(o => [o.id, state.observations.get(o.id) && JSON.stringify(state.observations.get(o.id)) === JSON.stringify(o) ? state.observations.get(o.id) : o]));
-      state.observations.clear();
-      fresh.forEach((o, id) => state.observations.set(id, o));
-      render();
-    } catch {
-      if (!state.observations.size) {
-        state.fixture = true;
-        fixtures().forEach(o => state.observations.set(o.id, o));
+  let cloudReader = null;
+  if (location.protocol === 'file:') {
+    state.fixture = true;
+    fixtures().forEach(o => state.observations.set(o.id, o));
+  } else if (globalThis.TraycerCloudObservations) {
+    cloudReader = globalThis.TraycerCloudObservations.create(scope, {
+      onSnapshot: cloudSnapshot,
+      onError: () => {
+        if (disposed) return;
+        state.cloudStatus = 'unavailable';
         render();
-        if (!(matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-          // Fixture mode: a tray lands every ten seconds so the motion can be reviewed.
-          const pool = [[['pasta', 56, 0.4], ['bread', 14, 0.3]], [['fries', 62, 0.55], ['chicken', 26, 0.3]], [['rice', 103, 0.65], ['salad', 68, 0.8]]];
-          let k = 0;
-          setInterval(() => { const foods = pool[k++ % pool.length]; upsert({ id: 'fxn' + k, ts: new Date().toISOString(), status: 'accepted', foods: foods.map(([display, g, frac]) => ({ cls: display, display, conf: .8, leftover_frac: frac, est_mass_g: g })) }); }, 10000);
-        }
-      }
-    }
-  }
-  if (typeof window !== 'undefined' && location.protocol !== 'file:') {
-    connectSocket('/ws/observations', upsert, load);  // every (re)connect re-fetches the open service
-    setInterval(async () => { try { state.health = await request('/health'); if (state.fixture) { state.fixture = false; state.observations.clear(); load(); } else render(); } catch { if (!state.fixture) { state.health = null; render(); } } }, 5000);
+      },
+    });
+    listen(document, 'visibilitychange', () => {
+      if (!document.hidden) cloudReader.refresh();
+    });
+  } else {
+    state.cloudStatus = 'unavailable';
   }
   (scope ? scope.root : document).querySelectorAll('.pills button').forEach(b => listen(b, 'click', () => { (scope ? scope.root : document).querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
   if ('ResizeObserver' in window) {
@@ -607,6 +610,6 @@
       if (width !== timelineWidth) { timelineWidth = width; layoutTimeline(); }
     }).observe($('timeline'));
   }
-  load();
+  render();
   if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries };
 });
