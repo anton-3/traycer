@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { HATS, SHIRTS, resolveAppearance } from '../config/wardrobe'
 import { useSim } from '../store'
 import { createHatGeometry, createHatMaterial, createShirtMaterial } from './clothing'
-import { agentLift, MAX_AGENTS } from './agentPose'
+import { agentLift, bodyCenterY, isSeated, BODY_RADIUS, BODY_LENGTH, SEATED_BODY_SCALE_Y, MAX_AGENTS } from './agentPose'
 
 /** One instanced batch per style, allowing mixed outfits without one draw per student. */
 function ClothingBatch({ kind, styleId }: { kind: 'body' | 'shirt' | 'hat'; styleId: string }) {
@@ -12,14 +12,14 @@ function ClothingBatch({ kind, styleId }: { kind: 'body' | 'shirt' | 'hat'; styl
   const studentIds = useRef<number[]>([])
   const resources = useMemo(() => {
     if (kind === 'body') {
-      const geometry = new THREE.CapsuleGeometry(0.26, 0.42, 6, 32)
+      const geometry = new THREE.CapsuleGeometry(BODY_RADIUS, BODY_LENGTH, 6, 32)
       const material = new THREE.MeshLambertMaterial()
       material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.3;') }
       return { geometry, material, dispose: () => { geometry.dispose(); material.dispose() } }
     }
     if (kind === 'shirt') {
       const shirt = createShirtMaterial(SHIRTS[styleId])
-      const geometry = new THREE.CapsuleGeometry(0.26, 0.42, 6, 32)
+      const geometry = new THREE.CapsuleGeometry(BODY_RADIUS, BODY_LENGTH, 6, 32)
       return { geometry, material: shirt.material, dispose: () => { geometry.dispose(); shirt.dispose() } }
     }
     const geometry = createHatGeometry(HATS[styleId])
@@ -36,7 +36,8 @@ function ClothingBatch({ kind, styleId }: { kind: 'body' | 'shirt' | 'hat'; styl
     for (const agent of agents) {
       const appearance = resolveAppearance(agent.appearance)
       if (kind === 'body' ? appearance.shirt !== null : appearance[kind] !== styleId) continue
-      transform.position.set(agent.x, (kind === 'hat' ? HATS[styleId].height : 0.5) + agentLift(agent, clock.elapsedTime), agent.z)
+      transform.position.set(agent.x, kind === 'hat' ? HATS[styleId].height + agentLift(agent, clock.elapsedTime) : bodyCenterY(agent, clock.elapsedTime), agent.z)
+      transform.scale.set(1, kind !== 'hat' && isSeated(agent) ? SEATED_BODY_SCALE_Y : 1, 1)
       transform.rotation.set(0, Math.atan2(agent.hx, agent.hz), 0)
       transform.updateMatrix()
       mesh.current!.setMatrixAt(ids.length, transform.matrix)

@@ -2,6 +2,7 @@ import type { Layout, TableSpec } from '../config/layout'
 import type { Seat } from '../sim/world'
 import { useSim } from '../store'
 import { THEME } from './theme'
+import { CHAIR_SEAT_Y, CHAIR_SEAT_THICKNESS, CHAIR_BACK_OFFSET } from './agentPose'
 
 const TABLE_HEIGHT = 0.76
 /** Diners needed at a table before it counts as a conversation. */
@@ -14,11 +15,11 @@ function Chair({ seat }: { seat: Seat }) {
         <boxGeometry args={[0.08, 0.44, 0.08]} />
         <meshStandardMaterial color={THEME.post} />
       </mesh>
-      <mesh position={[0, 0.46, 0]} castShadow>
-        <boxGeometry args={[0.5, 0.07, 0.5]} />
+      <mesh position={[0, CHAIR_SEAT_Y, 0]} castShadow>
+        <boxGeometry args={[0.5, CHAIR_SEAT_THICKNESS, CHAIR_BACK_OFFSET * 2 + 0.07]} />
         <meshStandardMaterial color={THEME.chair} />
       </mesh>
-      <mesh position={[0, 0.78, -seat.facing * 0.24]} castShadow>
+      <mesh position={[0, 0.78, -seat.facing * CHAIR_BACK_OFFSET]} castShadow>
         <boxGeometry args={[0.5, 0.5, 0.07]} />
         <meshStandardMaterial color={THEME.chair} />
       </mesh>

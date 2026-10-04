@@ -3,7 +3,7 @@ import { Html } from '@react-three/drei'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { AgentClothing } from './AgentClothing'
-import { agentLift, walkingBob, MAX_AGENTS } from './agentPose'
+import { agentLift, isSeated, walkingBob, MAX_AGENTS } from './agentPose'
 import { foodById } from '../config/foods'
 import type { Agent } from '../sim/engine'
 import { useSim } from '../store'
@@ -83,7 +83,7 @@ export function Agents() {
 
     for (let i = 0; i < count; i++) {
       const a = agents[i]
-      const seated = a.phase === 'eating'
+      const seated = isSeated(a)
       const bob = walkingBob(a, clock.elapsedTime)
       const lift = agentLift(a, clock.elapsedTime)
       color.set(a.color)
@@ -192,9 +192,9 @@ function AgentBubbles({ agentId, thought, speech, name, expanded }: {
 }) {
   const anchor = useRef<THREE.Group>(null)
   const selectStudent = useSim(s => s.selectStudent)
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const agent = useSim.getState().source.agents.find(a => a.id === agentId)
-    if (anchor.current && agent) anchor.current.position.set(agent.x, agent.phase === 'eating' ? 1.6 : 1.8, agent.z)
+    if (anchor.current && agent) anchor.current.position.set(agent.x, 1.8 + agentLift(agent, clock.elapsedTime), agent.z)
   })
   return <group ref={anchor}>
     {/* Omit distanceFactor: bubbles stay in screen pixels in both camera modes. */}
