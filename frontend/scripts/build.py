@@ -46,7 +46,8 @@ def build() -> list[Path]:
     # Escaping '<' keeps HTML template text inert inside the enclosing script.
     registry = json.dumps(routes, ensure_ascii=False).replace("<", "\\u003c")
     scripts = [(ROOT / "src" / "navigation.js").read_text(),
-               (ROOT / "src" / "cloud-observations.js").read_text()]
+               (ROOT / "src" / "cloud-observations.js").read_text(),
+               (ROOT / "src" / "simulation-menu.js").read_text()]
     scripts.extend((ROOT / "src" / script).read_text() for page, (_, script) in PAGES.items() if page != "index.html")
     javascript = "\n".join(scripts)
     outputs = []

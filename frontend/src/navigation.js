@@ -108,6 +108,9 @@
     history.replaceState({ ...history.state, traycerKey: currentKey }, '', location.href);
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     controllers.get(location.pathname)(scope);
+    // A run-picker change updates the query without replacing the current page.
+    currentPath = location.pathname + location.search;
+    window.addEventListener('traycer:simulation-selection', () => { currentPath = location.pathname + location.search; });
 
     function rememberScroll() { scrollPositions.set(currentKey, [window.scrollX, window.scrollY]); }
     function updateShell(route, path) {

@@ -71,7 +71,7 @@ class FakeOpenAI:
     """Mimics openai client.chat.completions.create."""
 
     def __init__(self, content: str | None = "", finish_reason: str = "stop", refusal: str | None = None,
-                 model: str = "gpt-4.1-2025-04-14") -> None:
+                 model: str = "gpt-6.1-sol") -> None:
         self.content, self.finish_reason, self.refusal, self.model = content, finish_reason, refusal, model
         self.calls: list[dict] = []
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
@@ -86,6 +86,7 @@ class FakeOpenAI:
 def _cfg(**vlm_over) -> Config:
     cfg = load_config(ROOT / "config.yaml")
     cfg.vlm["provider"] = "anthropic"  # fake-client tests must not depend on the machine's API keys
+    cfg.vlm["model"] = vlm.DEFAULT_MODEL
     for k, v in vlm_over.items():
         cfg.vlm[k] = v
     return cfg
@@ -218,9 +219,10 @@ def test_openai_request_shape():
     fc = FakeOpenAI(content=json.dumps(GOOD))
     est = vlm.estimate_tray(_img(), cfg, ["rice"], client=fc)
     assert est.error is None and est.provider == "openai" and len(est.items) == 2
-    assert est.model == "gpt-4.1-2025-04-14"
+    assert est.model == "gpt-6.1-sol"
     kw = fc.calls[0]
-    assert kw["model"] == "gpt-4.1"  # Claude id replaced by the OpenAI default
+    assert kw["model"] == "gpt-6.1-sol"  # Claude id replaced by the OpenAI default
+    assert kw["reasoning_effort"] == "low"
     assert kw["response_format"]["type"] == "json_schema" and kw["response_format"]["json_schema"]["strict"] is True
     assert kw["max_completion_tokens"] == cfg.vlm.max_tokens
     sys_msg, user_msg = kw["messages"]
@@ -234,11 +236,21 @@ def test_openai_model_passthrough_and_errors():
     fc = FakeOpenAI(content="Here: " + json.dumps(GOOD) + " done")
     est = vlm.estimate_tray(_img(), _cfg(provider="openai", model="gpt-4o"), None, client=fc)
     assert fc.calls[0]["model"] == "gpt-4o" and len(est.items) == 2  # regex fallback path
+    assert "reasoning_effort" not in fc.calls[0]
     est = vlm.estimate_tray(_img(), _cfg(provider="openai"), None, client=FakeOpenAI(content=None, refusal="no"))
     assert est.error and "refused" in est.error
     est = vlm.estimate_tray(_img(), _cfg(provider="openai"), None,
                             client=FakeOpenAI(content='{"items": [', finish_reason="length"))
     assert est.error and "max_tokens" in est.error
+
+
+def test_openai_sol_effort_and_reasoning_budget():
+    fc = FakeOpenAI(content=json.dumps(GOOD))
+    cfg = _cfg(provider="openai", model="gpt-6.1-sol", effort="medium", max_tokens=None)
+    est = vlm.estimate_tray(_img(), cfg, client=fc)
+    assert est.error is None
+    assert fc.calls[0]["reasoning_effort"] == "medium"
+    assert fc.calls[0]["max_completion_tokens"] == 4096
 
 
 def test_auto_provider_selection():

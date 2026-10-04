@@ -6,7 +6,7 @@ warm-paper visual system with small leaf marks wherever the sustainability threa
 1. `/` Landing: the Traycer story, interactive 3D food-service scene, and entry to the workspace.
 2. `/live` Live camera: the feed, what the detector sees now, tray captures with accept and reject.
 3. `/dashboard` Dashboard: totals for the service, food left per five minutes, waste by food,
-   tray returns, latest trays, environmental impact, next-service changes. Everything is computed
+   tray returns, latest trays, environmental impact, next-service recipes. Capture metrics are computed
    in the browser from capture records queried directly over HTTPS from SpacetimeDB Cloud
    (`traycer-camera` on Maincloud). Reads refresh every three seconds and when the tab becomes
    visible. Cloud errors retain the last successful snapshot with a connection warning;
@@ -105,7 +105,8 @@ browser-based scenario. The default live-agent configuration remains unchanged.
 - `src/landing.html` + `src/landing.css` + `src/landing.js`: public landing page
 - `src/index.html` + `src/app.js`: live camera source, built to `dist/live.html`
 - `src/dashboard.html` + `src/dashboard.js`: dashboard page (aggregation, charts, timeline)
-- `src/cloud-observations.js`: direct Maincloud reads, anonymous browser identity, polling and cleanup
+- `src/cloud-observations.js`: reusable Maincloud SQL reads, anonymous browser identity, capture polling and cleanup
+- `src/simulation-menu.js`: direct simulation menus and persisted run selection
 - `src/simulation.html` + `src/simulation.js`: simulation and recipes page
 - `src/styles.css`: shared visual styles, layout, and animations for all pages
 - `src/navigation.js` and `src/appearance.js`: workspace navigation, resource cleanup, and subtle card motion
@@ -161,6 +162,27 @@ The last summary stays visible between generations, with shimmer bars while a
 request is running. The shimmer respects reduced motion.
 The dashboard remains usable when Gemini is unavailable.
 
+The **Next service** card reads `sim_run.config_json.menu` directly from Maincloud
+`traycer-agent-sim`, using the browser's anonymous read identity. It shows the
+selected run's dish names, descriptions, and serving ceilings, refreshing every
+five seconds and when the tab becomes visible. It also works on a plain static
+website server without the local core-loop service.
+
+Select a run in the card or open `/dashboard?run=RUN_ID`. The selection is saved
+for this website origin and carried into `/simulation` and its embedded simulator.
+The embedded simulator reports run changes back to its parent, which validates
+the frame, origin, database, and run ID before saving the selection. Explicit URL
+run selections take priority over remembered selections. With no selected run,
+the card asks for a selection; it never guesses the latest run. An unavailable
+selection clears its menu. Failed cloud reads retain only that same run's last
+loaded menu, with a warning.
+
+The database projection has no ingredient quantities, steps, recipe servings,
+or recommendation explanation, so the dashboard does not invent those fields
+or savings. Full recipe cards on the simulation page still use the separate
+local `/core-loop/demo` handoff. Selecting a simulation run does not generate
+recipes or start/resume a run.
+
 ## Verify
 
 ```sh
@@ -170,6 +192,7 @@ node --check frontend/src/simulation.js
 node --check frontend/src/landing.js
 node frontend/tests/live-camera.cjs
 node frontend/tests/dashboard.cjs
+node frontend/tests/dashboard-recommendation.cjs
 node frontend/tests/dashboard-insights.cjs
 node frontend/tests/dashboard-motion.cjs
 node frontend/tests/navigation.cjs

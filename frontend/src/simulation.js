@@ -20,6 +20,8 @@
   let frame;
   let connecting = false;
   let attempt = 0;
+  const selection = globalThis.TraycerSimulationMenu;
+  const selectedRun = selection?.fromLocation() || '';
   function status(state, label = '') {
     $('simStatus').dataset.state = state;
     $('simStatus').hidden = state !== 'error';
@@ -42,6 +44,12 @@
     if (location.protocol === 'https:' && simulationUrl.protocol !== 'https:') {
       throw new Error('The simulator needs an HTTPS address to run inside this secure page.');
     }
+    const requestedRun = new URLSearchParams(location.search).get('run') ?? simulationUrl.searchParams.get('run') ?? selectedRun;
+    if (requestedRun && selection?.validId(requestedRun)) {
+      simulationUrl.searchParams.set('run', requestedRun);
+      selection.selectRun(requestedRun);
+    }
+    if (selection) simulationUrl.searchParams.set('traycerParent', location.origin);
     $('simOpen').href = simulationUrl.href;
     $('simOpenSession').href = simulationUrl.href;
     status('idle');
@@ -51,6 +59,18 @@
     $('simOpen').hidden = true;
     status('error', 'Invalid simulation address');
   }
+
+  if (selection) listen(window, 'message', event => {
+    // Accept only the actual embedded simulator, never arbitrary tabs/messages.
+    const data = event.data;
+    if (!frame || !simulationUrl || event.source !== frame.contentWindow || event.origin !== simulationUrl.origin
+      || data?.type !== 'traycer:simulation-run' || data.uri !== selection?.URI || data.database !== selection?.DATABASE
+      || !selection?.validId(data.runId)) return;
+    selection.selectRun(data.runId);
+    simulationUrl.searchParams.set('run', data.runId);
+    $('simOpen').href = simulationUrl.href;
+    $('simOpenSession').href = simulationUrl.href;
+  });
 
   listen(button, 'click', async () => {
     if (connecting || !simulationUrl || frame) return;
@@ -131,7 +151,11 @@
     $('recipes').innerHTML = data.recommendation.menu.map(card).join('');
     $('recipeMsg').textContent = '';
     if(simulationUrl){
-      if(data.previewRunId)simulationUrl.searchParams.set('run',data.previewRunId);
+      const id = selection?.getSelectedRun() || data.previewRunId;
+      if(id && (!selection || selection.validId(id))) {
+        simulationUrl.searchParams.set('run',id);
+        selection?.selectRun(id);
+      }
       $('simOpen').href=simulationUrl.href;$('simOpenSession').href=simulationUrl.href;
     }
   }

@@ -21,7 +21,7 @@ from relaymessenger.websocket import run_websocket
 from agent_state import StateStore, inbound_text
 from call import CallAnswerer, run_call
 from characters import CHARACTERS
-from core_loop.tools import Dispatcher, RULES
+from core_loop.tools import Dispatcher
 
 ROOT = Path(__file__).resolve().parent
 LOG = logging.getLogger('traycer.agent')
@@ -31,7 +31,7 @@ async def model_reply(client, model, persona, text, history=(), dispatcher=None)
     inputs = [*history, {'role': 'user', 'content': text}]
     for _ in range(6):
         response = await client.responses.create(
-            model=model, instructions=persona + ('\n'+RULES if dispatcher else ''), input=inputs,
+            model=model, instructions=persona + ('\n'+dispatcher.instructions() if dispatcher else ''), input=inputs,
             tools=dispatcher.response_tools() if dispatcher else [], max_output_tokens=1400, store=False,
         )
         calls = [item for item in response.output if item.type == 'function_call']

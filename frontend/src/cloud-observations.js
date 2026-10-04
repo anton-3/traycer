@@ -4,7 +4,6 @@
   'use strict';
   const URL = 'https://maincloud.spacetimedb.com';
   const DATABASE = 'traycer-camera';
-  const TOKEN_KEY = `traycer:cloud-reader:${URL}:${DATABASE}`;
   function rows(result) {
     const statement = Array.isArray(result) && result[0];
     if (!statement || !Array.isArray(statement.rows) || !Array.isArray(statement.schema?.elements)) {
@@ -18,14 +17,14 @@
       return Object.fromEntries(names.map((name, i) => [name, row[i]]));
     });
   }
-  function create(scope, { onSnapshot, onError }) {
+  // Anonymous read access can be reused by other public database projections.
+  function createSql(scope, database) {
     const fetch = scope ? scope.fetch : globalThis.fetch;
     const timeout = scope ? scope.timeout : globalThis.setTimeout;
     const clear = scope ? scope.clearTimeout : globalThis.clearTimeout;
-    let token = null, disposed = false, timer = null, inFlight = null;
+    const TOKEN_KEY = `traycer:cloud-reader:${URL}:${database}`;
+    let token = null, disposed = false;
     const controllers = new Set();
-    const photos = new Map();
-    const MAX_PHOTOS = 16, MAX_JPEG_BYTES = 256 * 1024;
     try { token = globalThis.localStorage?.getItem(TOKEN_KEY) || null; } catch { /* private browsing */ }
     async function request(path, options) {
       const controller = new AbortController();
@@ -53,7 +52,7 @@
       if (disposed) throw new Error('Cloud reader disposed');
       if (!token) await identity();
       for (let attempt = 0; attempt < 2; attempt++) {
-        const response = await request(`/v1/database/${DATABASE}/sql`, {
+        const response = await request(`/v1/database/${database}/sql`, {
           method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'text/plain' }, body: query,
         });
         if ((response.status === 401 || response.status === 403) && attempt === 0) {
@@ -64,6 +63,17 @@
         return rows(response.data);
       }
     }
+    function dispose() { disposed = true; controllers.forEach(controller => controller.abort()); }
+    if (scope) scope.onDispose(dispose);
+    return { sql, dispose };
+  }
+  function create(scope, { onSnapshot, onError }) {
+    const timeout = scope ? scope.timeout : globalThis.setTimeout;
+    const clear = scope ? scope.clearTimeout : globalThis.clearTimeout;
+    const client = createSql(scope, DATABASE), sql = client.sql;
+    let disposed = false, timer = null, inFlight = null;
+    const photos = new Map();
+    const MAX_PHOTOS = 16, MAX_JPEG_BYTES = 256 * 1024;
     function releasePhoto(entry) {
       if (entry.url) globalThis.URL.revokeObjectURL(entry.url);
     }
@@ -152,12 +162,12 @@
     function dispose() {
       disposed = true;
       clear(timer);
-      controllers.forEach(controller => controller.abort());
+      client.dispose();
       clearPhotos();
     }
     if (scope) scope.onDispose(dispose);
     refresh();
     return { refresh, dispose, getSnapshot, clearPhotos };
   }
-  globalThis.TraycerCloudObservations = { create };
+  globalThis.TraycerCloudObservations = { create, createSql };
 })();

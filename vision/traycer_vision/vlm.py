@@ -50,7 +50,8 @@ log = logging.getLogger(__name__)
 
 PROVIDERS = ("anthropic", "openai")
 DEFAULT_MODEL = "claude-sonnet-5-5"
-OPENAI_DEFAULT_MODEL = "gpt-4.1"  # used when provider=openai and vlm.model is a Claude id
+OPENAI_DEFAULT_MODEL = "gpt-6.1-sol"  # used when provider=openai and vlm.model is a Claude id
+OPENAI_DEFAULT_MAX_TOKENS = 4096  # includes reasoning tokens as well as JSON output
 DEFAULT_MAX_TOKENS = 1024
 DEFAULT_TIMEOUT_S = 20.0
 DEFAULT_MAX_CROP_SIDE = 1024
@@ -467,9 +468,15 @@ def _call_openai(client: Any, cfg: Mapping[str, Any], model: str, jpeg: bytes,
                  hint_foods: list[str] | None) -> tuple[str, str | None, str, str | None]:
     vcfg = _section(cfg, "vlm")
     data_url = "data:image/jpeg;base64," + base64.standard_b64encode(jpeg).decode("ascii")
+    # Sol requires reasoning; keep this perception call at low effort by default.
+    # Legacy non-reasoning model overrides must not receive reasoning_effort.
+    sol = model == OPENAI_DEFAULT_MODEL
+    reasoning = {"reasoning_effort": str(vcfg.get("effort") or DEFAULT_EFFORT)} if sol else {}
     response = client.chat.completions.create(
         model=model,
-        max_completion_tokens=int(vcfg.get("max_tokens") or DEFAULT_MAX_TOKENS),
+        max_completion_tokens=int(vcfg.get("max_tokens") or (
+            OPENAI_DEFAULT_MAX_TOKENS if sol else DEFAULT_MAX_TOKENS)),
+        **reasoning,
         response_format={
             "type": "json_schema",
             "json_schema": {"name": "tray_estimate", "schema": OUTPUT_SCHEMA, "strict": True},

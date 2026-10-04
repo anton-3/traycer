@@ -33,6 +33,33 @@
     const frac = Number.isFinite(food.leftover_frac) ? food.leftover_frac : LEVEL_FRAC[food.leftover_level];
     return Number.isFinite(frac) ? frac * factor(PORTION, String(food.display || food.cls || 'other').toLowerCase()) : 0;
   }
+  // Latest twelve five-minute intervals with captures. Idle intervals do not
+  // invent zero-valued ratios; each point is an observed capture interval.
+  function kpiTrends(observations) {
+    const counted = observations.filter(o => o.status !== 'rejected' && Number.isFinite(Date.parse(o.ts)));
+    if (!counted.length) return { mass: [], co2: [], cost: [], trays: [] };
+    const intervals = new Map();
+    for (const o of counted) {
+      const t = Math.floor(Date.parse(o.ts) / BIN_MS) * BIN_MS;
+      if (!intervals.has(t)) intervals.set(t, { t, grams: 0, co2: 0, cost: 0, trays: 0 });
+      const bin = intervals.get(t);
+      bin.trays++;
+      for (const food of o.foods || []) {
+        const name = String(food.display || food.cls || 'other').toLowerCase();
+        const grams = foodGrams(food);
+        bin.grams += grams;
+        bin.co2 += grams / 1000 * (factor(CO2E, name) + LANDFILL_PER_KG);
+        bin.cost += grams / 1000 * factor(PRICE, name);
+      }
+    }
+    const bins = [...intervals.values()].sort((a, b) => a.t - b.t).slice(-12);
+    return {
+      mass: bins.map(b => b.trays ? b.grams / b.trays : null),
+      co2: bins.map(b => b.grams ? b.co2 / (b.grams / 1000) : null),
+      cost: bins.map(b => b.grams ? b.cost / (b.grams / 1000) : null),
+      trays: bins.map(b => b.trays),
+    };
+  }
   function summarize(observations, options = {}) {
     const counted = observations.filter(o => o.status !== 'rejected');
     const pending = counted.filter(o => o.status === 'pending').length;
@@ -78,7 +105,7 @@
       trays: counted.length, pending, grams, co2e, landfill: grams / 1000 * LANDFILL_PER_KG, cost, water,
       perTray: counted.length ? grams / counted.length : 0,
       foods: Object.values(byFood).sort((a, b) => b.grams - a.grams || a.name.localeCompare(b.name)),
-      bins, start,
+      bins, start, trends: kpiTrends(counted),
     };
   }
 
@@ -234,16 +261,28 @@
   const hhmm = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const clock = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-  function sparkline(id, points) {
-    const svg = $(id);
-    const w = 92, h = 44;
-    if (!points.length || points.every(v => v === points[0])) { svg.innerHTML = `<path d="M2,${h - 6}H${w - 2}"/>`; return; }
-    const min = Math.min(...points), max = Math.max(...points), span = (max - min) || 1;
-    const xy = points.map((v, i) => [(i / (points.length - 1)) * (w - 6) + 3, h - 6 - ((v - min) / span) * (h - 14)]);
-    const d = xy.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-    const last = xy[xy.length - 1];
+  function sparkline(id, points, label) {
+    const svg = $(id), w = 92, h = 44;
+    const values = points.filter(Number.isFinite);
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.innerHTML = `<path class="area" d="${d} V${h - 2} H${xy[0][0].toFixed(1)} Z"/><path d="${d}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3"/>`;
+    svg.setAttribute('aria-label', label + ': latest twelve five-minute intervals with captures; intervals without captures omitted');
+    if (!values.length) { svg.innerHTML = '<title>No captures for this trend yet</title>'; return; }
+    const min = Math.min(...values), max = Math.max(...values), span = max - min;
+    const xy = points.map((v, i) => Number.isFinite(v)
+      ? [3 + i / Math.max(1, points.length - 1) * (w - 6), span ? h - 6 - (v - min) / span * (h - 14) : h / 2]
+      : null);
+    let d = '', area = '', segment = [];
+    const flush = () => {
+      if (!segment.length) return;
+      const line = segment.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      d += line + ' ';
+      area += `${line} V${h - 2} H${segment[0][0].toFixed(1)} Z `;
+      segment = [];
+    };
+    xy.forEach(p => { if (p) segment.push(p); else flush(); });
+    flush();
+    const last = xy.filter(Boolean).at(-1);
+    svg.innerHTML = `<path class="area" d="${area}"/><path d="${d}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3"/>`;
   }
   function renderKpis(s, target = s) {
     $('kTrays').textContent = Math.round(s.trays);
@@ -252,14 +291,10 @@
     $('kMassNote').textContent = s.trays ? `${Math.round(s.perTray)} g per tray` : 'Camera estimate';
     $('kCo2').innerHTML = `${(s.co2e + s.landfill).toFixed(1)}<small>kg</small>`;
     $('kCost').textContent = '$' + s.cost.toFixed(2);
-    const bins = s.bins.slice(-12);
-    const grams = bins.map(b => b.grams);
-    let running = 0;
-    const trays = bins.map(b => { running += Object.keys(b.byFood).length ? 1 : 0; return running; });
-    sparkline('sTrays', trays);
-    sparkline('sMass', grams);
-    sparkline('sCo2', bins.map(b => Object.entries(b.byFood).reduce((sum, [n, g]) => sum + g / 1000 * (factor(CO2E, n) + LANDFILL_PER_KG), 0)));
-    sparkline('sCost', bins.map(b => Object.entries(b.byFood).reduce((sum, [n, g]) => sum + g / 1000 * factor(PRICE, n), 0)));
+    sparkline('sMass', s.trends.mass, 'Food left in grams per tray');
+    sparkline('sCo2', s.trends.co2, 'Kilograms of CO2e per kilogram of food left');
+    sparkline('sCost', s.trends.cost, 'Estimated dollars per kilogram of food left');
+    sparkline('sTrays', s.trends.trays, 'Trays analyzed per five minutes');
     const deltas = state.fixture ? { kTraysDelta: ['▲ 2', ''], kMassDelta: ['▼ 12.4%', 'good'], kCo2Delta: ['▼ 9.8%', 'good'], kCostDelta: ['▼ 7.1%', 'good'] } : {};
     for (const id of ['kTraysDelta', 'kMassDelta', 'kCo2Delta', 'kCostDelta']) {
       const [text, cls] = deltas[id] || ['', ''];
@@ -461,26 +496,29 @@
     $('fCost').textContent = '$' + s.cost.toFixed(2);
   }
 
-  const changes = [
-    { food: 'rice', title: 'Rice: 120 g scoop instead of 158 g', evidence: '14 of 20 trays · about 60% left', expected: 'Expected −0.4 kg food, −0.5 kg CO₂e per service', on: true },
-    { food: 'fries', title: 'Fries: 85 g portion by default', evidence: '11 of 20 trays · about 45% left', expected: 'Expected −0.3 kg food, −0.4 kg CO₂e per service', on: false },
-    { food: 'salad', title: 'Salad: dress to order, 6 oz bowl', evidence: '9 of 20 trays · about 70% left', expected: 'Expected −0.15 kg food, −0.1 kg CO₂e per service', on: false },
-  ];
-  function renderChanges(s) {
-    const byName = Object.fromEntries(s.foods.map(f => [f.name, f]));
-    $('changes').innerHTML = changes.map((c, i) => {
-      const live = byName[c.food];
-      const evidence = live && s.trays ? `${live.leftover} of ${s.trays} trays · over half left` : c.evidence;
-      return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e ui-label">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="pill-button small ui-label${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-label="Include ${escape(c.title)} in example menu" aria-pressed="${c.on}"><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
-    }).join('');
+  let menuReader = null, loadedRun = null;
+  function selectedRunChanged(id) {
+    // A different run must never inherit the previous run's menu on a failed read.
+    if (loadedRun?.id !== id) { loadedRun = null; $('changes').innerHTML = ''; }
+    $('nextRun').value = id;
+    $('nextSource').textContent = 'SpacetimeDB menu';
+    $('nextStatus').textContent = id ? `Loading menu for ${id}…` : 'Select a simulation run to see its menu.';
+    $('nextSimulation').href = '/simulation' + (id ? '?run=' + encodeURIComponent(id) : '');
   }
-  listen($('changes'), 'click', event => {
-    const button = event.target.closest('button[data-i]');
-    if (!button) return;
-    changes[+button.dataset.i].on = !changes[+button.dataset.i].on;
-    renderChanges(lastSummary);
-  });
-
+  function renderRunMenu({ selectedId, runs, run }) {
+    const picker = $('nextRun');
+    picker.innerHTML = '<option value="">Select run</option>' + runs.map(r => `<option value="${escape(r.id)}">${escape(r.id)} · ${escape(r.status)}</option>`).join('');
+    if (selectedId && !runs.some(r => r.id === selectedId)) {
+      picker.insertAdjacentHTML('beforeend', `<option value="${escape(selectedId)}">${escape(selectedId)} · unavailable</option>`);
+    }
+    picker.value = selectedId;
+    loadedRun = run;
+    $('nextSource').textContent = run ? 'SpacetimeDB menu' : selectedId ? 'Run unavailable' : 'Select run';
+    $('nextStatus').textContent = run ? `${run.id} · ${run.status}`
+      : selectedId ? 'The selected simulation run is unavailable.' : 'Select a simulation run to see its menu.';
+    $('changes').innerHTML = run ? run.menu.map(d => `<div class="change"><i class="swatch round" style="--c:${color(d.preferenceKey)}"></i><div><div class="t">${escape(d.name)}</div><div class="e ui-label">${escape(d.description)} · Up to ${d.maxGrams} g per serving</div></div></div>`).join('') : '';
+  }
+  listen($('nextRun'), 'change', () => globalThis.TraycerSimulationMenu?.selectRun($('nextRun').value));
   let lastSummary = summarize([]);
   let insightsKey = null, insightsGeneratedKey = null, insightsVersion = 0, insightsTimer = null;
   let insightsInFlight = false, insightsShown = false, insightsDue = 0;
@@ -569,7 +607,7 @@
     const s = summarize(observations);
     lastSummary = s;
     renderInsights(s);
-    renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderChanges(s);
+    renderFoods(s); renderTimeline(s, observations); renderTrays(observations);
     animateSummary(s);
     observations.forEach(o => { o._new = false; });
     $('serviceMeta').textContent = state.fixture ? 'Sample service'
@@ -656,6 +694,26 @@
       if (width !== timelineWidth) { timelineWidth = width; layoutTimeline(); }
     }).observe($('timeline'));
   }
+  if (location.protocol === 'file:' || !globalThis.TraycerSimulationMenu || !globalThis.TraycerCloudObservations?.createSql) {
+    $('nextRun').disabled = true;
+    $('nextSource').textContent = 'Unavailable';
+    $('nextStatus').textContent = 'Open the website to load the selected simulation menu from SpacetimeDB.';
+  } else {
+    menuReader = globalThis.TraycerSimulationMenu.create(scope, {
+      onSelection: selectedRunChanged,
+      onSnapshot: data => { if (!disposed) renderRunMenu(data); },
+      onError: (_error, id) => {
+        if (disposed) return;
+        const retained = loadedRun?.id === id;
+        if (!retained) { loadedRun = null; $('changes').innerHTML = ''; }
+        $('nextSource').textContent = retained ? 'Last loaded menu' : 'Unavailable';
+        $('nextStatus').textContent = retained ? `Could not refresh ${id}. Showing its last loaded menu.`
+          : 'Could not load the selected simulation menu from SpacetimeDB.';
+      },
+    });
+    listen(document, 'visibilitychange', () => { if (!document.hidden) void menuReader.refresh(); });
+    if (!scope && window.addEventListener) listen(window, 'pagehide', () => menuReader.dispose());
+  }
   render();
-  if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries };
+  if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries, kpiTrends };
 });

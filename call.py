@@ -15,7 +15,9 @@ import shutil
 
 import aioice
 import aiohttp
+import aiortc.codecs.opus
 import aiortc.rtcicetransport
+import av
 from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -88,6 +90,32 @@ class RelayOnlyIce(aioice.Connection):
 
 # aiortc builds every peer's ICE agent from this name and takes no other hook for it.
 aiortc.rtcicetransport.Connection = RelayOnlyIce
+
+_decode_opus = aiortc.codecs.opus.OpusDecoder.decode
+
+
+def decode_caller_audio(decoder, encoded_frame):
+    """Decode one packet of the caller's voice without letting a bad packet end the call's hearing.
+
+    A phone sometimes sends an audio packet with no payload. libopus reads an empty packet as the
+    end of the stream, so the next real packet raised EOFError, which killed aiortc's decoder
+    thread: the character heard nothing for the rest of the call and never greeted, because the
+    greeting waits for the caller's first audio (Lebron's calls 01a10732-0ee8 and 01a1072c-6bde
+    and Gordon's 01a1072e-9157, 2026-10-04). Empty packets are skipped, and a decoder that
+    fails anyway is rebuilt so one bad packet costs 20 ms of audio, not the call.
+    """
+    if not encoded_frame.data:
+        return []
+    try:
+        return _decode_opus(decoder, encoded_frame)
+    except av.error.FFmpegError as exc:
+        LOG.warning('Caller audio packet dropped error=%s; decoder rebuilt', type(exc).__name__)
+        aiortc.codecs.opus.OpusDecoder.__init__(decoder)
+        return []
+
+
+# aiortc builds one OpusDecoder per call inside its decoder thread and takes no other hook for it.
+aiortc.codecs.opus.OpusDecoder.decode = decode_caller_audio
 
 CALL_ADDENDUM = (
     'You are now on a live Relay voice or video call, and the caller hears you spoken '
@@ -363,7 +391,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
         api_key=openai_key,
         settings=OpenAIResponsesHttpLLMService.Settings(
             model=model,
-            system_instruction=call_persona(persona) + ('\n'+__import__('core_loop.tools',fromlist=['RULES']).RULES if dispatcher else ''),
+            system_instruction=call_persona(persona) + ('\n' + dispatcher.instructions() if dispatcher else ''),
         ),
     )
     tts = ElevenLabsHttpTTSService(

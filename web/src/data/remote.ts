@@ -8,6 +8,7 @@ import { buildWorld, type World } from '../sim/world'
 import type { Agent, SimStats, WasteEvent } from '../sim/engine'
 import type { SimulationSource } from './source'
 import { projectStudent, projectWorld, projectWaste } from './projection'
+import { savedRun, publishRun } from './run-selection'
 
 export class RemoteSimulationSource implements SimulationSource {
   readonly remote=true
@@ -22,8 +23,10 @@ export class RemoteSimulationSource implements SimulationSource {
   config:Config|null=null;
   private conn:DbConnection|null=null;private disposed=false;private generation=0;private reconnect:ReturnType<typeof setTimeout>|undefined;
   private poll:ReturnType<typeof setInterval>;private receivedAt=0;private frames=new Map<string,{a:MotionSnapshot;b:MotionSnapshot}>();
-  private worldKey='';private requestedRun=new URLSearchParams(location.search).get('run')??import.meta.env.VITE_SIM_RUN??'';
+  private worldKey='';private requestedRun=new URLSearchParams(location.search).get('run')??import.meta.env.VITE_SIM_RUN??savedRun(this.uri,this.database);
+  private reportedRun='';
   private attempt=0;
+  get hasRequestedRun(){return !!this.requestedRun}
   constructor(private changed:()=>void){this.poll=setInterval(()=>{this.hydrate();this.changed()},200);this.connect();}
   private connect(){
     const {uri,database}=this;
@@ -53,6 +56,7 @@ export class RemoteSimulationSource implements SimulationSource {
     this.allowed=[...conn.db.myAccess.iter()].some(r=>r.allowed);
     if(!run){this.status=this.requestedRun?'run not found':'waiting for a run';return}
     this.runId=run.runId;this.status=run.status;this.speed=run.speed;this.finished=run.status==='stopped';
+    if(this.reportedRun!==run.runId){this.reportedRun=run.runId;publishRun(run.runId,this.uri,this.database)}
     const key=run.runId+run.configJson;if(key!==this.worldKey){this.worldKey=key;this.config=JSON.parse(run.configJson);registerLiveFoods(this.config!.menu);const w=JSON.parse(run.worldJson) as CoreWorld;
       this.world=projectWorld(this.config!,w);this.frames.clear();}
     const core=JSON.parse(run.worldJson) as CoreWorld,seatIndex=new Map(core.seats.map((p,i)=>[p.id,i]));
