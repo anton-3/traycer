@@ -157,14 +157,17 @@ h1 > span { display: inline-block; animation: hero-line-in .8s .15s both cubic-b
 .kpi .delta { font-size: 13px; white-space: nowrap; color: var(--sage); margin-left: auto; }
 .kpi .delta:empty { display: none; }
 .kpi .delta.good { color: #395b27; } .kpi .delta.bad { color: #965b4d; }
-.kpi svg { flex: none; width: clamp(64px, 34%, 92px); height: 44px; margin-top: -2px; }
-.kpi svg path { fill: none; stroke: var(--sage); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.kpi svg path.area { fill: var(--sage); fill-opacity: .08; stroke: none; }
-.kpi svg circle { fill: var(--lime); stroke: var(--dark); stroke-width: 1; }
-/* The CO2e card's leaf is an inline glyph, not a sparkline. */
+.kpi-trend { flex: none; width: 92px; text-align: right; color: var(--sage); }
+.kpi-trend svg { display: block; width: 92px; height: 44px; }
+.kpi-trend svg path { fill: none; stroke: var(--sage); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.kpi-trend svg path.area { fill: var(--sage); fill-opacity: .08; stroke: none; }
+.kpi-trend svg circle { fill: var(--lime); stroke: var(--slate); stroke-width: 1; }
+.kpi-trend span { display: block; font-size: 10px; line-height: 1.4; white-space: nowrap; }
+.kpi .top { flex-wrap: wrap; }
+/* The CO2e card's leaf is an inline glyph. */
 .kpi .label:has(.leaf-icon) { white-space: nowrap; }
 .kpi .label .leaf-icon,.workspace-page .kpi .label .leaf-icon { display: inline-block; width: 1em; height: 1em; margin: 0 6px 0 0; color: var(--leaf); }
-.kpi .label .leaf-icon path { stroke: currentColor; stroke-width: 1.8; }
+.kpi .label .leaf-icon path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .two { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(300px,1fr); gap: 20px; align-items: stretch; }
 .section { position: relative; padding: 28px; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
@@ -353,7 +356,6 @@ details.assumptions .body { margin-top: 12px; color: var(--sage); font-size: 13p
 .workspace-page .section-head h2 { font-size: clamp(25px,2.15vw,32px); }
 .workspace-page .section-head .meta { font-size: 12px; line-height: 1.6; }
 .workspace-page .bars .prev { fill: var(--field); }
-.workspace-page .kpi svg circle { stroke: var(--slate); }
 .workspace-page .next-service { background: #e3efe5; }
 .insights-card { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); gap: 32px; background: #e9f3eb; }
 .insights-copy h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
@@ -446,10 +448,11 @@ details.assumptions .body { margin-top: 12px; color: var(--sage); font-size: 13p
   .workspace-page .kpis { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .workspace-page .kpi { padding: 20px 16px; border-radius: 20px; }
   .workspace-page .kpi .label { font-size: 12px; }
+  .workspace-page .kpi-trend { width: 100%; text-align: left; }
+  .workspace-page .kpi-trend svg { width: 100%; }
   .workspace-page .kpi .value { font-size: 32px; gap: 4px; margin-top: 18px; }
   .workspace-page .kpi .value small { font-size: 13px; }
   .workspace-page .kpi .since,.workspace-page .kpi .delta { font-size: 12px; }
-  .workspace-page .kpi svg { display: none; }
   .workspace-page .kpi .bottom { gap: 4px; }
   .workspace-page .kpi .delta { margin-left: 0; }
   .workspace-footer { padding-block: 24px; }

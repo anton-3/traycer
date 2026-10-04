@@ -51,6 +51,28 @@ assert.equal(fx.length, 20);
 assert.ok(summarize(fx).grams > 1000, 'fixtures produce a kilogram-scale total');
 console.log('PASS: counting rule, gram fallback, factors, leftover rate, five-minute bins, fixtures');
 
+// Equal leftover weight can have a different carbon intensity and ingredient value.
+// Empty trays count toward waste per tray; idle intervals are omitted consistently.
+const { kpiTrends } = ctx.TraycerDashboard;
+const trend = kpiTrends([
+  { status: 'accepted', ts: t(2), foods: [{ display: 'rice', est_mass_g: 100 }] },
+  { status: 'accepted', ts: t(3), foods: [] },
+  { status: 'accepted', ts: t(7), foods: [{ display: 'salad', est_mass_g: 100 }] },
+  { status: 'rejected', ts: t(7), foods: [{ display: 'chicken', est_mass_g: 1000 }] },
+  { status: 'accepted', ts: t(17), foods: [] },
+]);
+assert.deepEqual([...trend.mass], [50, 100, 0]);
+assert.deepEqual([...trend.trays], [2, 1, 1]);
+assert.ok(trend.co2[0] > trend.co2[1], 'rice has higher carbon intensity than salad');
+assert.ok(trend.cost[0] < trend.cost[1], 'salad has higher cost per kilogram than rice');
+assert.equal(trend.co2.at(-1), null, 'an empty tray has no carbon intensity denominator');
+assert.equal(trend.cost.at(-1), null, 'an empty tray has no cost per kilogram denominator');
+assert.equal(kpiTrends([]).mass.length, 0, 'no captures has no trend');
+const later = kpiTrends([{ status: 'accepted', ts: t(240), foods: [{ display: 'rice', est_mass_g: 100 }] }]);
+assert.equal(later.mass.at(-1), 100, 'latest captures appear even in services longer than three hours');
+assert.equal(trend.mass.length, 3, 'only intervals with captures appear in each trend');
+console.log('PASS: distinct carbon, mass, value and throughput trends; empty trays; idle intervals; latest captures');
+
 // Dense returns, including entries at each edge, must remain readable at any card width.
 const { layoutTimelineEntries } = ctx.TraycerDashboard;
 for (const width of [224, 320, 625, 846]) {

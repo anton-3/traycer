@@ -33,6 +33,33 @@
     const frac = Number.isFinite(food.leftover_frac) ? food.leftover_frac : LEVEL_FRAC[food.leftover_level];
     return Number.isFinite(frac) ? frac * factor(PORTION, String(food.display || food.cls || 'other').toLowerCase()) : 0;
   }
+  // Latest twelve five-minute intervals with captures. Idle intervals do not
+  // invent zero-valued ratios; each point is an observed capture interval.
+  function kpiTrends(observations) {
+    const counted = observations.filter(o => o.status !== 'rejected' && Number.isFinite(Date.parse(o.ts)));
+    if (!counted.length) return { mass: [], co2: [], cost: [], trays: [] };
+    const intervals = new Map();
+    for (const o of counted) {
+      const t = Math.floor(Date.parse(o.ts) / BIN_MS) * BIN_MS;
+      if (!intervals.has(t)) intervals.set(t, { t, grams: 0, co2: 0, cost: 0, trays: 0 });
+      const bin = intervals.get(t);
+      bin.trays++;
+      for (const food of o.foods || []) {
+        const name = String(food.display || food.cls || 'other').toLowerCase();
+        const grams = foodGrams(food);
+        bin.grams += grams;
+        bin.co2 += grams / 1000 * (factor(CO2E, name) + LANDFILL_PER_KG);
+        bin.cost += grams / 1000 * factor(PRICE, name);
+      }
+    }
+    const bins = [...intervals.values()].sort((a, b) => a.t - b.t).slice(-12);
+    return {
+      mass: bins.map(b => b.trays ? b.grams / b.trays : null),
+      co2: bins.map(b => b.grams ? b.co2 / (b.grams / 1000) : null),
+      cost: bins.map(b => b.grams ? b.cost / (b.grams / 1000) : null),
+      trays: bins.map(b => b.trays),
+    };
+  }
   function summarize(observations, options = {}) {
     const counted = observations.filter(o => o.status !== 'rejected');
     const pending = counted.filter(o => o.status === 'pending').length;
@@ -78,7 +105,7 @@
       trays: counted.length, pending, grams, co2e, landfill: grams / 1000 * LANDFILL_PER_KG, cost, water,
       perTray: counted.length ? grams / counted.length : 0,
       foods: Object.values(byFood).sort((a, b) => b.grams - a.grams || a.name.localeCompare(b.name)),
-      bins, start,
+      bins, start, trends: kpiTrends(counted),
     };
   }
 
@@ -234,16 +261,28 @@
   const hhmm = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const clock = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-  function sparkline(id, points) {
-    const svg = $(id);
-    const w = 92, h = 44;
-    if (!points.length || points.every(v => v === points[0])) { svg.innerHTML = `<path d="M2,${h - 6}H${w - 2}"/>`; return; }
-    const min = Math.min(...points), max = Math.max(...points), span = (max - min) || 1;
-    const xy = points.map((v, i) => [(i / (points.length - 1)) * (w - 6) + 3, h - 6 - ((v - min) / span) * (h - 14)]);
-    const d = xy.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-    const last = xy[xy.length - 1];
+  function sparkline(id, points, label) {
+    const svg = $(id), w = 92, h = 44;
+    const values = points.filter(Number.isFinite);
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.innerHTML = `<path class="area" d="${d} V${h - 2} H${xy[0][0].toFixed(1)} Z"/><path d="${d}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3"/>`;
+    svg.setAttribute('aria-label', label + ': latest twelve five-minute intervals with captures; intervals without captures omitted');
+    if (!values.length) { svg.innerHTML = '<title>No captures for this trend yet</title>'; return; }
+    const min = Math.min(...values), max = Math.max(...values), span = max - min;
+    const xy = points.map((v, i) => Number.isFinite(v)
+      ? [3 + i / Math.max(1, points.length - 1) * (w - 6), span ? h - 6 - (v - min) / span * (h - 14) : h / 2]
+      : null);
+    let d = '', area = '', segment = [];
+    const flush = () => {
+      if (!segment.length) return;
+      const line = segment.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      d += line + ' ';
+      area += `${line} V${h - 2} H${segment[0][0].toFixed(1)} Z `;
+      segment = [];
+    };
+    xy.forEach(p => { if (p) segment.push(p); else flush(); });
+    flush();
+    const last = xy.filter(Boolean).at(-1);
+    svg.innerHTML = `<path class="area" d="${area}"/><path d="${d}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3"/>`;
   }
   function renderKpis(s, target = s) {
     $('kTrays').textContent = Math.round(s.trays);
@@ -252,14 +291,10 @@
     $('kMassNote').textContent = s.trays ? `${Math.round(s.perTray)} g per tray` : 'Camera estimate';
     $('kCo2').innerHTML = `${(s.co2e + s.landfill).toFixed(1)}<small>kg</small>`;
     $('kCost').textContent = '$' + s.cost.toFixed(2);
-    const bins = s.bins.slice(-12);
-    const grams = bins.map(b => b.grams);
-    let running = 0;
-    const trays = bins.map(b => { running += Object.keys(b.byFood).length ? 1 : 0; return running; });
-    sparkline('sTrays', trays);
-    sparkline('sMass', grams);
-    sparkline('sCo2', bins.map(b => Object.entries(b.byFood).reduce((sum, [n, g]) => sum + g / 1000 * (factor(CO2E, n) + LANDFILL_PER_KG), 0)));
-    sparkline('sCost', bins.map(b => Object.entries(b.byFood).reduce((sum, [n, g]) => sum + g / 1000 * factor(PRICE, n), 0)));
+    sparkline('sMass', s.trends.mass, 'Food left in grams per tray');
+    sparkline('sCo2', s.trends.co2, 'Kilograms of CO2e per kilogram of food left');
+    sparkline('sCost', s.trends.cost, 'Estimated dollars per kilogram of food left');
+    sparkline('sTrays', s.trends.trays, 'Trays analyzed per five minutes');
     const deltas = state.fixture ? { kTraysDelta: ['▲ 2', ''], kMassDelta: ['▼ 12.4%', 'good'], kCo2Delta: ['▼ 9.8%', 'good'], kCostDelta: ['▼ 7.1%', 'good'] } : {};
     for (const id of ['kTraysDelta', 'kMassDelta', 'kCo2Delta', 'kCostDelta']) {
       const [text, cls] = deltas[id] || ['', ''];
@@ -657,5 +692,5 @@
     }).observe($('timeline'));
   }
   render();
-  if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries };
+  if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries, kpiTrends };
 });
