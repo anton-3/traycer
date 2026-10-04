@@ -13,7 +13,9 @@ import logging
 import os
 import shutil
 
+import aioice
 import aiohttp
+import aiortc.rtcicetransport
 from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -63,6 +65,29 @@ TTS_MODEL = 'eleven_v4_turbo'
 TURN_SILENCE_SECS = 2.0
 FFMPEG = os.environ.get('FFMPEG', shutil.which('ffmpeg') or 'ffmpeg')
 LOG = logging.getLogger('traycer.call')
+
+
+class RelayOnlyIce(aioice.Connection):
+    """A call's ICE agent with no direct path: when it has a TURN server, media goes through it.
+
+    aioice checks its host socket and its TURN allocation against Relay's media server
+    and nominates whichever answers first. The direct path answers the check and then
+    carries nothing out: the caller gets a black, silent call, consent to send expires
+    30 s later and the SDK does not replace a closed peer (Lebron's call 01a104e5-25d4
+    and Gordon's 01a10325, 2026-10-03; every call that nominated the TURN path worked).
+    aiortc has no iceTransportPolicy, and aioice's relay policy still checks from host
+    sockets, so the agent gets no host address to bind. Without a TURN server the
+    direct path is all there is and it stays.
+    """
+
+    def __init__(self, *args, **kwargs):
+        if kwargs.get('turn_server'):
+            kwargs.update(use_ipv4=False, use_ipv6=False)
+        super().__init__(*args, **kwargs)
+
+
+# aiortc builds every peer's ICE agent from this name and takes no other hook for it.
+aiortc.rtcicetransport.Connection = RelayOnlyIce
 
 CALL_ADDENDUM = (
     'You are now on a live Relay voice or video call, and the caller hears you spoken '
