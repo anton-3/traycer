@@ -285,7 +285,7 @@
     $('changes').innerHTML = changes.map((c, i) => {
       const live = byName[c.food];
       const evidence = live && s.trays ? `${live.leftover} of ${s.trays} trays came back with more than half left` : c.evidence;
-      return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e mono">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="split-button small mono${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-pressed="${c.on}"><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
+      return `<div class="change"><i class="swatch round" style="--c:${color(c.food)}"></i><div><div class="t">${escape(c.title)}</div><div class="e mono">${escape(evidence)} · ${escape(c.expected)}</div></div><button class="split-button small mono${c.on ? ' done' : ''}" type="button" data-i="${i}" aria-label="Include ${escape(c.title)} in example menu" aria-pressed="${c.on}"><span class="button-label" aria-hidden="true" data-label="${c.on ? 'Added' : 'Add'}"><span>${c.on ? 'Added' : 'Add'}</span></span><span class="button-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M1 6h9M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.2"/></svg></span></button></div>`;
     }).join('');
   }
   listen($('changes'), 'click', event => {

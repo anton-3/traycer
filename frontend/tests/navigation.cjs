@@ -206,8 +206,8 @@ class Document extends Events {
   }
 }
 
-function createHarness(initial = '/', options = {}) {
-  const files = { '/': 'index.html', '/dashboard': 'dashboard.html', '/simulation': 'simulation.html' };
+function createHarness(initial = '/live', options = {}) {
+  const files = { '/live': 'index.html', '/dashboard': 'dashboard.html', '/simulation': 'simulation.html' };
   let current = new URL(initial, 'http://localhost:8000');
   const hardNavigations = [];
   const location = {};
@@ -311,7 +311,7 @@ function routeTemplates(files) {
 }
 
 async function testNavigation() {
-  const h = createHarness('/');
+  const h = createHarness('/live');
   h.run('navigation.js');
   const mounts = [], disposals = [], changes = [];
   for (const route of Object.keys(h.files)) h.context.TraycerNavigation.register(route, scope => {
@@ -324,7 +324,7 @@ async function testNavigation() {
   const header = h.document.querySelector('header');
   const nav = h.document.querySelector('.nav-shell');
   const initialMain = h.document.querySelector('main');
-  assert.deepEqual(mounts, ['/'], 'initial controller mounts once');
+  assert.deepEqual(mounts, ['/live'], 'initial controller mounts once');
 
   for (const [href, event, attributes] of [
     ['/dashboard', { ctrlKey: true }], ['/dashboard', { metaKey: true }],
@@ -336,7 +336,7 @@ async function testNavigation() {
   ]) {
     const result = h.click(href, event, attributes);
     assert.equal(result.defaultPrevented, !!event?.defaultPrevented, 'native link remains native: ' + href + JSON.stringify(event || attributes || {}));
-    assert.deepEqual(mounts, ['/']);
+    assert.deepEqual(mounts, ['/live']);
   }
 
   assert.equal(h.click('/dashboard').defaultPrevented, true, 'ordinary same-origin route click is intercepted');
@@ -352,7 +352,7 @@ async function testNavigation() {
   assert.equal(h.document.activeElement.getAttribute('tabindex'), '-1');
   h.document.activeElement.dispatchEvent({ type: 'blur' });
   assert.equal(h.document.activeElement.hasAttribute('tabindex'), false, 'temporary focusability is removed after blur');
-  assert.deepEqual(disposals, ['/']);
+  assert.deepEqual(disposals, ['/live']);
   assert.equal(changes.at(-1).path, '/dashboard');
 
   h.window.scrollY = 240;
@@ -371,19 +371,19 @@ async function testNavigation() {
   await h.settle();
   assert.equal(h.location.pathname, '/simulation');
 
-  h.click('/#captures');
+  h.click('/live#captures');
   await h.settle();
-  assert.equal(h.location.pathname, '/');
+  assert.equal(h.location.pathname, '/live');
   assert.equal(h.location.hash, '#captures');
   assert.strictEqual(h.document.activeElement, h.document.getElementById('captures'));
   assert.ok(h.document.getElementById('captures').scrolled, 'cross-route fragment scrolls after mounting');
   const beforeHash = mounts.length;
-  await router.navigate('/#main');
+  await router.navigate('/live#main');
   assert.equal(mounts.length, beforeHash, 'same-page hash does not remount resources');
   assert.strictEqual(h.document.activeElement, h.document.getElementById('main'));
   assert.ok(h.document.getElementById('main').scrolled);
   const beforeSameLink = h.historyEntries.length;
-  h.click('/#main');
+  h.click('/live#main');
   await h.settle();
   assert.equal(h.historyEntries.length, beforeSameLink, 'clicking the current link does not duplicate history');
   h.history.back();
@@ -407,7 +407,7 @@ async function testNavigation() {
 }
 
 async function testFailuresAndCancellation() {
-  const h = createHarness('/');
+  const h = createHarness('/live');
   h.run('navigation.js');
   const mounts = [];
   for (const route of Object.keys(h.files)) h.context.TraycerNavigation.register(route, () => mounts.push(route));
@@ -419,7 +419,7 @@ async function testFailuresAndCancellation() {
   assert.equal(mounts.length, 1, 'failed template does not dispose the current page');
   assert.equal(router.scope.active, true);
 
-  const race = createHarness('/');
+  const race = createHarness('/live');
   race.run('navigation.js');
   const raceMounts = [], transitions = [];
   for (const route of Object.keys(race.files)) race.context.TraycerNavigation.register(route, scope => {
@@ -446,10 +446,10 @@ async function testFailuresAndCancellation() {
   assert.equal(transitions[0].skipped, true, 'superseded transition is skipped');
   transitions[0].finish();
   await first;
-  assert.deepEqual(raceMounts, ['/'], 'superseded callback cannot mount its page');
+  assert.deepEqual(raceMounts, ['/live'], 'superseded callback cannot mount its page');
   transitions[1].finish();
   await second;
-  assert.deepEqual(raceMounts, ['/', '/simulation']);
+  assert.deepEqual(raceMounts, ['/live', '/simulation']);
   assert.equal(race.location.pathname, '/simulation');
   assert.equal(race.historyEntries.length, 2, 'cancelled transition leaves no history entry');
   assert.equal(race.document.documentElement.hasAttribute('data-route-transition'), false);
@@ -462,7 +462,7 @@ async function testFailuresAndCancellation() {
   assert.equal(race.document.documentElement.hasAttribute('data-route-transition'), false, 'returning to the current route clears transition state immediately');
   pendingTransition.finish();
   await pending;
-  assert.deepEqual(raceMounts, ['/', '/simulation'], 'cancelled pending route cannot replace the current route');
+  assert.deepEqual(raceMounts, ['/live', '/simulation'], 'cancelled pending route cannot replace the current route');
   assert.equal(race.location.pathname, '/simulation');
   assert.equal(race.historyEntries.length, 2);
 
@@ -476,7 +476,7 @@ async function testFailuresAndCancellation() {
   assert.equal(race.document.documentElement.hasAttribute('data-route-transition'), false);
   leavingTransition.finish();
   await leaving;
-  assert.deepEqual(raceMounts, ['/', '/simulation'], 'a skipped native callback cannot mount a page after pagehide');
+  assert.deepEqual(raceMounts, ['/live', '/simulation'], 'a skipped native callback cannot mount a page after pagehide');
   assert.strictEqual(race.document.querySelector('main'), beforeHideMain);
   assert.equal(raceRouter.scope.active, false);
   assert.equal(race.timers.size, 0, 'pagehide resources stay stopped when the pending callback runs');
@@ -503,7 +503,7 @@ async function testFallbackAnimation() {
     return animation;
   };
   try {
-    const h = createHarness('/');
+    const h = createHarness('/live');
     h.run('navigation.js');
     h.window.matchMedia = () => ({ matches: false });
     const mounts = [];
@@ -550,7 +550,7 @@ async function testFallbackAnimation() {
     assert.equal(h.document.documentElement.hasAttribute('data-route-transition'), false);
     assert.equal(h.hardNavigations.length, 0, 'animation cancellation does not trigger native fallback');
 
-    const reduced = createHarness('/');
+    const reduced = createHarness('/live');
     reduced.run('navigation.js');
     for (const route of Object.keys(reduced.files)) reduced.context.TraycerNavigation.register(route, () => {});
     const reducedRouter = reduced.context.TraycerNavigation.start({ routes: routeTemplates(reduced.files) });
@@ -568,7 +568,7 @@ async function testFallbackAnimation() {
 }
 
 async function testResourceScope() {
-  const h = createHarness('/', { autoFetch: false, rejectAborted: false });
+  const h = createHarness('/live', { autoFetch: false, rejectAborted: false });
   h.run('navigation.js');
   const main = h.document.querySelector('main');
   const image = h.document.getElementById('stream');
@@ -632,7 +632,7 @@ async function testResourceScope() {
 }
 
 async function testControllerLifetimes() {
-  const h = createHarness('/', { deferAPI: true, rejectAborted: false });
+  const h = createHarness('/live', { deferAPI: true, rejectAborted: false });
   ['navigation.js', 'app.js', 'dashboard.js', 'simulation.js'].forEach(h.run);
   const router = h.context.TraycerNavigation.start({ routes: routeTemplates(h.files) });
   const cameraMain = h.document.querySelector('main');
@@ -650,7 +650,7 @@ async function testControllerLifetimes() {
   assert.ok(cameraTimers.every(id => !h.timers.has(id)), 'camera polling, stream retry and request timers are removed');
   assert.ok(cameraRequests.every(request => request.init.signal.aborted));
   assert.equal(h.sockets.filter(socket => !socket.closed).length, 1, 'dashboard has only its observation socket');
-  assert.equal(h.observers.length, 1);
+  assert.equal(h.observers.length, 2);
   assert.equal(h.observers[0].disconnected, false);
   const dashboardMain = h.document.querySelector('main');
   const dashboardRequests = h.requests.filter(request => !cameraRequests.includes(request));
@@ -675,13 +675,19 @@ async function testControllerLifetimes() {
   assert.equal(h.timers.size, 0, 'late dashboard response cannot create fixture or health timers');
 
   h.document.getElementById('simLoad').dispatchEvent({ type: 'click' });
+  const simulationRequest = h.requests.at(-1);
+  assert.equal(simulationRequest.url.href, 'http://localhost:5173/', 'simulation is checked only when requested');
+  simulationRequest.resolve({ ok: true, text: async () => '<title>Traycer — Food Waste Simulation</title>' });
+  await h.settle();
   const frame = h.document.querySelector('iframe');
-  assert.equal(frame.src, 'http://localhost:5173', 'simulation still loads only when requested');
+  assert.equal(frame.src, 'http://localhost:5173/');
+  frame.dispatchEvent({ type: 'load' });
+  await h.settle();
   h.document.getElementById('generate').dispatchEvent({ type: 'click' });
   const recipeRequest = h.requests.at(-1);
   assert.equal(recipeRequest.url.pathname, '/recipes');
   assert.equal(recipeRequest.init.method, 'POST');
-  await router.navigate('/');
+  await router.navigate('/live');
   assert.equal(frame.src, 'about:blank');
   assert.equal(recipeRequest.init.signal.aborted, true, 'leaving simulation aborts recipe generation');
   assert.equal(h.sockets.filter(socket => !socket.closed).length, 2, 'camera remount has exactly one pair of sockets');

@@ -1,0 +1,16 @@
+# Traycer visual assets
+
+- `mascots/traycer-mascot.png`: original transparent lavender companion, based on the user's cafeteria screenshot. Live-camera header and landing WebGL fallback.
+- `mascots/yellow-rice.png`: separately generated reclining golden character and rice bowl. Dashboard header.
+- `mascots/mint-sprout.png`: separately generated mint character tending a sprout. Simulation header.
+- `editorial/{dining,serving,returns,trays}.png`: four distinct generated cafeteria scenes used by the two full-width image reels. Prompts and provenance are in `editorial/GENERATION.md`.
+- `editorial/vision-tray.png`: generated photographic returned tray used in the illustrative computer-vision panel. Food boxes are real HTML aligned to rice, broccoli and beans; Original/Analysis controls toggle the annotations.
+- `cafeteria-preview.png`: generated editorial cafeteria diorama based on the screenshot. Preview/fallback artwork, not a live capture.
+- `landing-scene.js`: original procedural Three.js hero and cafeteria. The large lavender character has distinct yellow, coral and green companions. Four camera stages progress through serving, dining, returns and overview. Events: `traycer:chapter` with `{index:0..3,progress?:0..1}`; `traycer:motion` with `{enabled}`. Static artwork survives WebGL failure.
+- `cafeteria-routes.js`: deterministic diner routes for the Reimagine chapter. The landing illustration cycles through serving, dining and tray return, with staggered movement and pauses; it is independent of the full simulation service.
+- `planning-scene.js`: compact cafeteria model for the menu-rehearsal split. Six capsule diners, two tables, and a serving counter. `traycer:scenario` with `{mode:'baseline'|'adjusted'}` adjusts tray portions; this is an illustrative input preview, not a prediction engine. Shares the motion preference and pauses offscreen.
+- `vendor/`: self-hosted Three.js browser modules and upstream license; no runtime CDN.
+- `brand/`: existing Traycer tray mark and favicon.
+- `fonts/`: existing Aspekta and Roboto Mono.
+
+The landing follows the sequence and choreography of the user's `at350/mind-robotics` reference with food-specific art and short Traycer copy. Run `python3 frontend/scripts/build.py` after changing assets to copy them into `frontend/dist/assets`.

@@ -1,5 +1,5 @@
 (mount => {
-  if (globalThis.TraycerNavigation) globalThis.TraycerNavigation.register('/', mount);
+  if (globalThis.TraycerNavigation) globalThis.TraycerNavigation.register('/live', mount);
   else mount(null);
 })(scope => {
   'use strict';
