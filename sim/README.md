@@ -1,6 +1,6 @@
 # Agent simulation
 
-A continuous cafeteria simulation with independent fictional students. OpenAI chooses food quantities, eating batches, invitations, dialogue, and when to finish. Deterministic rules handle movement, queues, seats, proximity, timing, and waste accounting.
+A continuous simulation of the cafeteria demo with independent fictional students. OpenAI chooses food quantities, eating batches, invitations, dialogue, and when to finish. Deterministic rules handle movement, queues, seats, proximity, timing, and waste accounting.
 
 ## How it runs
 

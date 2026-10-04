@@ -132,20 +132,21 @@ def test_observer() -> None:
         o._update(frame_obs(400 + i, [det("tray", [x, 0.1, x + 0.3, 0.6], 30)]), img, 40 + i * 0.1)
     o._update(frame_obs(500, []), img, 50.0)
     assert len(o) == 2
-    # plates without a tray never auto-emit
+    # a plate without a tray is an anchor of its own: one observation once still (plate_stable_seconds)
     for i in range(60):
         o._update(frame_obs(600 + i, [det("plate", [0.1, 0.1, 0.5, 0.5], 40), det("fries", [0.2, 0.2, 0.3, 0.3], 41)]),
                   img, 60 + i * 0.1)
-    assert len(o) == 2
-    # manual capture without a tray -> whole frame
+    assert len(o) == 3 and o.list()[0].anchor == "plate" and [f.display for f in o.list()[0].foods] == ["fries"]
+    # manual capture without a tray -> the single plate in view is the anchor (whole frame if several or none)
     m = o.capture_now()
-    assert m and m.trigger == "manual" and m.bbox == [0.0, 0.0, 1.0, 1.0] and [f.display for f in m.foods] == ["fries"]
+    assert m and m.trigger == "manual" and m.anchor == "plate" and m.bbox == [0.1, 0.1, 0.5, 0.5]
+    assert [f.display for f in m.foods] == ["fries"]
     # status + seq + wait_for_new
     seq = o.seq
     assert o.set_status(m.id, "accepted").status == "accepted"
     changed, seq2 = o.wait_for_new(seq, 0.1)
     assert seq2 == seq + 1 and changed[0].id == m.id
-    assert o.counts()["pending"] == 2 and o.counts()["accepted"] == 1
+    assert o.counts()["pending"] == 3 and o.counts()["accepted"] == 1
     # VLM rewrite: 'french fries' matches YOLO 'fries' (keeps bbox), 'apple' is new (tray bbox)
     est = VlmEstimate(provider="test", model="m", latency_ms=1, items=[
         VlmFoodEstimate(name="french fries", leftover_fraction=0.5, confidence=0.9),
@@ -155,7 +156,7 @@ def test_observer() -> None:
     assert v.foods[0].bbox == [0.2, 0.2, 0.3, 0.3] and v.foods[0].leftover_level == "most" and v.foods[0].est_mass_g == 60.0
     assert v.foods[1].bbox == ob.bbox and v.foods[1].est_mass_g == 20.0 and v.foods[1].leftover_level == "some"
     assert o.yolo_foods(ob.id)[0].method == "box-area" and o.get(ob.id).vlm.provider == "test"
-    print("observer: ok (stable, relink, exit, short-exit, no-tray, capture, status, vlm)")
+    print("observer: ok (stable, relink, exit, short-exit, plate anchor, capture, status, vlm)")
 
 
 if __name__ == "__main__":

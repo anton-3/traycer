@@ -284,6 +284,31 @@ function createHarness(initial = '/live', options = {}) {
   context.scrollY = 0;
   context.window = context;
   context.globalThis = context;
+  // The dashboard reads SpacetimeDB Cloud through TraycerCloudObservations (src/cloud-observations.js, tested on its own
+  // in cloud-observations.cjs). Here it is a scripted double: the controller's constructor-time read is a no-op until a
+  // test delivers a snapshot or an error, exactly like a real read that is still in flight.
+  const cloud = { instances: [], service: { id: '1767268800000', name: 'Lunch' } };
+  cloud.live = () => cloud.instances.filter(instance => !instance.disposed).at(-1);
+  cloud.snapshot = (observations, service = cloud.service) => {
+    const instance = cloud.live();
+    assert.ok(instance, 'a live cloud reader exists');
+    // Fresh objects each time, like rows parsed from a new HTTP response.
+    instance.onSnapshot(JSON.parse(JSON.stringify({ service, observations })));
+  };
+  cloud.error = (error = new Error('Cloud query unavailable')) => {
+    const instance = cloud.live();
+    assert.ok(instance, 'a live cloud reader exists');
+    instance.onError(error);
+  };
+  if (options.cloud !== false) context.TraycerCloudObservations = {
+    create(scope, handlers) {
+      const instance = { ...handlers, refreshes: 0, disposed: false,
+        refresh() { this.refreshes++; return Promise.resolve(); }, dispose() { this.disposed = true; } };
+      if (scope) scope.onDispose(() => { instance.disposed = true; });
+      cloud.instances.push(instance);
+      return instance;
+    },
+  };
   vm.createContext(context);
   const run = file => vm.runInContext(read(file), context, { filename: file });
   const click = (href, overrides = {}, attrs = {}) => {
@@ -296,7 +321,7 @@ function createHarness(initial = '/live', options = {}) {
     return event;
   };
   const settle = async () => { await tick(); await tick(); };
-  return { context, window: context, document, location, history, historyEntries, hardNavigations, timers, frames, sockets, observers, requests, scrolls, run, click, settle, files };
+  return { context, window: context, document, location, history, historyEntries, hardNavigations, timers, frames, sockets, observers, requests, scrolls, run, click, settle, files, cloud };
 }
 
 function routeTemplates(files) {
@@ -649,12 +674,17 @@ async function testControllerLifetimes() {
   assert.equal(h.sockets[1].closed, true);
   assert.ok(cameraTimers.every(id => !h.timers.has(id)), 'camera polling, stream retry and request timers are removed');
   assert.ok(cameraRequests.every(request => request.init.signal.aborted));
-  assert.equal(h.sockets.filter(socket => !socket.closed).length, 1, 'dashboard has only its observation socket');
+  assert.equal(h.sockets.filter(socket => !socket.closed).length, 0, 'the dashboard reads the cloud: no camera sockets');
+  assert.equal(h.cloud.instances.length, 1, 'dashboard starts exactly one cloud reader');
+  assert.equal(h.cloud.instances[0].disposed, false);
   assert.equal(h.observers.length, 2);
   assert.equal(h.observers[0].disconnected, false);
   const dashboardMain = h.document.querySelector('main');
   const dashboardRequests = h.requests.filter(request => !cameraRequests.includes(request));
   const dashboardTimers = [...h.timers.keys()];
+  const cloudReader = h.cloud.instances[0];
+  assert.ok(!dashboardRequests.some(r => ['/observations', '/health'].includes(r.url.pathname)),
+    'the dashboard makes no local observation or health requests');
 
   for (const request of cameraRequests) request.resolve({ ok: true, json: async () => request.url.pathname === '/health' ? { connected: true } : [] });
   await h.settle();
@@ -666,6 +696,11 @@ async function testControllerLifetimes() {
   await router.navigate('/simulation?sim=http%3A%2F%2Flocalhost%3A5173');
   const simulationMain = h.document.querySelector('main');
   assert.equal(h.observers[0].disconnected, true, 'dashboard resize observer is disconnected');
+  assert.equal(cloudReader.disposed, true, 'leaving the dashboard disposes its cloud reader');
+  cloudReader.onSnapshot({ service: { id: '5', name: 'Late' }, observations: [] });
+  cloudReader.onError(new Error('late'));
+  await h.settle();
+  assert.equal(h.timers.size, 0, 'a late cloud callback cannot restart dashboard work');
   assert.equal(h.sockets.filter(socket => !socket.closed).length, 0);
   assert.ok(dashboardTimers.every(id => !h.timers.has(id)));
   assert.ok(dashboardRequests.every(request => request.init.signal.aborted));
@@ -746,4 +781,5 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { createHarness, routeTemplates, Events, Element };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

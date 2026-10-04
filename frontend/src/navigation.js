@@ -168,6 +168,9 @@
         template.innerHTML = route.html;
         const next = template.content.querySelector('main')?.cloneNode(true);
         if (!next) throw new Error('Page template is missing its main content.');
+        // Keep entrance effects disabled for this main's entire lifetime. Removing
+        // the temporary transition flag otherwise restarts them after the crossfade.
+        next.setAttribute('data-route-mounted', '');
         const commit = () => {
           if (version !== generation) return;
           scope.dispose();
