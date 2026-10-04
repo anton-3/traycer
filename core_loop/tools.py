@@ -31,8 +31,10 @@ def resume_preview():
     return request('/preview/resume', {})
 
 def preview_status(run_id):
-    rows = query('traycer-agent-sim', f"SELECT status FROM sim_run WHERE run_id = '{run_id}'")
-    return rows[0]['status'] if rows else None
+    import time
+    rows = query('traycer-agent-sim', f"SELECT status, lease_until FROM sim_run WHERE run_id = '{run_id}'")
+    if not rows: return None
+    return rows[0]['status'] if rows[0]['lease_until'] > time.time()*1000 else 'awaiting_worker'
 
 def agent_view(value):
     # Keep the full immutable record in SQLite; conversations need linked facts and quotes.
@@ -149,10 +151,12 @@ class Dispatcher:
             bundle = self.store.demo()
             if not bundle['previewRunId']: raise ValueError('No live preview has been prepared for the saved menu')
             try: self.resume()
-            except Exception:
+            except Exception as error:
                 # Asked twice: the preview is already being served, which is what the person wants.
-                if self.status(bundle['previewRunId']) not in ('running', 'draining'):
-                    raise ValueError('The live preview is not ready to serve; the saved test result is still available')
+                try: running = self.status(bundle['previewRunId']) in ('running', 'draining')
+                except Exception: running = False
+                if not running:
+                    raise ValueError(f'Could not serve the saved menu: {error}. The saved test result is still available') from error
             return dict(serving=True, runId=bundle['previewRunId'], menu=[d['displayName'] for d in bundle['recommendation']['menu']], note='The prepared preview of the saved menu is now running. It is a live preview, separate from the completed test.')
         if name.startswith('save_'):
             kind = name[5:]; p = json.loads(args['payload'])

@@ -7,15 +7,26 @@ import subprocess
 import sys
 import time
 import urllib.request
+import urllib.error
 from pathlib import Path
 from .records import ROOT, RUNTIME, Store
 
 def request(path, data=None):
     headers = {}
     if data is not None:
-        headers = {'Content-Type':'application/json','Authorization':'Bearer '+(RUNTIME / 'internal-token').read_text().strip()}
+        try: token = (RUNTIME / 'internal-token').read_text().strip()
+        except FileNotFoundError:
+            raise ValueError('The simulation control service is unavailable; start core_loop.service on the machine running Gordon') from None
+        headers = {'Content-Type':'application/json','Authorization':'Bearer '+token}
     req = urllib.request.Request('http://127.0.0.1:8787'+path, data=None if data is None else json.dumps(data).encode(), headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as response: return json.load(response)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as response: return json.load(response)
+    except urllib.error.HTTPError as error:
+        try: detail = json.load(error).get('error')
+        except (ValueError, AttributeError): detail = None
+        raise ValueError(detail or f'Simulation control request failed (HTTP {error.code})') from None
+    except (urllib.error.URLError, TimeoutError):
+        raise ValueError('The simulation control service at 127.0.0.1:8787 is unreachable; start core_loop.service on the machine running Gordon') from None
 
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest='command',required=True)

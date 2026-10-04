@@ -172,5 +172,5 @@ async def test_agents_can_estimate_a_serving_and_only_gordon_can_serve_the_prepa
         # Asked again while it is running, he confirms it; a preview that cannot start is reported as such.
         def refuse():raise RuntimeError('HTTP Error 400')
         assert (await Dispatcher('gordon',store,estimates,refuse,lambda run:'running').dispatch('serve_candidate_menu',{}))['serving'] is True
-        assert 'not ready' in (await Dispatcher('gordon',store,estimates,refuse,lambda run:'stopped').dispatch('serve_candidate_menu',{}))['error']
+        assert 'HTTP Error 400' in (await Dispatcher('gordon',store,estimates,refuse,lambda run:'stopped').dispatch('serve_candidate_menu',{}))['error']
         assert [t.name for t in gordon.pipecat_tools()]==[t['name'] for t in gordon.response_tools()]
