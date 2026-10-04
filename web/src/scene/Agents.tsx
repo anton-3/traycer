@@ -7,6 +7,7 @@ import { foodById } from '../config/foods'
 import type { Agent } from '../sim/engine'
 import { useSim } from '../store'
 import { THEME } from './theme'
+import { localThought, showConversationWords, studentThought } from './bubbleText'
 
 const MAX_AGENTS = 128
 const MAX_FOODS_PER_TRAY = 12
@@ -179,18 +180,49 @@ export function Agents() {
 }
 
 function SpeechBubbles() {
-  const source=useSim(s=>s.source)
-  useSim(s=>s.hud)
-  if(!(source instanceof RemoteSimulationSource))return null
-  return <group>{source.messages.filter(m=>source.time*1000>=m.started&&source.time*1000<m.ends).slice(-6).map(m=>{
-    const a=source.agents.find(a=>a.serverId===m.speaker)
-    // Keep labels in screen pixels across the perspective/orthographic transition.
-    // Html's distanceFactor multiplies orthographic zoom, making a bubble cover
-    // the entire scene when the overview camera becomes active.
-    return a ? (
-      <Html key={m.id} position={[a.x, 1.8, a.z]} center style={{ pointerEvents: 'none' }}>
-        <div className="speech-bubble">{m.text}</div>
-      </Html>
-    ) : null
+  const source = useSim(s => s.source)
+  const selectedId = useSim(s => s.selectedStudentId)
+  useSim(s => s.hud)
+  const remote = source instanceof RemoteSimulationSource ? source : null
+  const selected = source.agents.find(a => a.id === selectedId)
+  const student = selected?.serverId ? remote?.details.get(selected.serverId)?.student : undefined
+  const active = remote?.messages.filter(m => source.time * 1000 >= m.started && source.time * 1000 < m.ends) ?? []
+  // One current utterance per speaker; other conversations remain clickable.
+  const speaking = new Map(active.map(message => [message.speaker, message]))
+  return <group>{source.agents.filter(a => a.id === selectedId || a.serverId && speaking.has(a.serverId)).map(a => {
+    const message = a.serverId ? speaking.get(a.serverId) : undefined
+    const words = message && showConversationWords(message, student)
+    const thought = a.id === selectedId ? student
+      ? studentThought(student, source.time * 1000, id => foodById(id).name, remote?.config?.menu[student.station]?.id, !!message)
+      : localThought(a) : undefined
+    return <AgentBubbles key={a.serverId ?? a.id} agentId={a.id} thought={thought} speech={message ? words ? message.text : '…' : undefined} name={a.name ?? `Student ${a.id}`} expanded={!!words} />
   })}</group>
+}
+
+function AgentBubbles({ agentId, thought, speech, name, expanded }: {
+  agentId: number; thought?: string; speech?: string; name: string; expanded: boolean
+}) {
+  const anchor = useRef<THREE.Group>(null)
+  const selectStudent = useSim(s => s.selectStudent)
+  useFrame(() => {
+    const agent = useSim.getState().source.agents.find(a => a.id === agentId)
+    if (anchor.current && agent) anchor.current.position.set(agent.x, agent.phase === 'eating' ? 1.6 : 1.8, agent.z)
+  })
+  return <group ref={anchor}>
+    {/* Omit distanceFactor: bubbles stay in screen pixels in both camera modes. */}
+    <Html center style={{ pointerEvents: 'none' }}>
+      <div className="agent-bubbles">
+        {thought && <div className="thought-bubble" role="status" aria-label={`${name}: ${thought}`}>{thought}</div>}
+        {speech && <button
+          className={`speech-bubble${expanded ? ' speech-bubble-words' : ' speech-bubble-preview'}`}
+          aria-label={expanded ? `${name}: ${speech}` : `Follow ${name}'s conversation`}
+          title={expanded ? name : `Follow ${name}'s conversation`}
+          onPointerDown={event => event.stopPropagation()}
+          onPointerUp={event => event.stopPropagation()}
+          onWheel={event => event.stopPropagation()}
+          onClick={event => { event.stopPropagation(); selectStudent(agentId) }}
+        >{speech}</button>}
+      </div>
+    </Html>
+  </group>
 }
