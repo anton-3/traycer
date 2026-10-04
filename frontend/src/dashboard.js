@@ -196,25 +196,56 @@
     $('rateRows').innerHTML = rated.map(f => `<div class="rate"><div class="rate-row"><span>${escape(f.name)}</span><small>${f.leftover} of ${s.trays}</small></div><div class="bar" aria-hidden="true"><span style="--c:${color(f.name)};width:${s.trays ? Math.round(f.leftover / s.trays * 100) : 0}%"></span></div></div>`).join('');
   }
 
+  function layoutTimelineEntries(entries, width, start, end) {
+    const lanes = [];
+    const positions = entries.map(entry => {
+      const desired = (entry.time - start) / (end - start) * width - 18;
+      const x = Math.max(8, Math.min(width - entry.width - 8, desired));
+      const right = x + entry.width;
+      let lane = lanes.findIndex(intervals => intervals.every(interval => right + 8 <= interval.x || x >= interval.right + 8));
+      if (lane < 0) { lane = lanes.length; lanes.push([]); }
+      lanes[lane].push({ x, right });
+      return { x, y: 44 + lane * 48 };
+    });
+    return { positions, height: Math.max(240, 44 + lanes.length * 48 + 24) };
+  }
+
+  function layoutTimeline() {
+    const timeline = $('timeline'), width = timeline.clientWidth || 320;
+    const start = Number(timeline.dataset.start), end = Number(timeline.dataset.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
+    const chips = [...timeline.querySelectorAll('.tray-chip')];
+    const layout = layoutTimelineEntries(chips.map(chip => ({ time: Number(chip.dataset.time), width: chip.offsetWidth })), width, start, end);
+    chips.forEach((chip, i) => { chip.style.left = `${layout.positions[i].x}px`; chip.style.top = `${layout.positions[i].y}px`; });
+    timeline.style.height = `${layout.height}px`;
+    const ticks = Math.max(2, Math.min(6, Math.floor(width / 100)));
+    $('axis').style.gridTemplateColumns = `repeat(${ticks}, 1fr)`;
+    $('axis').innerHTML = Array.from({ length: ticks }, (_, i) => `<span class="mono">${clock(start + i * (end - start) / ticks)}</span>`).join('');
+    const now = Math.max(start, Math.min(Date.now(), end));
+    const x = Math.max(8, Math.min(width - 8, (now - start) / (end - start) * width));
+    $('nowLine').style.setProperty('--x', `${x}px`);
+    $('nowLine').classList.toggle('flip', x > width - 80);
+    $('nowLabel').textContent = clock(now);
+  }
+
   function renderTimeline(s, observations) {
     const start = s.start ?? Date.now();
-    const end = start + SERVICE_MS, now = Math.min(Date.now(), end);
-    $('axis').innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="mono">${clock(start + i * 15 * 60000)}</span>`).join('');
-    $('nowLine').style.setProperty('--x', `${((now - start) / SERVICE_MS * 100).toFixed(2)}%`);
-    $('nowLabel').textContent = clock(now);
+    const recent = observations.filter(o => o.status !== 'rejected' && Number.isFinite(Date.parse(o.ts))).slice(-16);
+    const latest = Math.max(start, ...recent.map(o => Date.parse(o.ts)));
+    const interval = 15 * 60000;
+    const end = start + Math.max(SERVICE_MS, Math.ceil((latest - start) / interval) * interval);
+    const timeline = $('timeline');
+    timeline.dataset.start = start;
+    timeline.dataset.end = end;
     $('timelineMeta').textContent = `${clock(start)} – ${clock(end)}`;
-    const recent = observations.filter(o => o.status !== 'rejected').slice(-16);
-    const lanes = [44, 92, 140, 188];
-    const chips = recent.map((o, i) => {
+    const chips = recent.map(o => {
       const t = Date.parse(o.ts);
-      const x = Math.max(0, Math.min(94, (t - start) / SERVICE_MS * 100));
       const names = [...new Set((o.foods || []).map(f => String(f.display || f.cls).toLowerCase()))];
-      return `<div class="tray-chip${o._new ? ' new' : ''}" style="--x:${x.toFixed(2)}%;--y:${lanes[i % lanes.length]}px" title="${escape(names.join(', ') || 'no food identified')} · ${escape(hhmm(t))}"><span class="dots">${names.slice(0, 3).map(n => `<i style="--c:${color(n)}"></i>`).join('') || `<i style="--c:var(--f-other)"></i>`}</span><b>${escape(o.label)}</b></div>`;
+      return `<div class="tray-chip${o._new ? ' new' : ''}" data-time="${t}" title="${escape(names.join(', ') || 'no food identified')} · ${escape(hhmm(t))}"><span class="dots">${names.slice(0, 3).map(n => `<i style="--c:${color(n)}"></i>`).join('') || `<i style="--c:var(--f-other)"></i>`}</span><b>${escape(o.label)}</b></div>`;
     });
-    const line = $('nowLine');
-    line.classList.toggle('flip', (now - start) / SERVICE_MS > 0.82);
-    $('timeline').querySelectorAll('.tray-chip').forEach(c => c.remove());
-    line.insertAdjacentHTML('beforebegin', chips.join(''));
+    timeline.querySelectorAll('.tray-chip').forEach(c => c.remove());
+    $('nowLine').insertAdjacentHTML('beforebegin', chips.join(''));
+    layoutTimeline();
   }
 
   function renderTrays(observations) {
@@ -336,7 +367,14 @@
     setInterval(async () => { try { state.health = await request('/health'); if (state.fixture) { state.fixture = false; state.observations.clear(); load(); } else render(); } catch { if (!state.fixture) { state.health = null; render(); } } }, 5000);
   }
   (scope ? scope.root : document).querySelectorAll('.pills button').forEach(b => listen(b, 'click', () => { (scope ? scope.root : document).querySelectorAll('.pills button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
-  if ('ResizeObserver' in window) new ResizeObserver(() => renderBins(lastSummary)).observe($('bins'));
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => renderBins(lastSummary)).observe($('bins'));
+    let timelineWidth = 0;
+    new ResizeObserver(entries => {
+      const width = entries[0].contentRect.width;
+      if (width !== timelineWidth) { timelineWidth = width; layoutTimeline(); }
+    }).observe($('timeline'));
+  }
   load();
-  if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures };
+  if (typeof globalThis !== 'undefined') globalThis.TraycerDashboard = { summarize, foodGrams, fixtures, layoutTimelineEntries };
 });

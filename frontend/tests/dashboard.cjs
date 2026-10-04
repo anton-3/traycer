@@ -49,3 +49,22 @@ const fx = fixtures();
 assert.equal(fx.length, 20);
 assert.ok(summarize(fx).grams > 1000, 'fixtures produce a kilogram-scale total');
 console.log('PASS: counting rule, gram fallback, factors, leftover rate, five-minute bins, fixtures');
+
+// Dense returns, including entries at each edge, must remain readable at any card width.
+const { layoutTimelineEntries } = ctx.TraycerDashboard;
+for (const width of [224, 320, 625, 846]) {
+  const entries = Array.from({ length: 16 }, (_, i) => ({ time: i === 0 ? 0 : 100, width: 84 + i % 3 * 10 }));
+  const { positions, height } = layoutTimelineEntries(entries, width, 0, 100);
+  positions.forEach((p, i) => {
+    assert.ok(p.x >= 0 && p.x + entries[i].width <= width, 'each label stays inside the timeline');
+    assert.ok(p.y >= 0 && p.y + 36 < height - 20, 'labels leave room for the time caption');
+    positions.slice(i + 1).forEach((q, j) => {
+      const other = entries[i + j + 1];
+      assert.ok(p.y !== q.y || p.x + entries[i].width + 8 <= q.x || q.x + other.width + 8 <= p.x, 'labels never overlap');
+    });
+  });
+}
+const spread = layoutTimelineEntries([{ time: 0, width: 90 }, { time: 50, width: 90 }, { time: 100, width: 90 }], 625, 0, 100);
+assert.equal(new Set(spread.positions.map(p => p.y)).size, 1, 'spaced returns reuse a row');
+assert.equal(layoutTimelineEntries([], 320, 0, 100).height, 240, 'empty timeline retains its minimum height');
+console.log('PASS: timeline edge containment, collision avoidance, row reuse, empty layout');

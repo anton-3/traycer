@@ -201,7 +201,7 @@ h1 > span { display: inline-block; animation: hero-line-in .8s .15s both cubic-b
 .timeline .now-line::before { content: ''; position: absolute; top: 26px; left: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--lime); border: 1px solid var(--dark); }
 .timeline .now-line span { position: absolute; bottom: 0; left: 10px; color: var(--dark); white-space: nowrap; }
 .timeline .now-line.flip span { left: auto; right: 10px; }
-.tray-chip { position: absolute; left: var(--x); top: var(--y); transform: translateX(-18px); display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px 0 9px; border-radius: 999px; background: #eee; font-size: 13px; letter-spacing: -.01em; white-space: nowrap; transition: background .6s var(--ease); }
+.tray-chip { position: absolute; display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px 0 9px; border-radius: 999px; background: #eee; font-size: 13px; letter-spacing: -.01em; white-space: nowrap; transition: background .6s var(--ease); }
 .tray-chip:hover { background: var(--mist); }
 .tray-chip .dots { display: inline-flex; }
 .tray-chip .dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); border: 2px solid var(--cream); margin-right: -6px; }
