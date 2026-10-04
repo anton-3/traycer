@@ -23,9 +23,11 @@ export function App() {
         <CafeteriaScene />
       </div>
       <div className="hud">
-        <Header />
-        <div className="hud-column right">
+        <div className="hud-column left">
           <StatCards />
+        </div>
+        <div className="hud-column right">
+          <Header />
           <div className="spacer" />
           <ConversationPanel />
         </div>

@@ -33,6 +33,6 @@ export const SIM_PARAMS: SimParams = {
   defaultSeed: 42,
 }
 
-export const AGENT_COLORS = ['#4da3ff', '#ff5fa8', '#ffc83d', '#4fe38b', '#ff7a59', '#b58cff', '#39d5e0']
+export const AGENT_COLORS = ['#4da3ff', '#ff5fa8', '#4fe38b', '#ff7a59', '#b58cff', '#39d5e0']
 
 export const SPEEDS = [1, 2, 4, 8]

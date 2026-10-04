@@ -11,6 +11,33 @@ function dining(count=4):State {
 function act(s:State,a:Student,action:Action){const id=`${a.id}:test:${++a.decisionSeq}`;a.jobId=id;s.jobs[id]={id,studentId:a.id,revision:a.revision,created:s.time,context:contextFor(s,a)};applyDecision(s,id,action);}
 describe('authoritative simulation',()=>{
   it('allows students to see across low tables while blocking tall furniture',()=>{const s=createState('sight',{population:1}),seats=worldFor(s.config).seats,a=seats[0],b=seats[3];expect(visible(s.config,a,b)).toBe(true);s.config.layout.planters.push({x:(a.x+b.x)/2,z:(a.z+b.z)/2,width:1,depth:.4,height:2});expect(visible(s.config,a,b)).toBe(false);});
+  it('reserves the front queue slot during a delayed portion choice and first serving',()=>{
+    const s=createState('queue-spacing',{population:8,arrivalMs:50,socialProbability:0});
+    while(!Object.keys(s.jobs).length)advance(s,50);
+    const job=Object.values(s.jobs)[0],front=s.students[job.studentId],queue=worldFor(s.config).queue;
+    // Leave the choice pending long enough for the whole line to settle.
+    advance(s,15000);
+    expect(front.phase).toBe('selecting_food');
+    expect(front.position).toEqual(queue[0]);
+    const followers=Object.values(s.students).filter(a=>a.phase==='queueing');
+    expect(followers).toHaveLength(queue.length-1);
+    followers.forEach((a,i)=>{expect(a.queueId).toBe(i+1);expect(a.position).toEqual(queue[i+1]);});
+    expect(Object.values(s.students).filter(a=>a.phase==='entering')).toHaveLength(1);
+    applyDecision(s,job.id,fallback(job.context),'fallback');
+    // Choosing has finished, but the front student has not moved yet.
+    advance(s,50);
+    expect(front.phase).toBe('collecting_food');
+    expect(followers[0].queueId).toBe(1);
+    expect(followers[0].position).toEqual(queue[1]);
+    for(let i=0;i<400&&front.station===0;i++){
+      advance(s,50);
+      expect(Math.hypot(front.position.x-followers[0].position.x,front.position.z-followers[0].position.z)).toBeGreaterThanOrEqual(s.config.layout.serviceLane.queueSpacing-.001);
+    }
+    expect(front.station).toBeGreaterThan(0);
+    advance(s,3000);
+    expect(followers[0].phase).toBe('selecting_food');
+    expect(followers[0].position).toEqual(queue[0]);
+  });
   it('bounds the physical queue with slow asynchronous choices',()=>{const s=createState('slow-queue',{population:20,socialProbability:0});const due=new Map<string,number>();for(let i=0;i<12000;i++){advance(s,50);for(const j of Object.values(s.jobs)){if(!due.has(j.id))due.set(j.id,s.time+5000);if(s.time>=due.get(j.id)!){applyDecision(s,j.id,fallback(j.context),'fallback');due.delete(j.id);}}assertInvariants(s);expect(Object.values(s.students).filter(a=>a.phase==='queueing').length).toBeLessThanOrEqual(s.config.layout.serviceLane.maxQueue);s.events=[];s.completed=[];s.waste=[];}expect(s.metrics.exited).toBeGreaterThan(10);},20000);
   it('pipelines serving while preserving exclusive station reservations',()=>{const s=createState('pipeline',{population:20,socialProbability:0});let concurrent=false;for(let i=0;i<6000;i++){advance(s,50);decide(s);const serving=Object.values(s.students).filter(a=>a.phase==='collecting_food');if(serving.length>1)concurrent=true;for(let station=0;station<s.config.menu.length;station++)expect(serving.filter(a=>a.station===station&&['walking','collecting'].includes(a.activity)).length).toBeLessThanOrEqual(1);s.events=[];s.completed=[];s.waste=[];}expect(concurrent).toBe(true);expect(s.metrics.exited).toBeGreaterThan(20);},20000);
   it('completes and replaces visits, conserving returned mass',()=>{

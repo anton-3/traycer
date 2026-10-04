@@ -6,7 +6,7 @@ import { segmentIntersectsRect, stanchionFootprint } from './layout';
 import { VERSION, type State, type Student, type Action, type ActionKind, type DecisionContext, type Portion, type Vec2, type Config } from './types';
 
 const names=['Alex','Sam','Jordan','Taylor','Riley','Morgan','Casey','Avery','Jamie','Quinn','Drew','Robin'];
-const colors=['#4da3ff','#ff5fa8','#ffc83d','#4fe38b','#b58cff','#ff7a59'];
+const colors=['#4da3ff','#ff5fa8','#4fe38b','#b58cff','#ff7a59'];
 export function createState(runId:string,input:Partial<Config>={}):State {
   const config=validateConfig(input);validateWorld(config);
   return {version:VERSION,runId,config,castCursor:0,status:'running',time:0,speed:1,sequence:0,visitSequence:0,nextAdmission:0,admissionTarget:0,
@@ -181,6 +181,7 @@ function finishVisit(s:State,a:Student){cancelJob(s,a);if(a.seatId)delete s.seat
   s.completed.push({id:a.id,entered:a.entered,exited:s.time,student:JSON.parse(JSON.stringify(a)),waste:a.tray.filter(p=>p.served>0).map(p=>({id:`${a.id}:${p.foodId}`,studentId:a.id,foodId:p.foodId,served:p.served,consumed:p.consumed,grams:p.remaining,time:s.time,seat:seat?{x:seat.x,z:seat.z}:null,bin:w.bins.find(b=>b.foodId===p.foodId)!})),reason:a.forcedReason??'normal'});
   delete s.students[a.id];s.metrics.exited++;event(s,'exited',a.id,{});
 }
+function foodQueue(s:State){return Object.values(s.students).filter(a=>a.phase==='queueing'||a.phase==='selecting_food'||a.phase==='collecting_food'&&a.station===0).sort((a,b)=>a.entered-b.entered||a.id.localeCompare(b.id));}
 function updateStudent(s:State,a:Student,dt:number){
   if(!a.forcedReason&&!['walking_to_return','depositing','exiting'].includes(a.phase)&&(s.time-a.entered>=s.config.visitMs||a.seated!==null&&s.time-a.seated>=s.config.mealMs||a.tokens>=s.config.tokenLimit))forceComplete(s,a,'visit/meal/token deadline');
   if(a.jobId||a.invitationId||a.conversationId||a.activity==='invited')return;
@@ -188,10 +189,11 @@ function updateStudent(s:State,a:Student,dt:number){
   if(canSocial(a)&&!a.eating&&s.time>=a.socialAt&&s.time>=a.cooldownUntil){a.socialAt=s.time+s.config.socialIntervalMs*(.7+draw(s.config.seed,`${a.id}:social:${Math.floor(s.time/s.config.socialIntervalMs)}`)*.6);if(nearby(s,a).length&&draw(s.config.seed,`${a.id}:opportunity:${a.decisionSeq}:${a.socialAt}`)<s.config.socialProbability*(.3+a.persona.sociability*.7)){enqueue(s,a);if(a.jobId)return;}}
   if(a.activity==='walking'&&!walk(a,dt,s.config))return;
   switch(a.phase){
-    case 'entering':{const slot=Object.values(s.students).filter(x=>x.phase==='queueing').length;if(slot>=w.queue.length){a.activity='waiting';return;}a.queueId=slot;route(s,a,w.queue[slot],'queueing');break;}
+    case 'entering':{const slot=foodQueue(s).length;if(slot>=w.queue.length){a.activity='waiting';return;}a.queueId=slot;route(s,a,w.queue[slot],'queueing');break;}
     case 'queueing':{
-      const line=Object.values(s.students).filter(x=>x.phase==='queueing'||x.phase==='selecting_food'||x.phase==='collecting_food'&&x.station===0).sort((b,c)=>b.entered-c.entered||b.id.localeCompare(c.id));
-      const waiting=line.filter(x=>x.phase==='queueing'),index=waiting.indexOf(a);
+      // Choosing portions still occupies the front slot. Keep it reserved
+      // through the first station, including time spent waiting to approach it.
+      const line=foodQueue(s),index=line.indexOf(a);
       // Old checkpoints can contain an overflow visitor. Keep their FIFO place
       // until a physical slot opens rather than indexing outside the layout.
       if(index>=w.queue.length){a.queueId=null;a.activity='waiting';return;}
