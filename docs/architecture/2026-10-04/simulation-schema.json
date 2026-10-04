@@ -1,0 +1,3418 @@
+{
+  "sections": [
+    {
+      "Typespace": {
+        "types": [
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "identity"
+                  },
+                  "algebraic_type": {
+                    "Product": {
+                      "elements": [
+                        {
+                          "name": {
+                            "some": "__identity__"
+                          },
+                          "algebraic_type": {
+                            "U256": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "status"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "version"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "time"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "speed"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "active"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "target"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "config_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "world_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "metrics_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "last_wall"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "lease_until"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "worker_epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "worker_identity"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "name"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "phase"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "activity"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "x"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "z"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "heading"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "state_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "persona_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "memory_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "student_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "food_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "served"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "consumed"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "remaining"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "deposited"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "conversation_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "time"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "wall"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "student_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "time"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "wall"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "student_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "time"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "wall"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "wall"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "archived"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "student_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "status"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "revision"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "context_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "result_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "source"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "owner"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "generation"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "deadline"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "wall"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "job_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "student_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "tokens"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "latency_ms"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "status"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "model"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "request_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "estimated"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "wall"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "scheduled_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "scheduled_at"
+                  },
+                  "algebraic_type": {
+                    "Sum": {
+                      "variants": [
+                        {
+                          "name": {
+                            "some": "Interval"
+                          },
+                          "algebraic_type": {
+                            "Product": {
+                              "elements": [
+                                {
+                                  "name": {
+                                    "some": "__time_duration_micros__"
+                                  },
+                                  "algebraic_type": {
+                                    "I64": []
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "name": {
+                            "some": "Time"
+                          },
+                          "algebraic_type": {
+                            "Product": {
+                              "elements": [
+                                {
+                                  "name": {
+                                    "some": "__timestamp_micros_since_unix_epoch__"
+                                  },
+                                  "algebraic_type": {
+                                    "I64": []
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "visit_ids"
+                  },
+                  "algebraic_type": {
+                    "Array": {
+                      "String": []
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "job_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "command"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "value"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "config_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "identity"
+                  },
+                  "algebraic_type": {
+                    "Product": {
+                      "elements": [
+                        {
+                          "name": {
+                            "some": "__identity__"
+                          },
+                          "algebraic_type": {
+                            "U256": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": []
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "allowed"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": []
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "attempt_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "job_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "tokens"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "latency_ms"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "status"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "model"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "request_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "estimated"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "run_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "epoch"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "job_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "generation"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "action"
+                  },
+                  "algebraic_type": {
+                    "Ref": 29
+                  }
+                },
+                {
+                  "name": {
+                    "some": "source"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "kind"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "explanation"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "portions"
+                  },
+                  "algebraic_type": {
+                    "Array": {
+                      "Ref": 30
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "some": "targets"
+                  },
+                  "algebraic_type": {
+                    "Array": {
+                      "String": []
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "some": "invitation_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "join"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "message"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "topic"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "food_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "grams"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "timer"
+                  },
+                  "algebraic_type": {
+                    "Ref": 14
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": []
+            }
+          },
+          {
+            "Product": {
+              "elements": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "Types": [
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimConversation"
+          },
+          "ty": 6,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimInvitation"
+          },
+          "ty": 7,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "HeartbeatWorker"
+          },
+          "ty": 20,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "MyAccess"
+          },
+          "ty": 23,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimMessage"
+          },
+          "ty": 8,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimCheckpoint"
+          },
+          "ty": 1,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "FoodPortion"
+          },
+          "ty": 30,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "WorkerJobs"
+          },
+          "ty": 33,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimActivityEvent"
+          },
+          "ty": 10,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "RegisterWorker"
+          },
+          "ty": 26,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "StudentAction"
+          },
+          "ty": 29,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "GrantOperator"
+          },
+          "ty": 19,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimApiAttempt"
+          },
+          "ty": 13,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "AcknowledgeArchive"
+          },
+          "ty": 15,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimRun"
+          },
+          "ty": 2,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "WorkerAttempts"
+          },
+          "ty": 32,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimTickSchedule"
+          },
+          "ty": 14,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SubmitDecision"
+          },
+          "ty": 28,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "ControlRun"
+          },
+          "ty": 17,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimGrant"
+          },
+          "ty": 0,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "AccessInfo"
+          },
+          "ty": 22,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimStudent"
+          },
+          "ty": 3,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "CreateRun"
+          },
+          "ty": 18,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "ReleaseWorker"
+          },
+          "ty": 27,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "ClaimDecision"
+          },
+          "ty": 16,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "RecordAttempt"
+          },
+          "ty": 25,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimInspection"
+          },
+          "ty": 4,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimDecisionJob"
+          },
+          "ty": 12,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "PruneArchive"
+          },
+          "ty": 24,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimWasteEvent"
+          },
+          "ty": 9,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimTrayItem"
+          },
+          "ty": 5,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SimVisitSummary"
+          },
+          "ty": 11,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "Init"
+          },
+          "ty": 21,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "TickWorld"
+          },
+          "ty": 31,
+          "custom_ordering": true
+        }
+      ]
+    },
+    {
+      "Tables": [
+        {
+          "source_name": "timer",
+          "product_type_ref": 14,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "timer_scheduledId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "scheduledId"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_tick_schedule_scheduled_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [
+            {
+              "source_name": {
+                "some": "sim_tick_schedule_scheduled_id_seq"
+              },
+              "column": 0,
+              "start": {
+                "none": []
+              },
+              "min_value": {
+                "none": []
+              },
+              "max_value": {
+                "none": []
+              },
+              "increment": 1
+            }
+          ],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "attempt",
+          "product_type_ref": 13,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "attempt_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "attempt_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_api_attempt_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "waste",
+          "product_type_ref": 9,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "waste_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "waste_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "waste_studentId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "studentId"
+              },
+              "algorithm": {
+                "BTree": [
+                  2
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_waste_event_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "message",
+          "product_type_ref": 8,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "message_conversationId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "conversationId"
+              },
+              "algorithm": {
+                "BTree": [
+                  2
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "message_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "message_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_message_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "invitation",
+          "product_type_ref": 7,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "invitation_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "invitation_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_invitation_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "inspection",
+          "product_type_ref": 4,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "inspection_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "inspection_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_inspection_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "summary",
+          "product_type_ref": 11,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "summary_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "summary_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_visit_summary_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "student",
+          "product_type_ref": 3,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "student_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "student_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_student_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "job",
+          "product_type_ref": 12,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "job_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "job_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "job_status_idx_btree"
+              },
+              "accessor_name": {
+                "some": "status"
+              },
+              "algorithm": {
+                "BTree": [
+                  3
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_decision_job_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "grant",
+          "product_type_ref": 0,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "grant_identity_idx_btree"
+              },
+              "accessor_name": {
+                "some": "identity"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_grant_identity_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "run",
+          "product_type_ref": 2,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "run_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_run_run_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "conversation",
+          "product_type_ref": 6,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "conversation_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "conversation_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_conversation_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "tray",
+          "product_type_ref": 5,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "tray_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "tray_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "tray_studentId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "studentId"
+              },
+              "algorithm": {
+                "BTree": [
+                  2
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_tray_item_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "journal",
+          "product_type_ref": 10,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "journal_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "journal_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_activity_event_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "checkpoint",
+          "product_type_ref": 1,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "checkpoint_runId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "runId"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "sim_checkpoint_run_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        }
+      ]
+    },
+    {
+      "Reducers": [
+        {
+          "source_name": "acknowledgeArchive",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "visitIds"
+                },
+                "algebraic_type": {
+                  "Array": {
+                    "String": []
+                  }
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "claimDecision",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "jobId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "controlRun",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "command"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "value"
+                },
+                "algebraic_type": {
+                  "F64": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "createRun",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "configJson"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "grantOperator",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "identity"
+                },
+                "algebraic_type": {
+                  "Product": {
+                    "elements": [
+                      {
+                        "name": {
+                          "some": "__identity__"
+                        },
+                        "algebraic_type": {
+                          "U256": []
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "heartbeatWorker",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "init",
+          "params": {
+            "elements": []
+          },
+          "visibility": {
+            "Private": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "pruneArchive",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "recordAttempt",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "attemptId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "jobId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "tokens"
+                },
+                "algebraic_type": {
+                  "U32": []
+                }
+              },
+              {
+                "name": {
+                  "some": "latencyMs"
+                },
+                "algebraic_type": {
+                  "U32": []
+                }
+              },
+              {
+                "name": {
+                  "some": "status"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "model"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "requestId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "estimated"
+                },
+                "algebraic_type": {
+                  "Bool": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "registerWorker",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "releaseWorker",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "submitDecision",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "runId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "epoch"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "jobId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "generation"
+                },
+                "algebraic_type": {
+                  "U32": []
+                }
+              },
+              {
+                "name": {
+                  "some": "action"
+                },
+                "algebraic_type": {
+                  "Ref": 29
+                }
+              },
+              {
+                "name": {
+                  "some": "source"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "tickWorld",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "timer"
+                },
+                "algebraic_type": {
+                  "Ref": 14
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "Private": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        }
+      ]
+    },
+    {
+      "Views": [
+        {
+          "source_name": "myAccess",
+          "index": 0,
+          "is_public": true,
+          "is_anonymous": false,
+          "params": {
+            "elements": []
+          },
+          "return_type": {
+            "Array": {
+              "Ref": 22
+            }
+          }
+        },
+        {
+          "source_name": "workerAttempts",
+          "index": 1,
+          "is_public": true,
+          "is_anonymous": false,
+          "params": {
+            "elements": []
+          },
+          "return_type": {
+            "Array": {
+              "Ref": 13
+            }
+          }
+        },
+        {
+          "source_name": "workerJobs",
+          "index": 2,
+          "is_public": true,
+          "is_anonymous": false,
+          "params": {
+            "elements": []
+          },
+          "return_type": {
+            "Array": {
+              "Ref": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "ViewPrimaryKeys": [
+        {
+          "view_source_name": "myAccess",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "view_source_name": "workerAttempts",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "view_source_name": "workerJobs",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "Schedules": [
+        {
+          "source_name": {
+            "some": "sim_tick_schedule_sched"
+          },
+          "table_name": "sim_tick_schedule",
+          "schedule_at_col": 1,
+          "function_name": "tick_world"
+        }
+      ]
+    },
+    {
+      "LifeCycleReducers": [
+        {
+          "lifecycle_spec": {
+            "Init": []
+          },
+          "function_name": "init"
+        }
+      ]
+    },
+    {
+      "ExplicitNames": {
+        "entries": [
+          {
+            "Table": {
+              "source_name": "timer",
+              "canonical_name": "sim_tick_schedule"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "attempt",
+              "canonical_name": "sim_api_attempt"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "waste",
+              "canonical_name": "sim_waste_event"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "message",
+              "canonical_name": "sim_message"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "invitation",
+              "canonical_name": "sim_invitation"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "inspection",
+              "canonical_name": "sim_inspection"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "summary",
+              "canonical_name": "sim_visit_summary"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "student",
+              "canonical_name": "sim_student"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "job",
+              "canonical_name": "sim_decision_job"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "grant",
+              "canonical_name": "sim_grant"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "run",
+              "canonical_name": "sim_run"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "conversation",
+              "canonical_name": "sim_conversation"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "tray",
+              "canonical_name": "sim_tray_item"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "journal",
+              "canonical_name": "sim_activity_event"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "checkpoint",
+              "canonical_name": "sim_checkpoint"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "acknowledgeArchive",
+              "canonical_name": "acknowledge_archive"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "claimDecision",
+              "canonical_name": "claim_decision"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "controlRun",
+              "canonical_name": "control_run"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "createRun",
+              "canonical_name": "create_run"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "grantOperator",
+              "canonical_name": "grant_operator"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "heartbeatWorker",
+              "canonical_name": "heartbeat_worker"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "init",
+              "canonical_name": "init"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "pruneArchive",
+              "canonical_name": "prune_archive"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "recordAttempt",
+              "canonical_name": "record_attempt"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "registerWorker",
+              "canonical_name": "register_worker"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "releaseWorker",
+              "canonical_name": "release_worker"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "submitDecision",
+              "canonical_name": "submit_decision"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "tickWorld",
+              "canonical_name": "tick_world"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "myAccess",
+              "canonical_name": "my_access"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "workerAttempts",
+              "canonical_name": "worker_attempts"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "workerJobs",
+              "canonical_name": "worker_jobs"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

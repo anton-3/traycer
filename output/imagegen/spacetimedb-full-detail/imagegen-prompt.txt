@@ -1,0 +1,30 @@
+Use case: infographic-diagram
+Create a high-resolution technical engineering architecture poster, landscape, crisp exact typography on white background. Title: "TRAYCER — SPACETIMEDB ARCHITECTURE". Subtitle: "Current implementation · 2026-10-04 · 2 modules · 25 tables · 3 views". This depicts existing implementation. Two horizontal swimlanes, teal camera upper, blue simulation lower, purple external AI, amber disk persistence. Orthogonal accurately directed labeled arrows; use generous card spacing. No photos, mascots, invented integrations. Prioritize readable text.
+
+Upper lane "CAMERA & WASTE DASHBOARD":
+Phone/camera JPEG frames → "Python FastAPI :8000" → "SpacetimeMirror" → "Maincloud: traycer-camera" → "Website /dashboard".
+FastAPI contains "YOLO-World + ByteTrack → TrayObserver: dedup, quantity, review → revision++".
+Optional "Claude / OpenAI VLM" outside DB: Python sends crop, receives food estimates and optional auto-review (0.85), updates observer revision.
+Mirror durably writes local "observations.jsonl + JPEG outbox" before asynchronous HTTPS network; independent metadata and photo senders; replay unacked; retry 0.5–8 s.
+DB write arrow label "HTTPS reducer calls"; upsert_observation: full JSON, rev and service_id; ignore rev <= stored; replace food rows and recompute totals atomically. Immutable upload_snapshot requires granted identity; max 256 KiB; identical retry no-op.
+Camera database has "PUBLIC (7): service, tray_observation, food_item, impact_factor, food_total, service_total, tray_snapshot"; "PRIVATE (3): snapshot_writer, snapshot_writer_grant, snapshot_purge".
+Dashboard reads DB "HTTPS SQL polling: 3 s after completion"; selects open service and newest 1,000 observation JSONs; computes charts/totals in browser; DOES NOT READ persisted food_total/service_total. Visible cards fetch JPEG separately → Blob URL; 16-photo cache.
+Separate "Website /live" ↔ FastAPI label "HTTP capture/review + /ws/observations"; this WS is Python observer feed.
+Dashboard → "Python POST /insights → Gemini" label "cloud observation cohort"; Gemini response returns via Python; memory cache, no DB write.
+Camera note: pending + accepted count; rejected excluded. JPEG purge: closed services only, durable tombstone, no automatic expiry. JPEG uploads/purge require grants; legacy metadata reducers and local FastAPI APIs have no app auth check.
+
+Lower lane "AUTHORITATIVE CAFETERIA SIMULATION":
+Central large "SpacetimeDB: traycer-agent-sim · Maincloud or local :3100". "sim/spacetimedb/src/index.ts + @traycer/sim-core". Internal cycle "private checkpoint → deterministic engine → public projections + durable decision jobs → checkpoint". "tick_world every 200 ms; dt capped at 500 ms × speed". Engine owns movement, queues, seats, eating, social rules, waste, action validation.
+Left "Node worker": DB → worker label "WSS subscriptions: public state + worker_jobs + worker_attempts"; worker → DB label "register, heartbeat, claim, record_attempt, submit". Node ↔ external "OpenAI Responses / OpenRouter / --fake" label "context → legal action"; AI never runs in DB reducer.
+Worker defaults: 8 concurrent requests; 10 s request timeout; 30 s job deadline; 15 s lease; heartbeat 5 s.
+Worker → local "sim/archives/<run>/*.ndjson": SHA-256, fsync, rename, then DB acknowledge/prune; DB retention 1 h, local cleanup 7 d.
+Right "React + Three.js :5183": DB → React label "WSS subscriptions → typed SDK cache → scene + HUD"; React → DB label "authorized control_run". "200 ms LOCAL cache hydration; motion interpolation only". CLI/Ink TUI uses same SDK directly.
+Database schema groups: "PUBLIC (10): sim_run, sim_student, sim_inspection, sim_tray_item, sim_conversation, sim_invitation, sim_message, sim_waste_event, sim_activity_event, sim_visit_summary".
+"PRIVATE (5): sim_grant, sim_checkpoint, sim_decision_job, sim_api_attempt, sim_tick_schedule".
+"VIEWS (3): worker_jobs, worker_attempts: granted callers; my_access: caller permission".
+Job mini flow "pending → claimed → applied"; branch "paused result → ready → applied on resume"; "expired claim → fallback; stale job → ignored". Validate sender, lease, epoch, generation, student revision, action legality.
+"Lease expiry → awaiting_worker; unarchived backlog ≥ 1,000 → storage_blocked".
+Permissions: publisher init grant; CLI grants worker/browser; localhost Vite auto-grant; hosted builds require grant. Provider keys remain in Python/Node.
+Footer: "NO CAMERA-TO-SIMULATION BRIDGE. Offline simulation has no DB. Website /simulation embeds React by iframe. Gemini insights are not persisted. Relay calls, recipes, suppliers and conversation audio have no DB workflow."
+Footer: "Exact table fields, indexes and reducer contracts are in the accompanying engineering poster and editable source."
+Do not omit JPEG storage or imply all reads are WebSocket subscriptions. Arrowheads must point in data-flow direction.

@@ -20,7 +20,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,7 +34,7 @@ from traycer_vision.config import PROJECT_DIR, Config, load_config
 from traycer_vision.insights import GeminiInsights
 from traycer_vision.observations import TrayObserver
 from traycer_vision.pipeline import AnnotateFn, Pipeline
-from traycer_vision.schema import TrayObservation
+from traycer_vision.schema import SourceKind, TrayObservation
 
 log = logging.getLogger("traycer_vision.server")
 
@@ -428,8 +428,14 @@ async def service_insights(conn: Request) -> Response:
     return JSONResponse(result, headers=NO_CACHE)
 
 
+class CloudInsightsObservation(TrayObservation):
+    """Cloud demo records retain their provenance without widening camera ingest."""
+
+    source: SourceKind | Literal["synthetic"] = "live"
+
+
 class CloudInsightsRequest(BaseModel):
-    observations: list[TrayObservation] = Field(..., max_length=1000)
+    observations: list[CloudInsightsObservation] = Field(..., max_length=1000)
 
 
 @app.post("/insights")

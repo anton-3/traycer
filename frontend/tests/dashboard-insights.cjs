@@ -20,13 +20,18 @@ async function cloudStates() {
   assert.equal(text(h, 'serviceMeta'), 'Connecting to cloud…');
   h.cloud.error();
   await h.settle();
-  assert.equal(text(h, 'serviceMeta'), 'Cloud unavailable');
+  assert.equal(text(h, 'serviceMeta'), '—');
   assert.equal(h.document.getElementById('sourceTag').hidden, true, 'no sample-data tag on a live page');
   assert.equal(h.document.getElementById('trayList').querySelectorAll('.tray').length, 0, 'sample trays are never shown after a live error');
   assert.equal(text(h, 'kTrays'), '0');
   assert.equal(text(h, 'kMass'), '0g');
   assert.ok(!h.requests.some(r => r.url.pathname === '/insights'), 'sample data never goes to Gemini');
   assert.ok(![...h.timers.values()].some(t => t.interval), 'no fixture ticker');
+  const cachedRead = h.requests.find(r => r.url.pathname === '/core-loop/camera');
+  assert.ok(cachedRead, 'cloud failure requests the saved camera cache');
+  resolve(cachedRead, { service: h.cloud.service, observations: [] });
+  await h.settle();
+  assert.equal(text(h, 'serviceMeta'), 'Lunch service', 'cached data does not claim a live cloud connection');
   const tray1 = tray('a', 100);
   h.cloud.snapshot([tray1]);
   await h.settle();
@@ -38,7 +43,7 @@ async function cloudStates() {
   h.cloud.error(new Error('offline'));
   h.cloud.error(new Error('offline again'));
   await h.settle();
-  assert.equal(text(h, 'serviceMeta'), 'Cloud unavailable · Showing last update');
+  assert.equal(text(h, 'serviceMeta'), 'Lunch service');
   assert.equal(text(h, 'kMass'), mass, 'the last snapshot is preserved');
   assert.equal(text(h, 'kTrays'), '1');
   assert.equal(h.document.getElementById('trayList').querySelectorAll('.tray').length, rows);
@@ -47,6 +52,10 @@ async function cloudStates() {
   await h.settle();
   assert.equal(text(h, 'serviceMeta'), 'Lunch service · Cloud connected', 'a later snapshot restores the connected state');
   assert.equal(text(h, 'kTrays'), '2');
+
+  for (const request of h.requests.filter(r => r.url.pathname === '/core-loop/camera' && r !== cachedRead)) resolve(request, { service: h.cloud.service, observations: [tray1] });
+  await h.settle();
+  assert.equal(text(h, 'kTrays'), '2', 'late cache reads cannot replace newer live data');
 
   // No open service clears the page; a new service id replaces the old data at once.
   h.cloud.snapshot([], null);
@@ -71,7 +80,7 @@ async function cloudStates() {
   // The cloud script failed to load: say so, never fabricate trays.
   h = await mount('/dashboard', { cloud: false });
   await h.settle();
-  assert.equal(text(h, 'serviceMeta'), 'Cloud unavailable');
+  assert.equal(text(h, 'serviceMeta'), '—');
   assert.equal(h.document.getElementById('sourceTag').hidden, true);
   assert.equal(text(h, 'kTrays'), '0');
   assert.equal(h.requests.length, 0, 'no fallback to the local camera API');
@@ -119,7 +128,9 @@ async function main() {
   deliver();
   await h.settle();
   assert.equal(node('serviceMeta').textContent, 'Lunch service · Cloud connected');
-  assert.equal(node('insightsTitle').textContent, 'Insights (powered by Gemini)');
+  // The Gemini attribution is a wordmark image, so its name lives in the alt text, not the heading text.
+  assert.equal(node('insightsTitle').textContent, 'Insights (powered by )');
+  assert.equal(node('insightsTitle').querySelector('img').getAttribute('alt'), 'Gemini', 'the wordmark names Gemini');
   assert.equal(node('insightsNote'), null, 'metadata line is removed');
   assert.match(node('insightsGlance').textContent, /150 g/);
   assert.match(node('insightsGlance').textContent, /67%/);

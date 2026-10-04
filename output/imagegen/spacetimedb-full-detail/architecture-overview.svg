@@ -1,0 +1,319 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="3840" viewBox="0 0 3840 3840">
+<defs>
+<marker id="write" markerWidth="13" markerHeight="13" refX="11" refY="6.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,6.5 L0,13 Z" fill="#008e85"/></marker>
+<marker id="read" markerWidth="13" markerHeight="13" refX="11" refY="6.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,6.5 L0,13 Z" fill="#2563d8"/></marker>
+<marker id="ai" markerWidth="13" markerHeight="13" refX="11" refY="6.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,6.5 L0,13 Z" fill="#7946ba"/></marker>
+<marker id="disk" markerWidth="13" markerHeight="13" refX="11" refY="6.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,6.5 L0,13 Z" fill="#b66a07"/></marker>
+<marker id="control" markerWidth="13" markerHeight="13" refX="11" refY="6.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,6.5 L0,13 Z" fill="#617182"/></marker>
+</defs>
+<rect width="3840" height="3840" fill="#fbfcfd"/>
+<text x="72" y="82" font-family="Arial,Helvetica,sans-serif" font-size="66" font-weight="700" text-anchor="start" fill="#13263c">TRAYCER · SPACETIMEDB ARCHITECTURE</text>
+<text x="72" y="133" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="400" text-anchor="start" fill="#13263c">Current checkout 657e107 · 2026-10-04 08:17 UTC · SDK / CLI 2.10.2</text>
+<text x="3765" y="86" font-family="Arial,Helvetica,sans-serif" font-size="32" font-weight="700" text-anchor="end" fill="#008e85">2 modules · 25 tables · 3 views</text>
+<text x="3765" y="133" font-family="Arial,Helvetica,sans-serif" font-size="29" font-weight="400" text-anchor="end" fill="#13263c">No camera-to-simulation data bridge</text>
+<rect x="40" y="190" width="3760" height="1110" rx="24" fill="#effaf7" stroke="#008e85" stroke-width="3"/>
+<text x="72" y="245" font-family="Arial,Helvetica,sans-serif" font-size="42" font-weight="700" text-anchor="start" fill="#008e85">A · CAMERA OBSERVATIONS &amp; WASTE DASHBOARD</text>
+<text x="72" y="290" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Python owns physical dedup and review. The camera module persists snapshots and totals. Dashboard reads use HTTPS SQL polling.</text>
+<rect x="80" y="330" width="350" height="255" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="102" y="373" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Frame sources</text>
+<text x="102" y="418" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Phone /ws/push (JPEG)</text>
+<text x="102" y="452" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Local camera / URL</text>
+<text x="102" y="486" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Recorded clip</text>
+<text x="102" y="520" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Live frames stay</text>
+<text x="102" y="554" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">outside DB</text>
+<rect x="510" y="330" width="890" height="255" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="532" y="373" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Python vision service · FastAPI :8000</text>
+<text x="532" y="418" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">YOLO-World + ByteTrack → TrayObserver</text>
+<text x="532" y="448" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">Stable/exit capture; track relinking; nested-container suppression</text>
+<text x="532" y="478" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">Box-area quantity; pending / accepted / rejected; per-ID revision</text>
+<text x="532" y="508" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">on_change → fsynced journal + JPEG stage → mirror queue</text>
+<rect x="1480" y="330" width="500" height="255" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="1502" y="373" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">SpacetimeMirror</text>
+<text x="1502" y="418" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">Disk commit; no network in callback</text>
+<text x="1502" y="448" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">Independent metadata / JPEG senders</text>
+<text x="1502" y="478" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">Full observation snapshot</text>
+<text x="1502" y="508" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">rev + service_id + ts_ms</text>
+<rect x="2080" y="330" width="835" height="330" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="2102" y="373" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Maincloud · traycer-camera</text>
+<text x="2102" y="418" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">vision/spacetimedb/src/index.ts</text>
+<text x="2102" y="448" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">upsert_observation(obsJson):</text>
+<text x="2102" y="478" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">validate → ignore rev ≤ stored rev</text>
+<text x="2102" y="508" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">replace food rows → recompute totals</text>
+<text x="2102" y="538" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">one atomic reducer transaction</text>
+<text x="2102" y="568" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">start_service(id,name) / end_service()</text>
+<text x="2102" y="598" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">upload_snapshot(id,sha256,jpeg): granted writer</text>
+<text x="2102" y="628" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">JPEG immutable; byte-identical retry → no-op</text>
+<rect x="3040" y="330" width="720" height="255" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="3062" y="373" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Website /dashboard</text>
+<text x="3062" y="418" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">HTTPS POST SQL; every 3 s after read</text>
+<text x="3062" y="454" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Read latest open service + observation JSON</text>
+<text x="3062" y="490" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Newest 1,000; browser computes charts/totals</text>
+<text x="3062" y="526" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Visible card → per-ID JPEG read → Blob URL</text>
+<text x="3062" y="562" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">16-photo cache; dispose aborts + revokes URLs</text>
+<path d="M430,425 L510,425" fill="none" stroke="#008e85" stroke-width="4" marker-end="url(#write)"/>
+<text x="470" y="408" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" text-anchor="middle" fill="#008e85">frames</text>
+<path d="M1400,425 L1480,425" fill="none" stroke="#008e85" stroke-width="4" marker-end="url(#write)"/>
+<text x="1440" y="408" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" text-anchor="middle" fill="#008e85">change</text>
+<path d="M1980,425 L2080,425" fill="none" stroke="#008e85" stroke-width="4" marker-end="url(#write)"/>
+<text x="2030" y="408" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" text-anchor="middle" fill="#008e85">HTTPS</text>
+<path d="M2915,425 L3040,425" fill="none" stroke="#2563d8" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#read)"/>
+<text x="2978" y="408" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" text-anchor="middle" fill="#2563d8">JSON reads</text>
+<path d="M1980,550 L2080,550" fill="none" stroke="#008e85" stroke-width="4" marker-end="url(#write)"/>
+<text x="2030" y="533" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" text-anchor="middle" fill="#008e85">JPEG</text>
+<path d="M2915,550 L3040,550" fill="none" stroke="#2563d8" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#read)"/>
+<text x="2978" y="533" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" text-anchor="middle" fill="#2563d8">JPEG</text>
+<rect x="80" y="760" width="350" height="225" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="102" y="803" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Website /live</text>
+<text x="102" y="848" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">GET /observations</text>
+<text x="102" y="877" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">/ws/observations</text>
+<text x="102" y="906" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">capture / accept / reject</text>
+<text x="102" y="935" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">FastAPI observer feed</text>
+<path d="M430,822 L470,822 L470,560 L510,560" fill="none" stroke="#617182" stroke-width="4" marker-end="url(#control)"/>
+<path d="M510,530 L452,530 L452,870 L430,870" fill="none" stroke="#2563d8" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#read)"/>
+<text x="451" y="1023" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" text-anchor="middle" fill="#617182">FastAPI API / WS</text>
+<rect x="510" y="760" width="410" height="225" rx="18" fill="#f7f2fc" stroke="#7946ba" stroke-width="3"/>
+<text x="532" y="803" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#7946ba">Optional VLM</text>
+<text x="532" y="848" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">Claude / OpenAI outside DB</text>
+<text x="532" y="877" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">Crop → food/quantity estimate</text>
+<text x="532" y="906" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">Auto-review threshold 0.85</text>
+<text x="532" y="935" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">Result → observer rev++</text>
+<path d="M680,585 L680,760" fill="none" stroke="#7946ba" stroke-width="4" marker-end="url(#ai)"/>
+<text x="630" y="683" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#7946ba">crop</text>
+<path d="M760,760 L760,585" fill="none" stroke="#7946ba" stroke-width="4" marker-end="url(#ai)"/>
+<text x="818" y="683" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#7946ba">result</text>
+<rect x="990" y="760" width="410" height="225" rx="18" fill="#fff9ec" stroke="#b66a07" stroke-width="3"/>
+<text x="1012" y="803" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#b66a07">Local JPEG snapshots</text>
+<text x="1012" y="848" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">Crop stored locally</text>
+<text x="1012" y="878" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">vision/snapshots/</text>
+<text x="1012" y="908" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">FastAPI / VLM use local copy</text>
+<text x="1012" y="938" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">Also copied to DB outbox</text>
+<path d="M1175,585 L1175,760" fill="none" stroke="#b66a07" stroke-width="4" marker-end="url(#disk)"/>
+<text x="1250" y="683" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#b66a07">save crop</text>
+<path d="M1400,910 L1480,910" fill="none" stroke="#b66a07" stroke-width="4" marker-end="url(#disk)"/>
+<text x="1440" y="895" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="600" text-anchor="middle" fill="#b66a07">stage</text>
+<rect x="1480" y="760" width="500" height="225" rx="18" fill="#fff9ec" stroke="#b66a07" stroke-width="3"/>
+<text x="1502" y="803" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#b66a07">Local durable outbox</text>
+<text x="1502" y="848" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">vision/.runtime/observations.jsonl</text>
+<text x="1502" y="882" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Journal fsync before enqueue</text>
+<text x="1502" y="916" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">JPEG + manifest: atomic commit</text>
+<text x="1502" y="950" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Replay; ack then spool cleanup</text>
+<path d="M1690,585 L1690,760" fill="none" stroke="#b66a07" stroke-width="4" marker-end="url(#disk)"/>
+<text x="1620" y="683" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#b66a07">append</text>
+<path d="M1760,760 L1760,585" fill="none" stroke="#b66a07" stroke-width="4" marker-end="url(#disk)"/>
+<text x="1820" y="683" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#b66a07">replay</text>
+<rect x="2080" y="710" width="835" height="310" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="2102" y="753" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Camera tables · PUBLIC (7) + PRIVATE (3)</text>
+<text x="2102" y="798" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">service [PK id] → tray_observation [PK id; service_id, rev]</text>
+<text x="2102" y="827" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">tray_observation → food_item [autoInc id; observation_id]</text>
+<text x="2102" y="856" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">impact_factor [PK food; carbon, price, water, portion]</text>
+<text x="2102" y="885" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">food_item + impact_factor → food_total [PK service:food]</text>
+<text x="2102" y="914" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">food_total → service_total [PK service_id]</text>
+<text x="2102" y="943" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">tray_snapshot [PK observation_id; indexed service_id; JPEG bytes]</text>
+<text x="2102" y="972" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#13263c">PRIVATE: snapshot_writer / snapshot_writer_grant / snapshot_purge</text>
+<rect x="3040" y="760" width="720" height="225" rx="18" fill="#f7f2fc" stroke="#7946ba" stroke-width="3"/>
+<text x="3062" y="803" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#7946ba">Python /insights → Gemini</text>
+<text x="3062" y="848" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Part of FastAPI service; server-side key</text>
+<text x="3062" y="884" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Dashboard POST sends its cloud snapshot</text>
+<text x="3062" y="920" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Validate / summarize → Gemini → response</text>
+<text x="3062" y="956" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Memory cache; no observer or DB write</text>
+<path d="M3280,585 L3280,760" fill="none" stroke="#7946ba" stroke-width="4" marker-end="url(#ai)"/>
+<text x="3168" y="681" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#7946ba">POST snapshot</text>
+<path d="M3470,760 L3470,585" fill="none" stroke="#7946ba" stroke-width="4" marker-end="url(#ai)"/>
+<text x="3560" y="681" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#7946ba">summary</text>
+<rect x="80" y="1080" width="1160" height="175" rx="18" fill="#fff9ec" stroke="#b66a07" stroke-width="3"/>
+<text x="102" y="1123" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#b66a07">Persistence and recovery</text>
+<text x="102" y="1168" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Startup: cloud rows + journal, highest revision wins; replay unacked.</text>
+<text x="102" y="1200" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Retry backoff 0.5–8 s; invalid payloads quarantined; config errors hold backlog.</text>
+<text x="102" y="1232" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Independent durable JPEG retries; metadata may arrive before its photo.</text>
+<rect x="1270" y="1080" width="1160" height="175" rx="18" fill="#fff9ec" stroke="#b66a07" stroke-width="3"/>
+<text x="1292" y="1123" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#b66a07">Access and identity (current implementation)</text>
+<text x="1292" y="1168" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">JPEG writes / purge require granted sender; owner-only grant reducer.</text>
+<text x="1292" y="1200" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">7 public camera tables; 3 private grant/retention tables.</text>
+<text x="1292" y="1232" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Metadata/service reducers + FastAPI capture/review/service: no app auth check.</text>
+<rect x="2460" y="1080" width="1300" height="175" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="2482" y="1123" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Read cohort and aggregate ownership</text>
+<text x="2482" y="1168" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Dashboard reads raw JSON, not persisted food_total / service_total.</text>
+<text x="2482" y="1200" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Browser factors duplicate module factors; keep both synchronized.</text>
+<text x="2482" y="1232" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">256 KiB JPEG cap; explicit purge for closed services; no automatic expiry.</text>
+<rect x="40" y="1350" width="3760" height="1360" rx="24" fill="#f0f5ff" stroke="#2563d8" stroke-width="3"/>
+<text x="72" y="1405" font-family="Arial,Helvetica,sans-serif" font-size="42" font-weight="700" text-anchor="start" fill="#2563d8">B · AUTHORITATIVE CAFETERIA SIMULATION</text>
+<text x="72" y="1450" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Database reducers run the deterministic engine. Node calls models. React and the TUI read the same replicated state.</text>
+<rect x="1000" y="1480" width="1860" height="990" rx="18" fill="#e7efff" stroke="#2563d8" stroke-width="3"/>
+<rect x="80" y="1510" width="650" height="290" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="102" y="1553" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Node worker · sim/src/service.ts</text>
+<text x="102" y="1598" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Granted SDK identity + process epoch</text>
+<text x="102" y="1635" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Dispatch pending jobs from SDK cache</text>
+<text x="102" y="1672" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Defaults: concurrency 8; request 10 s;</text>
+<text x="102" y="1709" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">job deadline 30 s; 256k tokens / visit</text>
+<text x="102" y="1746" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Heartbeat every 5 s; lease lasts 15 s</text>
+<rect x="1030" y="1510" width="1800" height="290" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="1052" y="1553" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">SpacetimeDB · traycer-agent-sim · Maincloud or local :3100</text>
+<text x="1052" y="1598" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="400" text-anchor="start" fill="#13263c">sim/spacetimedb/src/index.ts imports @traycer/sim-core</text>
+<text x="1052" y="1638" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="400" text-anchor="start" fill="#13263c">Private checkpoint → shared engine → public projections + durable jobs → checkpoint</text>
+<text x="1052" y="1678" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="400" text-anchor="start" fill="#13263c">tick_world: scheduled every 200 ms by default; dt capped at 500 ms × speed</text>
+<text x="1052" y="1718" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="400" text-anchor="start" fill="#13263c">Authority: admissions, movement, queues, seats, eating, social rules, waste, action validation</text>
+<text x="1052" y="1758" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="400" text-anchor="start" fill="#13263c">All persistence is transactional; external API requests execute outside these reducers</text>
+<rect x="3060" y="1510" width="700" height="290" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="3082" y="1553" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">React + Three.js · :5183</text>
+<text x="3082" y="1598" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">WS subscriptions → typed local cache</text>
+<text x="3082" y="1635" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">State projection → 3D scene + HUD</text>
+<text x="3082" y="1672" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">200 ms local cache hydration</text>
+<text x="3082" y="1709" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Rendering interpolation only</text>
+<text x="3082" y="1746" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">No authoritative local world advance</text>
+<path d="M1000,1555 L730,1555" fill="none" stroke="#2563d8" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#read)"/>
+<text x="865" y="1511" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#2563d8">state +</text>
+<text x="865" y="1540" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#2563d8">worker views</text>
+<path d="M730,1725 L1000,1725" fill="none" stroke="#617182" stroke-width="4" marker-end="url(#control)"/>
+<text x="865" y="1652" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#617182">claim / submit</text>
+<text x="865" y="1681" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#617182">lease / usage</text>
+<path d="M2860,1555 L3060,1555" fill="none" stroke="#2563d8" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#read)"/>
+<text x="2960" y="1528" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#2563d8">state push</text>
+<path d="M3060,1725 L2860,1725" fill="none" stroke="#617182" stroke-width="4" marker-end="url(#control)"/>
+<text x="2960" y="1696" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#617182">control_run</text>
+<rect x="80" y="1900" width="650" height="245" rx="18" fill="#f7f2fc" stroke="#7946ba" stroke-width="3"/>
+<text x="102" y="1943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#7946ba">External decision provider</text>
+<text x="102" y="1988" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">OpenAI Responses / OpenRouter; --fake uses</text>
+<text x="102" y="2020" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">fallback</text>
+<text x="102" y="2052" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Context → legal tool action; retry / one</text>
+<text x="102" y="2084" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">repair / fallback</text>
+<text x="102" y="2116" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">record_attempt tracks tokens, latency, status</text>
+<path d="M300,1800 L300,1900" fill="none" stroke="#7946ba" stroke-width="4" marker-end="url(#ai)"/>
+<text x="216" y="1858" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#7946ba">context</text>
+<path d="M510,1900 L510,1800" fill="none" stroke="#7946ba" stroke-width="4" marker-end="url(#ai)"/>
+<text x="579" y="1858" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="600" text-anchor="middle" fill="#7946ba">action</text>
+<rect x="80" y="2190" width="650" height="255" rx="18" fill="#fff9ec" stroke="#b66a07" stroke-width="3"/>
+<text x="102" y="2233" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#b66a07">Local visit archives</text>
+<text x="102" y="2278" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">sim/archives/&lt;run&gt;/*.ndjson</text>
+<text x="102" y="2314" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">SHA-256 envelope; file fsync → rename →</text>
+<text x="102" y="2350" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">directory fsync</text>
+<text x="102" y="2386" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Acknowledge only after durable export</text>
+<text x="102" y="2422" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">DB retention 1 h; local cleanup 7 d</text>
+<path d="M160,1800 L160,1850 L40,1850 L40,2300 L80,2300" fill="none" stroke="#b66a07" stroke-width="4" marker-end="url(#disk)"/>
+<rect x="1030" y="1900" width="595" height="385" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="1052" y="1943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">PUBLIC tables (10)</text>
+<text x="1052" y="1988" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim_run · config / world / metrics /</text>
+<text x="1052" y="2022" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">lease</text>
+<text x="1052" y="2056" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim_student · position / phase / state</text>
+<text x="1052" y="2090" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim_inspection · persona / memory</text>
+<text x="1052" y="2124" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim_tray_item · served / consumed /</text>
+<text x="1052" y="2158" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">remaining</text>
+<text x="1052" y="2192" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim_conversation / sim_invitation</text>
+<text x="1052" y="2226" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim_message / sim_waste_event</text>
+<text x="1052" y="2260" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim_activity_event / sim_visit_summary</text>
+<rect x="1650" y="1900" width="575" height="385" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="1672" y="1943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">PRIVATE tables (5)</text>
+<text x="1672" y="1988" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">sim_grant · operator identities</text>
+<text x="1672" y="2024" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">sim_checkpoint · full serialized</text>
+<text x="1672" y="2060" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">State</text>
+<text x="1672" y="2096" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">sim_decision_job · context / claim</text>
+<text x="1672" y="2132" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">/ result</text>
+<text x="1672" y="2168" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">sim_api_attempt · usage accounting</text>
+<text x="1672" y="2204" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">sim_tick_schedule · repeating timer</text>
+<rect x="2250" y="1900" width="580" height="385" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="2272" y="1943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Reducers (12, plus init)</text>
+<text x="2272" y="1988" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">grant_operator / create_run /</text>
+<text x="2272" y="2024" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">control_run</text>
+<text x="2272" y="2060" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">register_worker / heartbeat_worker /</text>
+<text x="2272" y="2096" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">release_worker</text>
+<text x="2272" y="2132" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">claim_decision / record_attempt /</text>
+<text x="2272" y="2168" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">submit_decision</text>
+<text x="2272" y="2204" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">tick_world (private scheduled)</text>
+<text x="2272" y="2240" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">acknowledge_archive / prune_archive</text>
+<rect x="3060" y="1900" width="700" height="175" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="3082" y="1943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">CLI / Ink TUI</text>
+<text x="3082" y="1988" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Same SDK subscription cache</text>
+<text x="3082" y="2020" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Run management / grants / controls</text>
+<text x="3082" y="2052" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">No connection through React</text>
+<path d="M2860,1930 L3060,1930" fill="none" stroke="#2563d8" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#read)"/>
+<path d="M3060,2040 L2860,2040" fill="none" stroke="#617182" stroke-width="4" marker-end="url(#control)"/>
+<rect x="3060" y="2190" width="700" height="255" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="3082" y="2233" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Website /simulation</text>
+<text x="3082" y="2278" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Embeds separate React app by iframe</text>
+<text x="3082" y="2314" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Embedded app opens its own DB connection</text>
+<text x="3082" y="2350" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Offline mode + comparisons use scripted</text>
+<text x="3082" y="2386" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">engine</text>
+<text x="3082" y="2422" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Offline: no DB and no provider calls</text>
+<rect x="1030" y="2320" width="1800" height="140" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="1052" y="2363" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Caller-dependent views</text>
+<text x="1052" y="2408" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">worker_jobs: pending / claimed / ready jobs, granted callers only. worker_attempts: granted callers only.</text>
+<text x="1052" y="2438" font-family="Arial,Helvetica,sans-serif" font-size="23" font-weight="400" text-anchor="start" fill="#13263c">my_access: {id: self, allowed}. Worker views cover all runs; Node filters to its run.</text>
+<rect x="80" y="2490" width="1160" height="175" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="102" y="2533" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Decision state and stale-result protection</text>
+<text x="102" y="2578" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">pending → claimed → applied; paused result → ready → applied on resume.</text>
+<text x="102" y="2610" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Missing engine job → stale; expired claimed job → deterministic fallback.</text>
+<text x="102" y="2642" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Validate sender, worker lease, epoch, generation, student revision, action legality.</text>
+<rect x="1270" y="2490" width="1160" height="175" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="1292" y="2533" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Run states and recovery</text>
+<text x="1292" y="2578" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">running / paused / draining / stopped / awaiting_worker / storage_blocked.</text>
+<text x="1292" y="2610" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Lease expiry → awaiting_worker; reconnect / re-register / resume.</text>
+<text x="1292" y="2642" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Archive backlog ≥ 1,000 → storage_blocked; export / acknowledge / prune → resume.</text>
+<rect x="2460" y="2490" width="1300" height="175" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="2482" y="2533" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Permissions and controls</text>
+<text x="2482" y="2578" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">init grants publisher. CLI grants worker / browser. localhost Vite auto-grant only.</text>
+<text x="2482" y="2610" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">Public reads; grant gates mutation and worker views. Grants are database-wide.</text>
+<text x="2482" y="2642" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="400" text-anchor="start" fill="#13263c">control_run: pause / resume / drain / stop / speed / population / delete.</text>
+<rect x="40" y="2760" width="3760" height="1040" rx="24" fill="#f5f7fa" stroke="#13263c" stroke-width="3"/>
+<text x="72" y="2815" font-family="Arial,Helvetica,sans-serif" font-size="42" font-weight="700" text-anchor="start" fill="#13263c">DEPLOYMENT, DURABILITY &amp; BOUNDARIES</text>
+<text x="72" y="2860" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="400" text-anchor="start" fill="#13263c">Closing the browser does not stop the simulation. Maincloud still requires the external Node worker for decisions and archives.</text>
+<rect x="80" y="2900" width="900" height="315" rx="18" fill="#fff" stroke="#13263c" stroke-width="3"/>
+<text x="102" y="2943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#13263c">Endpoint configuration</text>
+<text x="102" y="2988" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Maincloud: https / wss://maincloud.spacetimedb.com</text>
+<text x="102" y="3022" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Local: http / ws://127.0.0.1:3100</text>
+<text x="102" y="3056" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Camera config: traycer-camera on Maincloud.</text>
+<text x="102" y="3090" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Legacy local camera publish target: traycer.</text>
+<text x="102" y="3124" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Simulation target: traycer-agent-sim; endpoint and name</text>
+<text x="102" y="3158" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">configurable.</text>
+<text x="102" y="3192" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Local database data: sim/.runtime/database</text>
+<rect x="1010" y="2900" width="890" height="315" rx="18" fill="#fff" stroke="#13263c" stroke-width="3"/>
+<text x="1032" y="2943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#13263c">Publishing, bindings and credentials</text>
+<text x="1032" y="2988" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Schema → typecheck / additive publish → client bindings.</text>
+<text x="1032" y="3022" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Owner grants cached camera identity once for JPEG writes.</text>
+<text x="1032" y="3056" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">sim/src/module_bindings: Node + React.</text>
+<text x="1032" y="3090" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">web/src/observation_bindings: generated; current dashboard</text>
+<text x="1032" y="3124" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">uses HTTP SQL.</text>
+<text x="1032" y="3158" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">SDK / HTTP identity tokens cached locally; provider keys</text>
+<text x="1032" y="3192" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">remain in Python / Node.</text>
+<rect x="1930" y="2900" width="900" height="315" rx="18" fill="#fff" stroke="#13263c" stroke-width="3"/>
+<text x="1952" y="2943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#13263c">Disconnected integrations</text>
+<text x="1952" y="2988" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">No camera↔simulation bridge or cross-module join.</text>
+<text x="1952" y="3024" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Relay characters: no camera / DB / simulation tools.</text>
+<text x="1952" y="3060" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Gemini insights: response + memory cache, no DB table.</text>
+<text x="1952" y="3096" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Recipes / supplier search: no implemented DB workflow.</text>
+<text x="1952" y="3132" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Conversation audio: no simulation DB workflow.</text>
+<rect x="2860" y="2900" width="900" height="315" rx="18" fill="#fff" stroke="#13263c" stroke-width="3"/>
+<text x="2882" y="2943" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#13263c">Verified runtime snapshot</text>
+<text x="2882" y="2988" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Rechecked read-only: 2026-10-04 08:17 UTC</text>
+<text x="2882" y="3024" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Cloud: 224 observations / 24 JPEGs; local observer: 24.</text>
+<text x="2882" y="3060" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Uploader: zero pending / quarantined / staging errors.</text>
+<text x="2882" y="3096" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Simulation: paused; 20 active / 20 target.</text>
+<text x="2882" y="3132" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Deployed schemas checked; reducer-body equality unproven.</text>
+<text x="80" y="3282" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="700" text-anchor="start" fill="#13263c">ARROW KEY</text>
+<path d="M325,3272 L420,3272" fill="none" stroke="#008e85" stroke-width="4" marker-end="url(#write)"/>
+<text x="445" y="3282" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">camera writes</text>
+<path d="M950,3272 L1045,3272" fill="none" stroke="#2563d8" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#read)"/>
+<text x="1070" y="3282" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">read / pushed state</text>
+<path d="M1640,3272 L1735,3272" fill="none" stroke="#7946ba" stroke-width="4" marker-end="url(#ai)"/>
+<text x="1760" y="3282" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">external AI</text>
+<path d="M2190,3272 L2285,3272" fill="none" stroke="#b66a07" stroke-width="4" marker-end="url(#disk)"/>
+<text x="2310" y="3282" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">local durability</text>
+<path d="M2840,3272 L2935,3272" fill="none" stroke="#617182" stroke-width="4" marker-end="url(#control)"/>
+<text x="2960" y="3282" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">controls / calls</text>
+<text x="80" y="3350" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" text-anchor="start" fill="#13263c">Full engineering handoff: docs/spacetimedb-architecture-current.md</text>
+<text x="80" y="3397" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">All deployed fields, types, primary keys, indexes and reducer arguments: docs/architecture/2026-10-04/schema-inventory.md</text>
+<text x="3760" y="3397" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="end" fill="#617182">Editable source · exact labels and arrows</text>
+<rect x="80" y="3470" width="1800" height="280" rx="18" fill="#fff" stroke="#008e85" stroke-width="3"/>
+<text x="102" y="3513" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#008e85">Camera query and write contracts</text>
+<text x="102" y="3558" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">SELECT * FROM service WHERE is_open = true</text>
+<text x="102" y="3592" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">SELECT json FROM tray_observation WHERE service_id = &lt;open service&gt;</text>
+<text x="102" y="3626" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">POST /v1/database/traycer-camera/call/upsert_observation  body: [obsJson]</text>
+<text x="102" y="3660" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Payload: TrayObservation + rev, service_id, service_name, ts_ms, snapshot_url.</text>
+<text x="102" y="3694" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">upload_snapshot: [observationId, sha256, hex-encoded JPEG bytes].</text>
+<text x="102" y="3728" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="400" text-anchor="start" fill="#13263c">Visible photo: SELECT jpeg,mime_type,byte_size FROM tray_snapshot WHERE observation_id=&lt;id&gt;</text>
+<rect x="1910" y="3470" width="1850" height="280" rx="18" fill="#fff" stroke="#2563d8" stroke-width="3"/>
+<text x="1932" y="3513" font-family="Arial,Helvetica,sans-serif" font-size="31" font-weight="700" text-anchor="start" fill="#2563d8">Simulation subscription scopes</text>
+<text x="1932" y="3558" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">React: sim_run, sim_student, sim_inspection, sim_tray_item, sim_message, sim_waste_event, my_access.</text>
+<text x="1932" y="3594" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">React subscribes all runs and selects its run from the local SDK cache.</text>
+<text x="1932" y="3630" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Node / TUI: all 10 public tables, run-filtered when selected.</text>
+<text x="1932" y="3666" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Granted worker additionally subscribes worker_jobs + worker_attempts; filters jobs locally.</text>
+<text x="1932" y="3702" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" text-anchor="start" fill="#13263c">Read-only observers omit worker views; private job/attempt reads use granted views.</text>
+</svg>

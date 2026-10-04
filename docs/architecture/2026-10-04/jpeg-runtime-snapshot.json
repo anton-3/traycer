@@ -1,0 +1,84 @@
+{
+  "observed_at_utc": "2026-10-04T08:01:58.280356+00:00",
+  "database": "traycer-camera",
+  "url": "https://maincloud.spacetimedb.com",
+  "before_metadata_counts": {
+    "service": 1,
+    "tray_observation": 24,
+    "food_item": 16,
+    "food_total": 3,
+    "service_total": 1
+  },
+  "after_metadata_counts": {
+    "service": 1,
+    "tray_observation": 24,
+    "food_item": 16,
+    "food_total": 3,
+    "service_total": 1
+  },
+  "jpeg_count": 24,
+  "jpeg_bytes": 1050923,
+  "all_jpeg_metadata_matches_local_files": true,
+  "sample_cloud_buffer_sha256_verified": true,
+  "health": {
+    "ok": true,
+    "source": "push",
+    "mode": "live",
+    "connected": false,
+    "fps": 0.0,
+    "fps_in": 0.0,
+    "detector": "yolo-world",
+    "frames": 0,
+    "camera_id": "phone-1",
+    "observations": 24,
+    "pending": 3,
+    "vlm": true,
+    "spacetimedb": {
+      "enabled": true,
+      "url": "https://maincloud.spacetimedb.com",
+      "database": "traycer-camera",
+      "service_id": 1791082687986,
+      "service_name": "Lunch",
+      "connected": true,
+      "last_ok_ms": 1791100895726,
+      "pending": 0,
+      "sent": 0,
+      "failed": 0,
+      "hydrated": 24,
+      "last_error": null,
+      "snapshots": {
+        "pending": 0,
+        "uploaded": 24,
+        "quarantined": 0,
+        "staging_failed": 0,
+        "last_error": null
+      }
+    }
+  },
+  "browser_verification": {
+    "url": "http://localhost:8000/dashboard",
+    "visible_photo_cards": 4,
+    "all_use_blob_urls": true,
+    "all_decoded": true,
+    "dimensions": [
+      [
+        286,
+        304
+      ],
+      [
+        416,
+        418
+      ],
+      [
+        306,
+        260
+      ],
+      [
+        644,
+        484
+      ]
+    ],
+    "console_errors": [],
+    "method": "Independent read-only browser check after reload and scrolling trayList into view; no synthetic captures/reviews"
+  }
+}

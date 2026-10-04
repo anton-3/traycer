@@ -24,6 +24,8 @@
     const clear = scope ? scope.clearTimeout : globalThis.clearTimeout;
     let token = null, disposed = false, timer = null, inFlight = null;
     const controllers = new Set();
+    const photos = new Map();
+    const MAX_PHOTOS = 16, MAX_JPEG_BYTES = 256 * 1024;
     try { token = globalThis.localStorage?.getItem(TOKEN_KEY) || null; } catch { /* private browsing */ }
     async function request(path, options) {
       const controller = new AbortController();
@@ -48,6 +50,7 @@
       try { globalThis.localStorage?.setItem(TOKEN_KEY, token); } catch { /* in-memory token still works */ }
     }
     async function sql(query) {
+      if (disposed) throw new Error('Cloud reader disposed');
       if (!token) await identity();
       for (let attempt = 0; attempt < 2; attempt++) {
         const response = await request(`/v1/database/${DATABASE}/sql`, {
@@ -60,6 +63,53 @@
         if (!response.ok) throw new Error('Cloud query unavailable');
         return rows(response.data);
       }
+    }
+    function releasePhoto(entry) {
+      if (entry.url) globalThis.URL.revokeObjectURL(entry.url);
+    }
+    function clearPhotos() {
+      photos.forEach(releasePhoto);
+      photos.clear();
+    }
+    async function getSnapshot(id) {
+      // Observation IDs are opaque UUIDs; bound/validate before interpolating SQL.
+      if (disposed || typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
+      const cached = photos.get(id);
+      if (cached) {
+        photos.delete(id); photos.set(id, cached);
+        if (cached.promise) return cached.promise;
+        if (cached.url || Date.now() < cached.retryAfter) return cached.url || null;
+      }
+      const entry = { url: null, promise: null, retryAfter: 0 };
+      photos.set(id, entry);
+      entry.promise = (async () => {
+        try {
+          const result = await sql(`SELECT jpeg, mime_type, byte_size FROM tray_snapshot WHERE observation_id = '${id}'`);
+          const row = result[0];
+          if (!row) return null; // Metadata can arrive before its independently retried photo.
+          const hex = row.jpeg;
+          if (row.mime_type !== 'image/jpeg' || !Number.isInteger(row.byte_size) || row.byte_size < 4
+            || row.byte_size > MAX_JPEG_BYTES || typeof hex !== 'string' || hex.length !== row.byte_size * 2
+            || !/^[a-fA-F0-9]+$/.test(hex) || !/^ffd8/i.test(hex) || !/ffd9$/i.test(hex)) {
+            throw new Error('Invalid cloud JPEG');
+          }
+          const bytes = Uint8Array.from(hex.match(/../g), byte => parseInt(byte, 16));
+          if (disposed || photos.get(id) !== entry) return null;
+          entry.url = globalThis.URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+          return entry.url;
+        } catch { return null; }
+        finally {
+          entry.promise = null;
+          entry.retryAfter = Date.now() + 10000;
+          // Pending requests also count toward the cache bound. Evicted completions
+          // check their entry identity above before allocating a browser object URL.
+          while (photos.size > MAX_PHOTOS) {
+            const oldest = photos.keys().next().value;
+            releasePhoto(photos.get(oldest)); photos.delete(oldest);
+          }
+        }
+      })();
+      return entry.promise;
     }
     async function read() {
       try {
@@ -103,10 +153,11 @@
       disposed = true;
       clear(timer);
       controllers.forEach(controller => controller.abort());
+      clearPhotos();
     }
     if (scope) scope.onDispose(dispose);
     refresh();
-    return { refresh, dispose };
+    return { refresh, dispose, getSnapshot, clearPhotos };
   }
   globalThis.TraycerCloudObservations = { create };
 })();

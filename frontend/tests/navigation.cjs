@@ -303,6 +303,7 @@ function createHarness(initial = '/live', options = {}) {
   if (options.cloud !== false) context.TraycerCloudObservations = {
     create(scope, handlers) {
       const instance = { ...handlers, refreshes: 0, disposed: false,
+        getSnapshot() { return Promise.resolve(null); }, clearPhotos() {},
         refresh() { this.refreshes++; return Promise.resolve(); }, dispose() { this.disposed = true; } };
       if (scope) scope.onDispose(() => { instance.disposed = true; });
       cloud.instances.push(instance);
@@ -697,17 +698,18 @@ async function testControllerLifetimes() {
   const simulationMain = h.document.querySelector('main');
   assert.equal(h.observers[0].disconnected, true, 'dashboard resize observer is disconnected');
   assert.equal(cloudReader.disposed, true, 'leaving the dashboard disposes its cloud reader');
+  const simulationTimers = [...h.timers.keys()];
   cloudReader.onSnapshot({ service: { id: '5', name: 'Late' }, observations: [] });
   cloudReader.onError(new Error('late'));
   await h.settle();
-  assert.equal(h.timers.size, 0, 'a late cloud callback cannot restart dashboard work');
+  assert.deepEqual([...h.timers.keys()], simulationTimers, 'a late cloud callback cannot restart dashboard work');
   assert.equal(h.sockets.filter(socket => !socket.closed).length, 0);
   assert.ok(dashboardTimers.every(id => !h.timers.has(id)));
   assert.ok(dashboardRequests.every(request => request.init.signal.aborted));
   for (const request of dashboardRequests) request.resolve({ ok: true, json: async () => request.url.pathname === '/health' ? { connected: true } : [] });
   await h.settle();
   assert.strictEqual(h.document.querySelector('main'), simulationMain);
-  assert.equal(h.timers.size, 0, 'late dashboard response cannot create fixture or health timers');
+  assert.deepEqual([...h.timers.keys()], simulationTimers, 'late dashboard response cannot create fixture or health timers');
 
   h.document.getElementById('simLoad').dispatchEvent({ type: 'click' });
   const simulationRequest = h.requests.at(-1);
@@ -720,11 +722,11 @@ async function testControllerLifetimes() {
   await h.settle();
   h.document.getElementById('generate').dispatchEvent({ type: 'click' });
   const recipeRequest = h.requests.at(-1);
-  assert.equal(recipeRequest.url.pathname, '/recipes');
-  assert.equal(recipeRequest.init.method, 'POST');
+  assert.equal(recipeRequest.url.pathname, '/core-loop/demo');
+  assert.equal(recipeRequest.init.method ?? 'GET', 'GET');
   await router.navigate('/live');
   assert.equal(frame.src, 'about:blank');
-  assert.equal(recipeRequest.init.signal.aborted, true, 'leaving simulation aborts recipe generation');
+  assert.equal(recipeRequest.init.signal.aborted, true, 'leaving simulation aborts saved recommendation loading');
   assert.equal(h.sockets.filter(socket => !socket.closed).length, 2, 'camera remount has exactly one pair of sockets');
   assert.equal(h.document.getElementById('stream').src, '/stream.mjpg', 'camera remount restores its image source');
   const activeCamera = h.document.querySelector('main');
