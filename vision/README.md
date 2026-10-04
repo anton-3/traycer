@@ -273,13 +273,17 @@ Set `TRAYCER_VLM_AUTO_REVIEW=0` to keep all review decisions manual. These backe
 configuration and code changes require a vision-service restart. Existing reviewed
 captures are preserved; historical captures are not automatically re-reviewed.
 
-The shipped `config.yaml` sets `vlm.provider: openai` and `vlm.model: gpt-4.1`, so `OPENAI_API_KEY` is the key it needs. Change those two keys, or set `TRAYCER_VLM_PROVIDER` and `TRAYCER_VLM_MODEL`, to use another provider:
+The shipped `config.yaml` sets `vlm.provider: openai` and `vlm.model: gpt-6.1-sol`, so `OPENAI_API_KEY` is the key it needs. Change those two keys, or set `TRAYCER_VLM_PROVIDER` and `TRAYCER_VLM_MODEL`, to use another provider:
 
 - `vlm.provider: anthropic` - Claude (`vlm.model`, default `claude-sonnet-5-5`), `ANTHROPIC_API_KEY`, JSON enforced with structured outputs (`output_config.format`).
-- `vlm.provider: openai` - OpenAI chat completions, `OPENAI_API_KEY`, JSON enforced with a strict `json_schema` response format. A Claude id in `vlm.model` is replaced by `gpt-4.1`; set `TRAYCER_VLM_MODEL=...` to pick another OpenAI model.
+- `vlm.provider: openai` - OpenAI chat completions, `OPENAI_API_KEY`, JSON enforced with a strict `json_schema` response format. A Claude id in `vlm.model` is replaced by `gpt-6.1-sol`; set `TRAYCER_VLM_MODEL=...` to pick another OpenAI model.
 - `vlm.provider: auto` - Anthropic if its key is set, else OpenAI, else off.
 
-Keys can live in `vision/.env` (`KEY=VALUE` lines, loaded without overriding the environment; keep it out of git). Enable with `TRAYCER_VLM_ENABLED=1` (optional `TRAYCER_VLM_PROVIDER=openai`, `TRAYCER_VLM_EFFORT=low|medium|high` for Claude, default `low`).
+Keys can live in `vision/.env` (`KEY=VALUE` lines, loaded without overriding the environment; keep it out of git). Enable with `TRAYCER_VLM_ENABLED=1` (optional `TRAYCER_VLM_PROVIDER=openai`, `TRAYCER_VLM_EFFORT=low|medium|high`, default `low`). Effort is sent to Claude and GPT-6.1 Sol; legacy OpenAI model overrides keep their existing request shape.
+
+GPT-6.1 Sol supports image input, strict structured outputs, and Chat Completions without tools ([model documentation](https://developers.openai.com/api/docs/models/gpt-6.1-sol)). The default uses low reasoning effort, a 4,096-token completion budget (including reasoning), and a 30-second SDK timeout. Override these with `TRAYCER_VLM_EFFORT`, `TRAYCER_VLM_MAX_TOKENS`, and `TRAYCER_VLM_TIMEOUT_SECONDS`. SDK retries may extend total elapsed time beyond that timeout. Restart the vision service to load the new settings.
+
+[Validation on existing tray images](samples/vlm_eval_2026-10-04/README.md) recorded successful API responses and expected capture decisions on seven images. One pizza quantity check failed; this migration does not establish better portion accuracy.
 
 ```bash
 uv run python scripts/vlm_still.py samples/mockup_tray_cam.jpg --crop 0.36,0.30,0.71,0.72 --hint fries,chicken,rice [--provider openai]

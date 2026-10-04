@@ -2,7 +2,7 @@
 
     uv run python scripts/vlm_still.py samples/mockup_tray_cam.jpg \
         [--crop 0.36,0.30,0.71,0.72] [--hint fries,rice] [--provider anthropic|openai|auto]
-        [--model claude-sonnet-5-5] [--save crop.jpg]
+        [--model gpt-6.1-sol] [--save crop.jpg]
 
 --crop is a normalized x1,y1,x2,y2 box (like a tray bbox). Needs ANTHROPIC_API_KEY or
 OPENAI_API_KEY (environment or vision/.env).

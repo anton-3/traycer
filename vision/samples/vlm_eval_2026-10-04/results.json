@@ -1,0 +1,235 @@
+{
+  "model": "gpt-6.1-sol",
+  "settings": {
+    "enabled": true,
+    "provider": "openai",
+    "model": "gpt-6.1-sol",
+    "effort": "low",
+    "max_tokens": 4096,
+    "timeout_seconds": 30,
+    "max_crop_side": 1024,
+    "concurrency": 2,
+    "auto_review": true,
+    "review_min_confidence": 0.85,
+    "resubmit_on_start": true
+  },
+  "date": "2026-10-04",
+  "detector_hints": false,
+  "cases": [
+    {
+      "name": "bagel-half",
+      "image": "snapshots/22c51a2a2fa5.jpg",
+      "crop": null,
+      "expected_food": "bagel",
+      "expected_review": "accepted",
+      "expected_fraction_range": [
+        0.4,
+        0.6
+      ],
+      "failures": [],
+      "estimate": {
+        "provider": "openai",
+        "model": "gpt-6.1-sol",
+        "latency_ms": 4095.2,
+        "items": [
+          {
+            "name": "bagel",
+            "leftover_fraction": 0.5,
+            "est_mass_g": 50.0,
+            "confidence": 0.92,
+            "notes": "one unbitten sliced half, exposed cut face"
+          }
+        ],
+        "summary": "Approximately half a bagel remains on the plate.",
+        "error": null,
+        "review": {
+          "decision": "accepted",
+          "confidence": 0.99,
+          "reason": "The plate and remaining food are clearly visible."
+        }
+      }
+    },
+    {
+      "name": "bagel-half-low-resolution",
+      "image": "snapshots/da4fa542bf71.jpg",
+      "crop": null,
+      "expected_food": "bagel",
+      "expected_review": "accepted",
+      "expected_fraction_range": [
+        0.4,
+        0.6
+      ],
+      "failures": [],
+      "estimate": {
+        "provider": "openai",
+        "model": "gpt-6.1-sol",
+        "latency_ms": 4524.5,
+        "items": [
+          {
+            "name": "bagel",
+            "leftover_fraction": 0.5,
+            "est_mass_g": 50.0,
+            "confidence": 0.93,
+            "notes": "one unbitten sliced half, cut face exposed"
+          }
+        ],
+        "summary": "One sliced bagel half remains, approximately 50 g.",
+        "error": null,
+        "review": {
+          "decision": "accepted",
+          "confidence": 0.99,
+          "reason": "A plate with clearly visible leftover food is fully in frame."
+        }
+      }
+    },
+    {
+      "name": "pizza-remnant",
+      "image": "snapshots/6aa6f7244f33.jpg",
+      "crop": null,
+      "expected_food": "pizza",
+      "expected_review": "accepted",
+      "expected_fraction_range": [
+        0.1,
+        0.6
+      ],
+      "failures": [
+        "expected fraction in (0.1, 0.6)"
+      ],
+      "estimate": {
+        "provider": "openai",
+        "model": "gpt-6.1-sol",
+        "latency_ms": 4283.9,
+        "items": [
+          {
+            "name": "pizza",
+            "leftover_fraction": 0.65,
+            "est_mass_g": 91.0,
+            "confidence": 0.8,
+            "notes": "partial slice with bites missing"
+          }
+        ],
+        "summary": "Approximately two-thirds of one serving of pizza remains in the box.",
+        "error": null,
+        "review": {
+          "decision": "accepted",
+          "confidence": 0.98,
+          "reason": "An open pizza box clearly contains a leftover pizza slice."
+        }
+      }
+    },
+    {
+      "name": "pizza-plate",
+      "image": "samples/real_pizza_plate.jpg",
+      "crop": null,
+      "expected_food": "pizza",
+      "expected_review": "accepted",
+      "expected_fraction_range": [
+        0.8,
+        1.0
+      ],
+      "failures": [],
+      "estimate": {
+        "provider": "openai",
+        "model": "gpt-6.1-sol",
+        "latency_ms": 3129.8,
+        "items": [
+          {
+            "name": "pizza",
+            "leftover_fraction": 1.0,
+            "est_mass_g": 260.0,
+            "confidence": 0.94,
+            "notes": "two mostly intact overlapping pepperoni slices"
+          }
+        ],
+        "summary": "Two mostly intact slices of pepperoni pizza remain, approximately 260 g total.",
+        "error": null,
+        "review": {
+          "decision": "accepted",
+          "confidence": 0.99,
+          "reason": "A clearly visible plate contains leftover pizza."
+        }
+      }
+    },
+    {
+      "name": "blurred-capture",
+      "image": "snapshots/c877e367246f.jpg",
+      "crop": null,
+      "expected_food": null,
+      "expected_review": "pending",
+      "expected_fraction_range": null,
+      "failures": [],
+      "estimate": {
+        "provider": "openai",
+        "model": "gpt-6.1-sol",
+        "latency_ms": 6450.9,
+        "items": [
+          {
+            "name": "rice",
+            "leftover_fraction": 1.0,
+            "est_mass_g": 180.0,
+            "confidence": 0.4,
+            "notes": "Appears to be seasoned rice; blur and cropping obscure quantity."
+          }
+        ],
+        "summary": "Approximately one serving of rice appears to remain, but the blurred, partial view makes the estimate uncertain.",
+        "error": null,
+        "review": {
+          "decision": "pending",
+          "confidence": 0.96,
+          "reason": "A plate with food is visible, but severe blur and partial framing prevent a reliable assessment."
+        }
+      }
+    },
+    {
+      "name": "non-food-capture",
+      "image": "snapshots/3195087720d6.jpg",
+      "crop": null,
+      "expected_food": "",
+      "expected_review": "rejected",
+      "expected_fraction_range": null,
+      "failures": [],
+      "estimate": {
+        "provider": "openai",
+        "model": "gpt-6.1-sol",
+        "latency_ms": 4366.7,
+        "items": [],
+        "summary": "No food or meal container is visible; the image shows a laptop keyboard.",
+        "error": null,
+        "review": {
+          "decision": "rejected",
+          "confidence": 1.0,
+          "reason": "This is a laptop image rather than a food-return capture."
+        }
+      }
+    },
+    {
+      "name": "empty-tray",
+      "image": "samples/synthetic_eval_2026-10-03/images/06_empty_control.png",
+      "crop": [
+        0.34,
+        0.17,
+        0.66,
+        0.82
+      ],
+      "expected_food": "",
+      "expected_review": "accepted",
+      "expected_fraction_range": null,
+      "failures": [],
+      "estimate": {
+        "provider": "openai",
+        "model": "gpt-6.1-sol",
+        "latency_ms": 3933.1,
+        "items": [],
+        "summary": "No food remains on the tray; the plate and bowl are empty apart from trace residue.",
+        "error": null,
+        "review": {
+          "decision": "accepted",
+          "confidence": 0.99,
+          "reason": "Clearly visible returned tray with empty dishes and no measurable food remaining."
+        }
+      }
+    }
+  ],
+  "passed": 6,
+  "total": 7
+}
