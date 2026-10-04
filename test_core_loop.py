@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 import pytest
 from core_loop.records import Store, evidence, BASELINE, INGREDIENTS, comparison, validate_recommendation, simulation_menu
-from core_loop.tools import Dispatcher
+from core_loop.tools import Dispatcher, RULES
 
 def recipe():
     menu=[]
@@ -128,3 +128,49 @@ def test_agent_handoff_bounds_histories_and_keeps_exact_metrics_and_provenance()
     assert view['test']['runs'][0]['retainedVisitCount']==1
     assert view['cameraReference']['observationReferences'][0]['source']=='synthetic'
     assert source['test']['runs'][0]['summaries'] and source['cameraReference']['observations']
+
+@pytest.mark.asyncio
+async def test_agents_can_estimate_a_serving_and_only_gordon_can_serve_the_prepared_preview():
+    with tempfile.TemporaryDirectory() as d:
+        store=Store(d);e=evidence([dict(id='a',service_id=1,status='accepted',foods=[dict(display='rice',est_mass_g=100)])],1);eid=store.save('evidence',e)
+        fid=store.save('finding',dict(evidenceId=eid,targetFood='rice',gramsPerTray=100),evidence_id=eid)
+        rec=recipe();rice=next(d for d in rec['menu'] if d['id']=='rice');rice.update(maxGrams=95,yieldGrams=95*40);rid=store.save('recommendation',rec,fid,eid)
+        runs=[run(4000),run(4200),run(3000)]
+        tid=store.save('test',dict(runs=runs,comparison=comparison(runs),configurations=dict(candidate=dict(menu=simulation_menu(rec)))),rid,eid);store.select(tid)
+        asked=[];resumed=[]
+        def estimates(file,food,ceilings):
+            asked.append((food,list(ceilings)));return dict(estimates={str(g):g/16 for g in ceilings})
+        lebron=Dispatcher('lebron',store,estimates,lambda:resumed.append(1));gordon=Dispatcher('gordon',store,estimates,lambda:resumed.append(1))
+        result=await lebron.dispatch('what_if_serving',{'food':'rice','maxGrams':80})
+        assert result['originalServing']==dict(servingCeilingGrams=180,leftoverGramsPerTray=11.2)
+        assert result['savedMenu']==dict(servingCeilingGrams=95,leftoverGramsPerTray=5.9)
+        assert result['whatIf']==dict(servingCeilingGrams=80,leftoverGramsPerTray=5.0)
+        assert 'not a measured test' in result['kind']
+        # A second question reuses the original and saved figures and only estimates the new serving.
+        await lebron.dispatch('what_if_serving',{'food':'rice','maxGrams':60})
+        assert asked==[('rice',[180,95,80]),('rice',[60])]
+        # Servings outside the kitchen's range, unknown foods and non-integers never reach the engine.
+        for bad in ({'food':'rice','maxGrams':500},{'food':'rice','maxGrams':5},{'food':'rice','maxGrams':80.5},{'food':'soup','maxGrams':80}):
+            assert 'error' in await lebron.dispatch('what_if_serving',bad)
+        assert len(asked)==2
+        # Serving is Gordon's alone and needs a prepared preview.
+        assert 'serve_candidate_menu' not in [t['name'] for t in lebron.response_tools()]
+        assert 'error' in await lebron.dispatch('serve_candidate_menu',{})
+        assert 'error' in await gordon.dispatch('serve_candidate_menu',{}) and not resumed
+        store.select(tid,'preview-1')
+        served=await gordon.dispatch('serve_candidate_menu',{})
+        assert served['serving'] is True and served['runId']=='preview-1' and resumed==[1]
+        # The saved fix is in the character's instructions before any question, so it is never improvised.
+        text=gordon.instructions()
+        assert text.startswith(RULES) and 'SAVED TRAYCER RESULT' in text and 'Serving ceiling 95 g, down from 180 g' in text
+        assert 'rice left per tray went from' in text and 'Never offer a different or new recipe' in text
+        assert Dispatcher('gordon',Store(d+'/empty')).instructions()==RULES
+        # The handoff leads with figures that are already worked out, camera and simulation kept apart.
+        figures=(await gordon.dispatch('demo_handoff',{}))['headline']
+        assert figures['simulatedWholeMenuLeftoverGramsPerTray']==dict(oldMenu=100.0,newMenu=75.0,reductionPercent=25)
+        assert figures['servingCeilingGrams']==dict(oldMenu=180,newMenu=95) and figures['cameraFinding'].startswith('rice: 100.0 g')
+        # Asked again while it is running, he confirms it; a preview that cannot start is reported as such.
+        def refuse():raise RuntimeError('HTTP Error 400')
+        assert (await Dispatcher('gordon',store,estimates,refuse,lambda run:'running').dispatch('serve_candidate_menu',{}))['serving'] is True
+        assert 'HTTP Error 400' in (await Dispatcher('gordon',store,estimates,refuse,lambda run:'stopped').dispatch('serve_candidate_menu',{}))['error']
+        assert [t.name for t in gordon.pipecat_tools()]==[t['name'] for t in gordon.response_tools()]

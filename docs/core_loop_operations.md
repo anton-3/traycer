@@ -24,7 +24,8 @@ cd ..
 # Warm candidate preview to >=8 returns and pause it, keeping its worker attached.
 .venv/bin/python -m core_loop.cli preview
 .venv/bin/python -m core_loop.cli ready
-# Resume immediately before presenting; stop after five minutes of active simulation.
+# Resume immediately before presenting. A preview left running pauses itself after five minutes
+# without a break (PREVIEW_PAUSE_AFTER_MS); it is never stopped automatically and can be resumed again.
 .venv/bin/python -m core_loop.cli resume
 .venv/bin/python -m core_loop.cli stop-preview
 .venv/bin/python -m core_loop.cli stop

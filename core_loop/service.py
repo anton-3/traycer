@@ -12,7 +12,7 @@ from .records import Store, RUNTIME, ROOT
 
 class API:
     def __init__(self, store):
-        self.store = store; self.processes = {}; self.jobs = {}
+        self.store = store; self.processes = {}; self.jobs = {}; self.preview_lock = asyncio.Lock()
         token_file = store.directory / 'internal-token'
         if not token_file.exists():
             token_file.touch(mode=0o600); token_file.write_text(secrets.token_urlsafe(32))
@@ -77,18 +77,43 @@ class API:
         self.processes[rid] = subprocess.Popen(['node','--import','tsx','sim/scripts/preview-core-loop.ts',rid,str(file)], cwd=ROOT, stdout=log, stderr=log)
         log.close()
     async def preview_control(self, rid, command):
+        async with self.preview_lock:
+            return await self._preview_control(rid, command)
+    async def preview_row(self, rid):
+        from .cloud import query
+        rows = await asyncio.to_thread(query, 'traycer-agent-sim', f"SELECT * FROM sim_run WHERE run_id = '{rid}'")
+        if not rows: raise ValueError('Saved preview is missing; prepare it first')
+        return rows[0]
+    @staticmethod
+    def worker_live(row):
+        return row.get('lease_until', 0) > time.time()*1000
+    async def _preview_control(self, rid, command):
         if command == 'resume':
-            from .cloud import query
-            rows=await asyncio.to_thread(query,'traycer-agent-sim',f"SELECT * FROM sim_run WHERE run_id = '{rid}'")
-            if not rows or rows[0]['status']!='paused' or rows[0]['active']<1 or json.loads(rows[0]['metrics_json']).get('completedReturns',{}).get('trays',0)<8:raise ValueError('Preview is not warm and paused; prepare it first')
-            self.start_preview(rid, self.store.demo()['previewConfiguration'])
-            marker=self.store.directory/(rid+'-attached.json');deadline=time.monotonic()+20
-            while not marker.is_file():
-                if time.monotonic()>deadline:raise ValueError('Preview worker attach timed out')
+            row = await self.preview_row(rid)
+            if row['status'] in ('running', 'draining') and self.worker_live(row):
+                return dict(runId=rid, command=command, status=row['status'])
+            if row['status'] not in ('paused', 'awaiting_worker', 'running', 'draining') or row['active']<1 or json.loads(row['metrics_json']).get('completedReturns',{}).get('trays',0)<8:
+                raise ValueError(f"Preview is not ready to resume (status: {row['status']}); prepare it first")
+            # A worker can be owned by another service. Trust its live cloud lease,
+            # never a stale attachment file, and do not launch a competing worker.
+            if not self.worker_live(row):
+                self.start_preview(rid, self.store.demo()['previewConfiguration'])
+            deadline = time.monotonic()+20
+            while not self.worker_live(row):
+                proc = self.processes.get(rid)
+                if proc is not None and proc.poll() is not None:
+                    raise ValueError('Preview worker exited before attaching; inspect its runtime log')
+                if time.monotonic()>deadline: raise ValueError('Preview worker attach timed out')
                 await asyncio.sleep(.1)
+                row = await self.preview_row(rid)
         proc = await asyncio.create_subprocess_exec('node','--import','tsx','sim/src/cli.ts','control',command,'--run',rid,'--uri','wss://maincloud.spacetimedb.com','--database','traycer-agent-sim',cwd=ROOT,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
         out, err = await proc.communicate()
         if proc.returncode: raise ValueError(err.decode())
+        if command == 'resume':
+            row = await self.preview_row(rid)
+            if row['status'] not in ('running', 'draining') or not self.worker_live(row):
+                raise ValueError('Preview did not resume with an active worker; try serving again')
+            return dict(runId=rid, command=command, status=row['status'])
         return dict(runId=rid, command=command)
     async def cleanup(self, app):
         for proc in [*self.jobs.values(), *self.processes.values()]:
