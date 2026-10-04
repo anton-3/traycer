@@ -391,7 +391,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
         api_key=openai_key,
         settings=OpenAIResponsesHttpLLMService.Settings(
             model=model,
-            system_instruction=call_persona(persona) + ('\n'+__import__('core_loop.tools',fromlist=['RULES']).RULES if dispatcher else ''),
+            system_instruction=call_persona(persona) + ('\n' + dispatcher.instructions() if dispatcher else ''),
         ),
     )
     tts = ElevenLabsHttpTTSService(
