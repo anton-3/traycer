@@ -1,16 +1,12 @@
 import { AssumptionsDrawer } from './hud/AssumptionsDrawer'
 import { ConversationPanel } from './hud/ConversationPanel'
 import { Header } from './hud/Header'
-import { ScenarioPanel } from './hud/ScenarioPanel'
 import { StatCards } from './hud/StatCards'
-import { WasteBreakdown } from './hud/WasteBreakdown'
 import { CafeteriaScene } from './scene/CafeteriaScene'
-import { LivePanel } from './hud/LivePanel'
 import { useEffect } from 'react'
 import { useSim } from './store'
 
 export function App() {
-  const mode=useSim(s=>s.mode)
   const agentId = useSim((s) => s.selectedStudentId)
   const leaveAgentView = useSim((s) => s.selectStudent)
   useEffect(() => {
@@ -27,13 +23,7 @@ export function App() {
         <CafeteriaScene />
       </div>
       <div className="hud">
-        <div className="hud-column left">
-          <Header />
-          <LivePanel />
-          {mode==='local'&&<ScenarioPanel />}
-          <div className="spacer" />
-          <WasteBreakdown />
-        </div>
+        <Header />
         <div className="hud-column right">
           <StatCards />
           <div className="spacer" />
@@ -41,7 +31,7 @@ export function App() {
         </div>
       </div>
       <AssumptionsDrawer />
-      {agentId !== null && <button className="panel panel-dark leave-agent-view" onClick={() => leaveAgentView(null)}>Leave Agent View</button>}
+      {agentId !== null && <button className="leave-agent-view" onClick={() => leaveAgentView(null)} title="Return to cafeteria (Esc)"><span aria-hidden="true">↗</span> Back to cafeteria <kbd>Esc</kbd></button>}
     </div>
   )
 }

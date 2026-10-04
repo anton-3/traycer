@@ -44,9 +44,6 @@ export function ConversationPanel() {
           ))}
         </ul>
       )}
-      <button className="audio" disabled title="ElevenLabs audio is not connected yet">
-        Play audio (not connected)
-      </button>
       <p className="footnote">{remote ? 'Actual simulated messages heard by the students currently at this table, including earlier conversations elsewhere.' : "Fictional dialogue generated from each diner's simulated leftovers."}</p>
     </section>
   )
