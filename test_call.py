@@ -5,6 +5,7 @@ import aiohttp
 from pipecat.frames.frames import (BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame,
                                    InterimTranscriptionFrame, StartFrame, TranscriptionFrame)
 
+from characters import CallProfile
 from call import (CallAnswerer, CallTrace, LoopCamera, build, call_persona, describe_room_state,
                   ended_call_id, ringing_call_id, CALL_ADDENDUM)
 
@@ -50,7 +51,7 @@ class AnswererTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(answerer.answer(ringing('e1', 'c1')))  # redelivered
         self.assertIsNone(answerer.answer(ringing('e2', 'c1', status='in-progress')))
         second = answerer.answer(ringing('e3', 'c2'))
-        with self.assertLogs('gordon.call', level='ERROR') as logs:
+        with self.assertLogs('traycer.call', level='ERROR') as logs:
             await asyncio.gather(first, second)
         self.assertEqual(answered, ['c1', 'c2'])
         self.assertTrue(any('call_id=c1' in line and 'RuntimeError' in line for line in logs.output))
@@ -115,7 +116,9 @@ class BuildTests(unittest.IsolatedAsyncioTestCase):
         async with aiohttp.ClientSession() as session:
             transport, worker, context = build(
                 '00000000-0000-0000-0000-000000000000', token='t', openai_key='k',
-                elevenlabs_key='k', session=session, persona='You are Gordon.', model='gpt-4.1-mini')
+                elevenlabs_key='k', session=session, persona='You are Gordon.', model='gpt-4.1-mini',
+                profile=CallProfile(voice='v', talking='talking.mp4', listening='listening.mp4',
+                                    stability=0.5))
         self.assertIsNotNone(transport)
         self.assertIsNotNone(worker)
         self.assertEqual(context.messages, [])
