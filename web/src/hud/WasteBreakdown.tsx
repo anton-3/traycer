@@ -6,7 +6,7 @@ export function WasteBreakdown() {
   const summary = useSim((s) => s.hud.summary)
   return (
     <section className="panel panel-dark breakdown">
-      <h2>Waste Breakdown</h2>
+      <h2>Waste breakdown</h2>
       <table>
         <tbody>
           {summary.foods.map((f) => {
@@ -24,7 +24,6 @@ export function WasteBreakdown() {
           })}
         </tbody>
       </table>
-      <p className="footnote">Share of each food served that came back on returned trays.</p>
     </section>
   )
 }

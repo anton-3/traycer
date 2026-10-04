@@ -122,9 +122,10 @@
     renderObservations();
   }
   function observationHtml(o) {
+    const status = { accepted: 'Accepted', pending: 'Pending review', rejected: 'Rejected' }[o.status] || o.status;
     const foods = o.foods || [];
     const lines = foods.map(f => `<div class="food-line"><span>${escape(f.display || f.cls)}</span><small>${f.est_mass_g != null ? '~' + Math.round(number(f.est_mass_g)) + ' g' : escape(f.leftover_level || '—')}</small></div>`).join('');
-    return `<div class="obs-head"><img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Captured tray"><div class="meta mono">${escape(time(o.ts))}</div></div><div class="foods">${lines || 'No food identified'}</div><div class="obs-bottom"><span class="pill ${escape(o.status)}">${escape(o.status)}</span><div class="acts"><button class="acc" data-act="accept" aria-label="Accept capture from ${escape(time(o.ts))}">Accept</button><button class="rej" data-act="reject" aria-label="Reject capture from ${escape(time(o.ts))}">Reject</button></div></div>`;
+    return `<div class="obs-head"><img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Captured tray"><div class="meta ui-label">${escape(time(o.ts))}</div></div><div class="foods">${lines || 'No food identified'}</div><div class="obs-bottom"><span class="pill ${escape(o.status)}">${escape(status)}</span><div class="acts"><button class="acc" data-act="accept" aria-label="Accept capture from ${escape(time(o.ts))}">Accept</button><button class="rej" data-act="reject" aria-label="Reject capture from ${escape(time(o.ts))}">Reject</button></div></div>`;
   }
 
   function renderObservations() {

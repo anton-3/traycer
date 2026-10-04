@@ -130,13 +130,12 @@ export function Hotspots() {
   return (
     <section className="panel panel-dark hotspots">
       <div className="hotspots-head">
-        <h2>Waste Hotspots</h2>
+        <h2>Waste hotspots</h2>
         <div className="legend">
           Low <span className="legend-ramp" /> High
         </div>
       </div>
       <canvas ref={canvasRef} width={width} height={height} />
-      {source.remote&&<p className="footnote">Recent returned waste by dining location; safety completions without a seat use the return location. Relative intensity, retained for one hour.</p>}
       <div className="map-labels">
         <span>Entrance</span>
         <span>Tray return</span>
