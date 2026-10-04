@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '../../vision/static/camera.ht
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const settle = () => new Promise(setImmediate);
 
-function harness() {
+function harness(locationOverrides = {}) {
   let now = 1000, serial = 0; // performance.now() is never 0 on a real page; 0 is the watchdog sentinel
   const timers = new Map(), intervals = new Map(), sockets = [], encodes = [];
   const nodes = new Map([...html.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, {
@@ -32,7 +32,7 @@ function harness() {
   class WebSocket {
     static CONNECTING = 0;
     static OPEN = 1;
-    constructor() { this.readyState = 0; this.bufferedAmount = 0; this.sent = []; sockets.push(this); }
+    constructor(url) { this.url = url; this.readyState = 0; this.bufferedAmount = 0; this.sent = []; sockets.push(this); }
     open() { this.readyState = 1; this.onopen(); }
     message(message) { this.onmessage({ data: JSON.stringify(message) }); }
     send(data) { this.sent.push(data); }
@@ -40,7 +40,7 @@ function harness() {
   }
   const context = {
     console, document, window, WebSocket, performance: { now: () => now },
-    location: { protocol: 'https:', host: 'camera.example', hostname: 'camera.example' },
+    location: { protocol: 'https:', host: 'camera.example', hostname: 'camera.example', ...locationOverrides },
     navigator: { mediaDevices: { getUserMedia: async () => {
       const track = { readyState: 'live', stop() { this.readyState = 'ended'; } };
       return { getTracks: () => [track], getVideoTracks: () => [track] };
@@ -83,6 +83,28 @@ const hide = (h, hidden) => {
 };
 
 async function main() {
+  // USB reuses phone capture over localhost; no tunnel or remote host is contacted.
+  const usb = harness({ protocol: 'http:', host: 'localhost:8000', hostname: 'localhost', search: '?transport=usb' });
+  await usb.start();
+  assert.equal(usb.nodes.get('transportText').textContent, 'USB · localhost');
+  assert.equal(usb.sockets[0].url, 'ws://localhost:8000/ws/push');
+  assert.equal(usb.nodes.get('usbHint').hidden, true);
+  const cable = usb.sockets[0];
+  cable.open(); cable.message({ ack: 1, fps_in: 10 });
+  ready(usb);
+  assert.equal(await capture(usb), 1);
+  assert.equal(cable.sent.length, 1, 'USB uses the existing JPEG pipeline');
+  cable.close();
+  assert.equal(usb.nodes.get('usbHint').hidden, false, 'lost cable shows setup command');
+  await usb.timer(500);
+  usb.sockets[1].open(); usb.sockets[1].message({ ack: 1, fps_in: 10 });
+  assert.equal(text(usb), 'connected');
+  assert.equal(usb.nodes.get('usbHint').hidden, true, 'recovery clears USB guidance');
+  usb.stop();
+  assert.equal(usb.nodes.get('usbHint').hidden, true);
+  const remoteUsb = harness({ search: '?transport=usb' });
+  assert.equal(remoteUsb.nodes.get('transportText').textContent, 'Network camera', 'remote URL cannot claim USB setup');
+
   // UI transitions, ACK-reset of the 20 s clock, and stale-socket isolation.
   const h = harness();
   await h.start();
@@ -236,7 +258,7 @@ async function main() {
   assert.equal(replacement.sent.length, 0, 'a JPEG encoded for an old connection never enters the new stream');
   assert.equal(old.sent.length, 0);
   encode.stop();
-  console.log('PASS: phone buffered-frame skipping, 20s ACK watchdog with ACK/idle/hidden semantics, 8s handshake timeout, reconnect backoff, stale socket events, resume and online handling, stop and JPEG connection ownership');
+  console.log('PASS: USB localhost capture and cable recovery; phone buffered-frame skipping, 20s ACK watchdog with ACK/idle/hidden semantics, 8s handshake timeout, reconnect backoff, stale socket events, resume and online handling, stop and JPEG connection ownership');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });
