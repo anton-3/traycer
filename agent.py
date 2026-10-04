@@ -188,11 +188,20 @@ async def main(character):
                         if reply is None:
                             reply = await reply_to(text, state.history(chat_id))
                             state.prepare(event_id, chat_id, text, reply)
-                        await relay.chats.messages.send(chat_id, {'message': {
-                            'parts': [{'type': 'text', 'value': reply}],
-                            'idempotency_key': f'reply-{event_id}',
-                        }})
-                        LOG.info('Reply sent event_id=%s chat_id=%s', event_id, chat_id)
+                        try:
+                            await relay.chats.messages.send(chat_id, {'message': {
+                                'parts': [{'type': 'text', 'value': reply}],
+                                'idempotency_key': f'reply-{event_id}',
+                            }})
+                            LOG.info('Reply sent event_id=%s chat_id=%s', event_id, chat_id)
+                        except RelayAPIError as exc:
+                            if exc.status != 409 or exc.code != 1005:
+                                raise
+                            # Another instance of this character already answered this message with
+                            # different words. Retrying can never succeed and would block every later
+                            # message, so the event is finished here.
+                            LOG.warning('Reply already sent by another instance event_id=%s chat_id=%s',
+                                        event_id, chat_id)
                     finally:
                         with contextlib.suppress(Exception):
                             await relay.chats.stop_typing(chat_id)
