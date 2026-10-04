@@ -303,6 +303,7 @@ function createHarness(initial = '/live', options = {}) {
   if (options.cloud !== false) context.TraycerCloudObservations = {
     create(scope, handlers) {
       const instance = { ...handlers, refreshes: 0, disposed: false,
+        getSnapshot() { return Promise.resolve(null); }, clearPhotos() {},
         refresh() { this.refreshes++; return Promise.resolve(); }, dispose() { this.disposed = true; } };
       if (scope) scope.onDispose(() => { instance.disposed = true; });
       cloud.instances.push(instance);

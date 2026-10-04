@@ -1,0 +1,1893 @@
+{
+  "sections": [
+    {
+      "Typespace": {
+        "types": [
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "name"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "started_ms"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "ended_ms"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "is_open"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "service_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "rev"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "ts_ms"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "ts"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "camera_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "source"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "trigger"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "status"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "tray_track_id"
+                  },
+                  "algebraic_type": {
+                    "I64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "frame_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "bbox"
+                  },
+                  "algebraic_type": {
+                    "Array": {
+                      "F64": []
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "some": "snapshot_path"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "snapshot_url"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "foods_method"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "vlm_provider"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "vlm_model"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "vlm_latency_ms"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "vlm_error"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "observation_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "service_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "idx"
+                  },
+                  "algebraic_type": {
+                    "U16": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "display"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "cls"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "conf"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "leftover_frac"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "leftover_level"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "est_mass_g"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "method"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "container_cls"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "bbox"
+                  },
+                  "algebraic_type": {
+                    "Array": {
+                      "F64": []
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "food"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "carbon_kg_per_kg"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "price_usd_per_kg"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "water_l_per_kg"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "portion_g"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "source"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "key"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "service_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "food"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "grams"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "carbon_kg"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "cost_usd"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "water_l"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "trays"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "trays_leftover"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "service_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "trays"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "pending"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "grams"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "carbon_kg"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "landfill_kg"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "cost_usd"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "water_l"
+                  },
+                  "algebraic_type": {
+                    "F64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "updated_ms"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "observation_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "service_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "mime_type"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "sha_256"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "byte_size"
+                  },
+                  "algebraic_type": {
+                    "U32": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "uploaded_ms"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "jpeg"
+                  },
+                  "algebraic_type": {
+                    "Array": {
+                      "U8": []
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "identity"
+                  },
+                  "algebraic_type": {
+                    "Product": {
+                      "elements": [
+                        {
+                          "name": {
+                            "some": "__identity__"
+                          },
+                          "algebraic_type": {
+                            "U256": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "scheduled_at"
+                  },
+                  "algebraic_type": {
+                    "Sum": {
+                      "variants": [
+                        {
+                          "name": {
+                            "some": "Interval"
+                          },
+                          "algebraic_type": {
+                            "Product": {
+                              "elements": [
+                                {
+                                  "name": {
+                                    "some": "__time_duration_micros__"
+                                  },
+                                  "algebraic_type": {
+                                    "I64": []
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "name": {
+                            "some": "Time"
+                          },
+                          "algebraic_type": {
+                            "Product": {
+                              "elements": [
+                                {
+                                  "name": {
+                                    "some": "__timestamp_micros_since_unix_epoch__"
+                                  },
+                                  "algebraic_type": {
+                                    "I64": []
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "some": "identity"
+                  },
+                  "algebraic_type": {
+                    "Product": {
+                      "elements": [
+                        {
+                          "name": {
+                            "some": "__identity__"
+                          },
+                          "algebraic_type": {
+                            "U256": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": {
+                    "some": "enabled"
+                  },
+                  "algebraic_type": {
+                    "Bool": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "service_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "purged_ms"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": []
+            }
+          },
+          {
+            "Product": {
+              "elements": []
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "service_id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "grant"
+                  },
+                  "algebraic_type": {
+                    "Ref": 8
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "id"
+                  },
+                  "algebraic_type": {
+                    "U64": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "name"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "observation_id"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "sha_256"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                },
+                {
+                  "name": {
+                    "some": "jpeg"
+                  },
+                  "algebraic_type": {
+                    "Array": {
+                      "U8": []
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "Product": {
+              "elements": [
+                {
+                  "name": {
+                    "some": "obs_json"
+                  },
+                  "algebraic_type": {
+                    "String": []
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "Types": [
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "Service"
+          },
+          "ty": 0,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "Init"
+          },
+          "ty": 11,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "ImpactFactor"
+          },
+          "ty": 3,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "EndService"
+          },
+          "ty": 10,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "FoodTotal"
+          },
+          "ty": 4,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SnapshotWriterGrant"
+          },
+          "ty": 8,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "UploadSnapshot"
+          },
+          "ty": 15,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "UpsertObservation"
+          },
+          "ty": 16,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SnapshotWriter"
+          },
+          "ty": 7,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "FoodItem"
+          },
+          "ty": 2,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "StartService"
+          },
+          "ty": 14,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "PurgeServiceSnapshots"
+          },
+          "ty": 12,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "TrayObservation"
+          },
+          "ty": 1,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SetSnapshotWriter"
+          },
+          "ty": 13,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "ServiceTotal"
+          },
+          "ty": 5,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "TraySnapshot"
+          },
+          "ty": 6,
+          "custom_ordering": true
+        },
+        {
+          "source_name": {
+            "scope": [],
+            "source_name": "SnapshotPurge"
+          },
+          "ty": 9,
+          "custom_ordering": true
+        }
+      ]
+    },
+    {
+      "Tables": [
+        {
+          "source_name": "serviceTotal",
+          "product_type_ref": 5,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "serviceTotal_serviceId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "serviceId"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "service_total_service_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "trayObservation",
+          "product_type_ref": 1,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "trayObservation_serviceId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "serviceId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "trayObservation_tsMs_idx_btree"
+              },
+              "accessor_name": {
+                "some": "tsMs"
+              },
+              "algorithm": {
+                "BTree": [
+                  3
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "trayObservation_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "trayObservation_status_idx_btree"
+              },
+              "accessor_name": {
+                "some": "status"
+              },
+              "algorithm": {
+                "BTree": [
+                  8
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "tray_observation_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "traySnapshot",
+          "product_type_ref": 6,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "traySnapshot_observationId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "observationId"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "traySnapshot_serviceId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "serviceId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "tray_snapshot_observation_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "snapshotWriterGrant",
+          "product_type_ref": 8,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "snapshotWriterGrant_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "snapshot_writer_grant_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "service",
+          "product_type_ref": 0,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "service_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "service_isOpen_idx_btree"
+              },
+              "accessor_name": {
+                "some": "isOpen"
+              },
+              "algorithm": {
+                "BTree": [
+                  4
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "service_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "snapshotWriter",
+          "product_type_ref": 7,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "snapshotWriter_identity_idx_btree"
+              },
+              "accessor_name": {
+                "some": "identity"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "snapshot_writer_identity_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "foodItem",
+          "product_type_ref": 2,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "foodItem_id_idx_btree"
+              },
+              "accessor_name": {
+                "some": "id"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "foodItem_observationId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "observationId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "foodItem_serviceId_display_idx_btree"
+              },
+              "accessor_name": {
+                "some": "byServiceFood"
+              },
+              "algorithm": {
+                "BTree": [
+                  2,
+                  4
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "food_item_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [
+            {
+              "source_name": {
+                "some": "food_item_id_seq"
+              },
+              "column": 0,
+              "start": {
+                "none": []
+              },
+              "min_value": {
+                "none": []
+              },
+              "max_value": {
+                "none": []
+              },
+              "increment": 1
+            }
+          ],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "impactFactor",
+          "product_type_ref": 3,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "impactFactor_food_idx_btree"
+              },
+              "accessor_name": {
+                "some": "food"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "impact_factor_food_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "snapshotPurge",
+          "product_type_ref": 9,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "snapshotPurge_serviceId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "serviceId"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "snapshot_purge_service_id_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Private": []
+          },
+          "default_values": [],
+          "is_event": false
+        },
+        {
+          "source_name": "foodTotal",
+          "product_type_ref": 4,
+          "primary_key": [
+            0
+          ],
+          "indexes": [
+            {
+              "source_name": {
+                "some": "foodTotal_key_idx_btree"
+              },
+              "accessor_name": {
+                "some": "key"
+              },
+              "algorithm": {
+                "BTree": [
+                  0
+                ]
+              }
+            },
+            {
+              "source_name": {
+                "some": "foodTotal_serviceId_idx_btree"
+              },
+              "accessor_name": {
+                "some": "serviceId"
+              },
+              "algorithm": {
+                "BTree": [
+                  1
+                ]
+              }
+            }
+          ],
+          "constraints": [
+            {
+              "source_name": {
+                "some": "food_total_key_key"
+              },
+              "data": {
+                "Unique": {
+                  "columns": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "sequences": [],
+          "table_type": {
+            "User": []
+          },
+          "table_access": {
+            "Public": []
+          },
+          "default_values": [],
+          "is_event": false
+        }
+      ]
+    },
+    {
+      "Reducers": [
+        {
+          "source_name": "endService",
+          "params": {
+            "elements": []
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "init",
+          "params": {
+            "elements": []
+          },
+          "visibility": {
+            "Private": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "purgeServiceSnapshots",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "serviceId"
+                },
+                "algebraic_type": {
+                  "U64": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "setSnapshotWriter",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "grant"
+                },
+                "algebraic_type": {
+                  "Ref": 8
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "Private": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "startService",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "id"
+                },
+                "algebraic_type": {
+                  "U64": []
+                }
+              },
+              {
+                "name": {
+                  "some": "name"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "uploadSnapshot",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "observationId"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "sha256"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              },
+              {
+                "name": {
+                  "some": "jpeg"
+                },
+                "algebraic_type": {
+                  "Array": {
+                    "U8": []
+                  }
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        },
+        {
+          "source_name": "upsertObservation",
+          "params": {
+            "elements": [
+              {
+                "name": {
+                  "some": "obsJson"
+                },
+                "algebraic_type": {
+                  "String": []
+                }
+              }
+            ]
+          },
+          "visibility": {
+            "ClientCallable": []
+          },
+          "ok_return_type": {
+            "Product": {
+              "elements": []
+            }
+          },
+          "err_return_type": {
+            "String": []
+          }
+        }
+      ]
+    },
+    {
+      "Schedules": [
+        {
+          "source_name": {
+            "some": "snapshot_writer_grant_sched"
+          },
+          "table_name": "snapshot_writer_grant",
+          "schedule_at_col": 1,
+          "function_name": "set_snapshot_writer"
+        }
+      ]
+    },
+    {
+      "LifeCycleReducers": [
+        {
+          "lifecycle_spec": {
+            "Init": []
+          },
+          "function_name": "init"
+        }
+      ]
+    },
+    {
+      "ExplicitNames": {
+        "entries": [
+          {
+            "Table": {
+              "source_name": "serviceTotal",
+              "canonical_name": "service_total"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "trayObservation",
+              "canonical_name": "tray_observation"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "traySnapshot",
+              "canonical_name": "tray_snapshot"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "snapshotWriterGrant",
+              "canonical_name": "snapshot_writer_grant"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "service",
+              "canonical_name": "service"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "snapshotWriter",
+              "canonical_name": "snapshot_writer"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "foodItem",
+              "canonical_name": "food_item"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "impactFactor",
+              "canonical_name": "impact_factor"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "snapshotPurge",
+              "canonical_name": "snapshot_purge"
+            }
+          },
+          {
+            "Table": {
+              "source_name": "foodTotal",
+              "canonical_name": "food_total"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "endService",
+              "canonical_name": "end_service"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "init",
+              "canonical_name": "init"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "purgeServiceSnapshots",
+              "canonical_name": "purge_service_snapshots"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "setSnapshotWriter",
+              "canonical_name": "set_snapshot_writer"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "startService",
+              "canonical_name": "start_service"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "uploadSnapshot",
+              "canonical_name": "upload_snapshot"
+            }
+          },
+          {
+            "Function": {
+              "source_name": "upsertObservation",
+              "canonical_name": "upsert_observation"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

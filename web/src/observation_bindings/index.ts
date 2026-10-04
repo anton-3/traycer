@@ -35,7 +35,9 @@ import {
 
 // Import all reducer arg schemas
 import EndServiceReducer from "./end_service_reducer";
+import PurgeServiceSnapshotsReducer from "./purge_service_snapshots_reducer";
 import StartServiceReducer from "./start_service_reducer";
+import UploadSnapshotReducer from "./upload_snapshot_reducer";
 import UpsertObservationReducer from "./upsert_observation_reducer";
 
 // Import all procedure arg schemas
@@ -47,6 +49,7 @@ import ImpactFactorRow from "./impact_factor_table";
 import ServiceRow from "./service_table";
 import ServiceTotalRow from "./service_total_table";
 import TrayObservationRow from "./tray_observation_table";
+import TraySnapshotRow from "./tray_snapshot_table";
 
 /** Type-only namespace exports for generated type groups. */
 
@@ -140,12 +143,28 @@ const tablesSchema = __schema({
       { name: 'tray_observation_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, TrayObservationRow),
+  traySnapshot: __table({
+    name: 'tray_snapshot',
+    indexes: [
+      { accessor: 'observationId', name: 'tray_snapshot_observation_id_idx_btree', algorithm: 'btree', columns: [
+        'observationId',
+      ] },
+      { accessor: 'serviceId', name: 'tray_snapshot_service_id_idx_btree', algorithm: 'btree', columns: [
+        'serviceId',
+      ] },
+    ],
+    constraints: [
+      { name: 'tray_snapshot_observation_id_key', constraint: 'unique', columns: ['observationId'] },
+    ],
+  }, TraySnapshotRow),
 });
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
   __reducerSchema("end_service", EndServiceReducer),
+  __reducerSchema("purge_service_snapshots", PurgeServiceSnapshotsReducer),
   __reducerSchema("start_service", StartServiceReducer),
+  __reducerSchema("upload_snapshot", UploadSnapshotReducer),
   __reducerSchema("upsert_observation", UpsertObservationReducer),
 );
 

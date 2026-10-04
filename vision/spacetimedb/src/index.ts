@@ -107,7 +107,26 @@ const serviceTotal = table(
   }
 );
 
-const spacetimedb = schema({ service, trayObservation, foodItem, impactFactor, foodTotal, serviceTotal });
+// Immutable JPEGs are fetched independently of the small, frequently revised observations.
+const traySnapshot = table({ name: 'tray_snapshot', public: true }, {
+  observationId: t.string().primaryKey(),
+  serviceId: t.u64().index('btree'),
+  mimeType: t.string(),
+  sha256: t.string(),
+  byteSize: t.u32(),
+  uploadedMs: t.u64(),
+  jpeg: t.byteArray(),
+});
+const snapshotWriter = table({ name: 'snapshot_writer' }, { identity: t.identity().primaryKey() });
+// A durable tombstone prevents pending/offline uploads from undoing retention.
+const snapshotPurge = table({ name: 'snapshot_purge' }, { serviceId: t.u64().primaryKey(), purgedMs: t.u64() });
+// Never populated/scheduled: binding makes the grant operation owner/team-only in 2.x.
+// This also permits safe provisioning after an additive upgrade (init does not rerun).
+const snapshotWriterGrant = table({ name: 'snapshot_writer_grant' }, {
+  id: t.u64().primaryKey(), scheduledAt: t.scheduleAt(), identity: t.identity(), enabled: t.bool(),
+});
+const spacetimedb = schema({ service, trayObservation, foodItem, impactFactor, foodTotal, serviceTotal,
+  traySnapshot, snapshotWriter, snapshotWriterGrant, snapshotPurge });
 export default spacetimedb;
 type Ctx = ReducerCtx<InferSchema<typeof spacetimedb>>;
 
@@ -380,4 +399,39 @@ export const startService = spacetimedb.reducer({ id: t.u64(), name: t.string() 
 
 export const endService = spacetimedb.reducer(ctx => {
   closeOpen(ctx);
+});
+
+export const setSnapshotWriter = spacetimedb.reducer({ onSchedule: snapshotWriterGrant },
+  { grant: snapshotWriterGrant.rowType }, (ctx, { grant }) => {
+    if (grant.enabled && !ctx.db.snapshotWriter.identity.find(grant.identity)) {
+      ctx.db.snapshotWriter.insert({ identity: grant.identity });
+    } else if (!grant.enabled) ctx.db.snapshotWriter.identity.delete(grant.identity);
+  });
+
+export const uploadSnapshot = spacetimedb.reducer({ observationId: t.string(), sha256: t.string(), jpeg: t.byteArray() },
+  (ctx, { observationId, sha256, jpeg }) => {
+    if (!ctx.db.snapshotWriter.identity.find(ctx.sender)) throw new SenderError('traycer:snapshot:unauthorized');
+    if (!/^[a-f0-9]{64}$/.test(sha256) || jpeg.length < 4 || jpeg.length > 256 * 1024
+      || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg[jpeg.length - 2] !== 0xff || jpeg[jpeg.length - 1] !== 0xd9) {
+      throw invalid('snapshot must be a JPEG <= 256 KiB with a SHA-256 digest');
+    }
+    const observation = ctx.db.trayObservation.id.find(observationId);
+    if (!observation) throw new SenderError('traycer:snapshot:observation_pending');
+    if (ctx.db.snapshotPurge.serviceId.find(observation.serviceId)) throw invalid('service snapshots were purged');
+    const existing = ctx.db.traySnapshot.observationId.find(observationId);
+    if (existing) {
+      if (existing.sha256 !== sha256 || existing.jpeg.length !== jpeg.length
+        || existing.jpeg.some((byte, i) => byte !== jpeg[i])) throw invalid('snapshot is immutable');
+      return;
+    }
+    ctx.db.traySnapshot.insert({ observationId, serviceId: observation.serviceId, mimeType: 'image/jpeg',
+      sha256, byteSize: jpeg.length, uploadedMs: nowMs(ctx), jpeg });
+  });
+
+// Explicit retention operation: never remove an active service's photos automatically.
+export const purgeServiceSnapshots = spacetimedb.reducer({ serviceId: t.u64() }, (ctx, { serviceId }) => {
+  if (!ctx.db.snapshotWriter.identity.find(ctx.sender)) throw new SenderError('traycer:snapshot:unauthorized');
+  if (ctx.db.service.id.find(serviceId)?.isOpen) throw invalid('close service before purging snapshots');
+  ctx.db.traySnapshot.serviceId.delete(serviceId);
+  if (!ctx.db.snapshotPurge.serviceId.find(serviceId)) ctx.db.snapshotPurge.insert({ serviceId, purgedMs: nowMs(ctx) });
 });

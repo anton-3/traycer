@@ -8,7 +8,7 @@
     mirror.close()
 
 Every change of a TrayObservation (new tray, VLM rewrite, accept/reject) reaches the mirror through
-observer.on_change(snapshot, rev). The worker appends it to the JSONL journal, then posts the full snapshot to
+observer.on_change(snapshot, rev). The callback fsyncs it to the JSONL journal; the worker posts the full snapshot to
 the module's `upsert_observation` reducer:
 
     POST {url}/v1/database/{database}/call/{reducer}      body: ["<observation json>"]
@@ -27,7 +27,7 @@ Journal (`vision/.runtime/observations.jsonl`), one JSON object per line:
     {"kind": "ack", "id": "...", "rev": 1}
     {"kind": "quarantine", "id": "...", "rev": 1, "status": 530, "body": "..."}
 Startup merges database rows and journal records by rev (higher wins) and re-sends records without an ack.
-A hard kill can lose changes queued but not yet journaled (well under a second).
+Successful callback disk commits survive restart. Failed disk commits remain queued for retry and are reported.
 """
 from __future__ import annotations
 
@@ -50,6 +50,7 @@ from pydantic import ValidationError
 from traycer_vision.config import PROJECT_DIR
 from traycer_vision.schema import TrayObservation
 from traycer_vision.vlm import load_dotenv
+from traycer_vision.snapshots import SnapshotOutbox, sync_dir, durable_mkdir
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +64,8 @@ DEFAULTS: dict[str, Any] = {
     "startup_budget_seconds": 5.0,
     "token_file": ".runtime/spacetimedb_token",
     "journal": ".runtime/observations.jsonl",
+    "snapshots_enabled": True,
+    "snapshot_outbox": ".runtime/snapshot_outbox",
 }
 INVALID_MARKER = "traycer:invalid"   # the module's SenderError prefix for payloads it rejects
 MODULE_FAILURE_TRIES = 3             # 530 without the marker: a module bug; give up after this many tries
@@ -217,6 +220,9 @@ class SpacetimeMirror:
         self._client = client or httpx.Client(timeout=self.timeout)
         self._token: str | None = os.environ.get("SPACETIMEDB_TOKEN") or self._read_token()
         self._auth_refreshed = False
+        default_outbox = self.journal_path.parent / 'snapshot_outbox'
+        self.snapshots = SnapshotOutbox(_path(str(scfg.get("snapshot_outbox", str(default_outbox)))),
+            self.url, self.database, lambda: self._token) if self.enabled and bool(get("snapshots_enabled")) else None
 
         self.service_id = 0
         self.connected = False
@@ -226,7 +232,8 @@ class SpacetimeMirror:
         self.hydrated = 0
         self.last_error: str | None = None
 
-        self._queue: queue.Queue[tuple[int, TrayObservation]] = queue.Queue()
+        self._queue: queue.Queue[tuple[int, TrayObservation, dict[str, Any], bool]] = queue.Queue()
+        self._journal_blocked = False
         self._lock = threading.Lock()                                  # pending, attempts, journal maps
         self._pending: OrderedDict[str, tuple[int, str]] = OrderedDict()  # id -> (rev, payload json), FIFO
         self._attempts: dict[str, int] = {}
@@ -250,10 +257,19 @@ class SpacetimeMirror:
         else:
             log.info("SpacetimeDB mirror disabled (spacetimedb.enabled=false); journal only at %s", self.journal_path)
 
-    # -- hook (any thread; only enqueues) --------------------------------------
+    # -- hook (any thread; commits to disk, never waits on the network) ---------
 
     def on_change(self, obs: TrayObservation, rev: int) -> None:
-        self._queue.put((int(rev), obs))
+        payload = observation_payload(obs, rev, self.service_id, self.service_name)
+        committed = False
+        try:
+            self._journal({"kind": "obs", "id": obs.id, "rev": rev, "service_id": self.service_id, "obs": payload})
+            committed = True
+        except OSError:
+            pass  # retain the stamped payload for a disk retry before any network send
+        if self.snapshots:
+            self.snapshots.stage(obs.id, obs.snapshot_path)
+        self._queue.put((int(rev), obs, payload, committed))
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -263,6 +279,8 @@ class SpacetimeMirror:
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="spacetime-mirror", daemon=True)
         self._thread.start()
+        if self.snapshots:
+            self.snapshots.start()
 
     def close(self, send_grace_s: float = 3.0) -> None:
         """Journal everything queued (always completes), then give the sender a short grace period.
@@ -271,6 +289,8 @@ class SpacetimeMirror:
         if self._thread is not None:
             self._thread.join(timeout=send_grace_s)
         self._drain(block_s=0.0)
+        if self.snapshots:
+            self.snapshots.close(send_grace_s)
 
     # -- startup -----------------------------------------------------------
 
@@ -326,6 +346,15 @@ class SpacetimeMirror:
             except ValidationError as e:
                 log.warning("skipping unreadable observation %s: %s", oid, e)
         self.hydrated = self.observer.load(items) if items else 0
+
+        # Backfill local JPEGs even for acknowledged metadata and earlier services.
+        # Persistent ack manifests keep this from retransmitting on every restart.
+        if self.snapshots:
+            for _, pj in journal.records.values():
+                payload = json.loads(pj)
+                self.snapshots.stage(payload['id'], payload.get('snapshot_path'))
+            for _, payload in db_rows.values():
+                self.snapshots.stage(payload['id'], payload.get('snapshot_path'))
 
         with self._lock:
             for oid, (rev, pj) in journal.records.items():
@@ -396,6 +425,9 @@ class SpacetimeMirror:
                 with self._lock:
                     backlog = bool(self._pending)
                 self._drain(block_s=0.0 if backlog else SLICE_S)  # never pause while records wait
+                if self._journal_blocked:
+                    self._stop.wait(SLICE_S)
+                    continue
                 with self._lock:
                     head = next(iter(self._pending.items()), None)
                 if head is None:
@@ -418,13 +450,22 @@ class SpacetimeMirror:
         first = True
         while True:
             try:
-                rev, obs = self._queue.get(timeout=block_s if first else 0.0)
+                rev, obs, payload, committed = self._queue.get(timeout=block_s if first else 0.0)
             except queue.Empty:
                 return
             first = False
-            payload = observation_payload(obs, rev, self.service_id, self.service_name)
+            if not committed:
+                try:
+                    self._journal({"kind": "obs", "id": obs.id, "rev": rev,
+                                   "service_id": payload['service_id'], "obs": payload})
+                except OSError:
+                    self._queue.put((rev, obs, payload, False))
+                    self._journal_blocked = True
+                    return
+            self._journal_blocked = False
             pj = json.dumps(payload, separators=(",", ":"))
-            self._journal({"kind": "obs", "id": obs.id, "rev": rev, "service_id": self.service_id, "obs": payload})
+            if self.snapshots:
+                self.snapshots.stage(obs.id, obs.snapshot_path)
             with self._lock:
                 self._records[obs.id] = (rev, pj)
                 cur = self._pending.get(obs.id)
@@ -540,12 +581,23 @@ class SpacetimeMirror:
         line = json.dumps(record, separators=(",", ":")) + "\n"
         with self._journal_lock:
             try:
-                self.journal_path.parent.mkdir(parents=True, exist_ok=True)
-                with open(self.journal_path, "a", encoding="utf-8") as f:
-                    f.write(line)
+                durable_mkdir(self.journal_path.parent)
+                with open(self.journal_path, "a+b") as f:
+                    # A crash can leave a torn final line. Start the next record on
+                    # its own line so the reader can skip the fragment independently.
+                    f.seek(0, os.SEEK_END)
+                    if f.tell():
+                        f.seek(-1, os.SEEK_END)
+                        if f.read(1) != b'\n':
+                            f.write(b'\n')
+                    f.write(line.encode('utf-8'))
                     f.flush()
+                    os.fsync(f.fileno())
+                sync_dir(self.journal_path.parent)
             except OSError as e:
                 log.error("journal append failed (%s): %s", self.journal_path, e)
+                self.last_error = f'Journal commit failed: {e}'
+                raise
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -555,4 +607,5 @@ class SpacetimeMirror:
             "service_name": self.service_name, "connected": self.connected, "last_ok_ms": self.last_ok_ms,
             "pending": pending + self._queue.qsize(), "sent": self.sent, "failed": self.failed,
             "hydrated": self.hydrated, "last_error": self.last_error,
+            "snapshots": self.snapshots.status() if self.snapshots else {"enabled": False},
         }

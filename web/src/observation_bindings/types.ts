@@ -72,6 +72,25 @@ export const ServiceTotal = __t.object("ServiceTotal", {
 });
 export type ServiceTotal = __Infer<typeof ServiceTotal>;
 
+export const SnapshotPurge = __t.object("SnapshotPurge", {
+  serviceId: __t.u64(),
+  purgedMs: __t.u64(),
+});
+export type SnapshotPurge = __Infer<typeof SnapshotPurge>;
+
+export const SnapshotWriter = __t.object("SnapshotWriter", {
+  identity: __t.identity(),
+});
+export type SnapshotWriter = __Infer<typeof SnapshotWriter>;
+
+export const SnapshotWriterGrant = __t.object("SnapshotWriterGrant", {
+  id: __t.u64(),
+  scheduledAt: __t.scheduleAt(),
+  identity: __t.identity(),
+  enabled: __t.bool(),
+});
+export type SnapshotWriterGrant = __Infer<typeof SnapshotWriterGrant>;
+
 export const TrayObservation = __t.object("TrayObservation", {
   id: __t.string(),
   serviceId: __t.u64(),
@@ -95,4 +114,15 @@ export const TrayObservation = __t.object("TrayObservation", {
   json: __t.string(),
 });
 export type TrayObservation = __Infer<typeof TrayObservation>;
+
+export const TraySnapshot = __t.object("TraySnapshot", {
+  observationId: __t.string(),
+  serviceId: __t.u64(),
+  mimeType: __t.string(),
+  sha256: __t.string(),
+  byteSize: __t.u32(),
+  uploadedMs: __t.u64(),
+  jpeg: __t.byteArray(),
+});
+export type TraySnapshot = __Infer<typeof TraySnapshot>;
 

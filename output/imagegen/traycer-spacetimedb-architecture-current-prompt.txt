@@ -1,0 +1,64 @@
+Use case: infographic-diagram
+Asset type: engineering architecture poster, high-resolution landscape bitmap, requested 3840 x 2560 or larger.
+Primary request: accurately illustrate the CURRENT Traycer SpacetimeDB architecture for a technical engineering team. This is an implementation diagram, based on the checked-out code and live schemas, not a proposed future architecture. Use all required labels verbatim. Render crisp, readable typography and precise connector arrowheads. No decorative photos, mascots, 3D cylinders obscuring text, or invented integrations. Prioritize technical completeness and legibility over decoration.
+
+Visual style: polished engineering systems diagram on warm-white background. Dark navy text, fine gray borders, generously spaced rounded rectangular components. Teal for camera/vision, blue for simulation, purple for AI outside databases, amber for local durability and limitations. Strong section headings and monospaced identifiers. A carefully aligned dense poster with two large horizontal swimlanes, subsidiary schema/control cards, and a bottom operational strip. Orthogonal connectors, no overlapping text, no ambiguous crossing arrows. Large clear arrowheads. No unlabeled connectors. All labels must fit inside their cards. Small details remain readable when zoomed.
+
+TITLE: "TRAYCER · SPACETIMEDB ARCHITECTURE"
+SUBTITLE: "Current implementation · 2026-10-04 · checkout b1e7379 · SDK / CLI 2.10.2"
+HEADER NOTE: "Two independent database modules. No camera-to-simulation bridge."
+Legend: teal solid arrows = camera writes; blue dashed arrows = reads / pushed state; purple arrows = external AI; amber arrows = local durability; gray arrows = controls.
+
+TOP SWIMLANE heading "A · LIVE CAMERA & WASTE DASHBOARD"
+Left-to-right main flow:
+1. "Phone / camera / recorded clip" -> "Python vision service · FastAPI :8000" labeled "JPEG frames / /ws/push". Inside service show "YOLO-World + ByteTrack" -> "TrayObserver: dedup + quantity + review" -> "on_change(snapshot, rev)" -> "SpacetimeMirror". Show "Claude / OpenAI VLM" outside service with purple bidirectional connection to observer labeled "crop estimate + optional auto-review". VLM response changes observer revision; it does NOT call DB directly.
+2. From Mirror to amber local storage "vision/.runtime/observations.jsonl" labeled "queue -> journal -> send; ack / quarantine". Below show "Local JPEG snapshots · vision/snapshots" -> "GET /observations/{id}/snapshot.jpg" -> browser. This storage is local, not database image blobs.
+3. Mirror -> DB labeled "HTTPS POST /v1/database/traycer-camera/call/upsert_observation" with small second line "body: [obsJson]; full snapshot + rev + service_id".
+4. Database container heading "SpacetimeDB Maincloud · traycer-camera" subheading "TypeScript module: vision/spacetimedb/src/index.ts".
+Inside DB show reducer pipeline "validate JSON -> ignore rev <= stored rev -> replace food rows -> recompute affected totals -> atomic commit".
+Inside DB list ALL SIX public tables, in schema relationships:
+"service · PK id; open service lifecycle"
+"tray_observation · PK id; service_id, rev, metadata, raw json"
+"food_item · PK id autoInc; observation_id, service_id, food, grams"
+"impact_factor · PK food; carbon, price, water, portion"
+"food_total · PK service:food; food totals + tray counts"
+"service_total · PK service_id; mass, carbon, landfill, cost, water"
+Arrows: service -> tray_observation -> food_item; food_item + impact_factor -> food_total -> service_total. Reducer card "upsert_observation · start_service · end_service". Small exact semantics: "Pending + accepted count; rejected excluded. New revisions replace, never append."
+5. Cloud DB -> "Website /dashboard" labeled "HTTPS SQL polling · every 3 s + tab visibility". Inside dashboard: "Read service + tray_observation.json; newest 1,000; browser recomputes charts and totals". Explicit label "Persisted food_total / service_total are NOT read by this dashboard." Camera reader fixed to Maincloud traycer-camera. Show dashboard -> FastAPI -> "Gemini insights" purple chain labeled "POST /insights with cloud snapshot; output not stored in DB".
+6. Separate "Website /live" connected bidirectionally to FastAPI labeled "GET /observations + /ws/observations; capture / accept / reject"; reviews flow to observer -> mirror. This WebSocket belongs to FastAPI, NOT SpacetimeDB subscriptions.
+Camera reliability card: "Startup: DB rows + journal, highest rev wins. Replay unacked. Backoff 0.5–8 s; bad payloads quarantined. Queued changes can be lost before journal append."
+Camera authorization amber callout: "All 6 tables public. Camera reducers have no ctx.sender writer check. Intended single writer is enforced only by a local process lock."
+
+SECOND SWIMLANE heading "B · AUTHORITATIVE CAFETERIA SIMULATION"
+Center large blue DB container "SpacetimeDB · traycer-agent-sim" subheading "Maincloud or local :3100 · sim/spacetimedb/src/index.ts". Inside:
+"Private checkpoint -> shared sim-core engine -> public state + decision jobs -> checkpoint".
+"Scheduled tick_world · default 200 ms" pointing to engine. "Movement, queues, seats, social rules, waste, validation". "Time step capped at 500 ms x speed". "LLM requests run outside database reducers".
+Left external "Node worker · sim/src/service.ts" with two clearly directed connections: DB -> worker dashed "WS subscriptions: public state + worker_jobs + worker_attempts"; worker -> DB gray "register / heartbeat / claim / record / submit". Above worker external purple box "OpenAI Responses / OpenRouter; or --fake" bidirectionally connected "decision context -> tool action". Worker defaults "8 concurrent requests; 10 s request timeout; 30 s job deadline; 256k tokens / visit".
+Below worker amber local box "sim/archives/<run>/*.ndjson" arrow from worker labeled "SHA-256 + fsync + rename -> acknowledge -> prune". Small text "DB retention default 1 h; local archive cleanup 7 d".
+Right "React + Three.js app · :5183" receives dashed DB connection "WS subscriptions -> typed SDK cache -> projection -> 3D / HUD". Card "Browser interpolates only; no authoritative world advance. 200 ms cache hydration is local, not SQL polling." Opposite gray control arrow "control_run: pause / resume / drain / stop / speed / population / delete". Add "CLI / Ink TUI" with reads and controls; website /simulation embeds React app by iframe.
+DB schema card must list ALL FIFTEEN TABLES grouped by actual visibility:
+"PUBLIC (10)"
+"sim_run · status, config, world, metrics, lease"
+"sim_student · position, phase, state"
+"sim_inspection · persona, personal memory"
+"sim_tray_item · served / consumed / remaining"
+"sim_conversation · sim_invitation"
+"sim_message · sim_waste_event"
+"sim_activity_event · sim_visit_summary"
+"PRIVATE (5)"
+"sim_grant · operator identities"
+"sim_checkpoint · full serialized state"
+"sim_decision_job · durable job / claim"
+"sim_api_attempt · token / latency accounting"
+"sim_tick_schedule · scheduled ticks"
+Views card "worker_jobs + worker_attempts: grant required; my_access: caller permission".
+Control / reducer card with ALL TWELVE non-init reducers: "grant_operator · create_run · control_run"; "register_worker · heartbeat_worker · release_worker"; "claim_decision · record_attempt · submit_decision"; "tick_world · acknowledge_archive · prune_archive".
+Job state mini-flow "pending -> claimed -> applied" with branch "paused -> ready -> applied"; "stale -> ignored". Small label "Validate sender + epoch + generation + student revision. Expired claim -> deterministic fallback."
+Lease/auth card: "15 s worker lease; heartbeat every 5 s. Lease expiry -> awaiting_worker. Archive backlog -> storage_blocked. init grants publisher; CLI grants worker / browser; localhost Vite auto-grant only. Public reads remain public."
+
+BOTTOM STRIP heading "DEPLOYMENT, BOUNDARIES & CURRENT SNAPSHOT"
+Endpoint card: "Maincloud: https / wss://maincloud.spacetimedb.com"; "Local fallback: http / ws://127.0.0.1:3100"; "Camera config: traycer-camera on Maincloud; legacy local camera DB: traycer"; "Simulation endpoint is configurable; worker must remain running".
+Bindings card: "Schema -> spacetime publish / generate -> typed bindings"; "sim/src/module_bindings is used by worker + React"; "web/src/observation_bindings exists but camera dashboard uses HTTP SQL".
+Disconnected card, gray: "Offline simulation: browser-only, no DB. Relay characters: no DB connection. Recipes / suppliers: no implemented DB workflow. No cross-module join or synchronization."
+Observation snapshot card: "Verified 07:30 UTC: camera mirror connected, no backlog; cloud cafeteria run paused, 20 students. This is a point-in-time observation."
+Footer: "Complete fields, indexes, reducer arguments, subscriptions, recovery and source links are in the accompanying architecture reference."

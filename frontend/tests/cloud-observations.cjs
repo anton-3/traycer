@@ -35,7 +35,10 @@ function setup({ storage = new Map(), withStorage = true, responses } = {}) {
     clearTimeout(id) { timers.delete(id); },
     onDispose(fn) { disposers.push(fn); },
   };
-  const context = { console, AbortController, Date, JSON, Map, Number, String, Object, Array, Promise, Error, RegExp, Math };
+  const allocated = [], revoked = [];
+  const context = { console, AbortController, Date, JSON, Map, Number, String, Object, Array, Promise, Error, RegExp, Math,
+    Uint8Array, Blob, URL: { createObjectURL(blob) { const url = 'blob:photo-' + allocated.length; allocated.push({ url, blob }); return url; },
+      revokeObjectURL(url) { revoked.push(url); } } };
   context.globalThis = context;
   if (withStorage) context.localStorage = {
     getItem: key => (storage.has(key) ? storage.get(key) : null),
@@ -50,7 +53,7 @@ function setup({ storage = new Map(), withStorage = true, responses } = {}) {
     assert.ok(entry, `a ${ms}ms timer is scheduled`);
     timers.delete(entry[0]); entry[1].fn();
   };
-  return { reader, scope, calls, timers, snapshots, errors, storage, disposers, fire, context,
+  return { reader, scope, calls, timers, snapshots, errors, storage, disposers, fire, context, allocated, revoked,
     dispose: () => disposers.forEach(fn => fn()) };
 }
 
@@ -323,6 +326,53 @@ async function testCapAtOneThousand() {
   assert.equal(t.snapshots[0].observations[0].id, 'o1199', 'the newest 1000 are kept');
 }
 
+async function testOnDemandPhotos() {
+  const jpeg = table(['jpeg', 'mime_type', 'byte_size'], [['ffd86162ffd9', 'image/jpeg', 6]]);
+  const t = setup({ responses: call => /FROM tray_snapshot/.test(call.init.body || '') ? { body: jpeg }
+    : happy(serviceTable([[1, 'S', 1, 0, true]]), captureTable([obs('a', 1)]))(call) });
+  await settle();
+  assert.equal(queries(t.calls).some(q => q.includes('tray_snapshot')), false, 'polls never fetch JPEGs');
+  const [first, duplicate] = await Promise.all([t.reader.getSnapshot('a'), t.reader.getSnapshot('a')]);
+  assert.equal(first, duplicate);
+  assert.equal(queries(t.calls).filter(q => q.includes('tray_snapshot')).length, 1, 'concurrent requests deduplicate');
+  assert.equal(await t.reader.getSnapshot('a'), first, 'immutable image is cached');
+  assert.equal(t.allocated[0].blob.type, 'image/jpeg');
+  assert.deepEqual([...new Uint8Array(await t.allocated[0].blob.arrayBuffer())], [255, 216, 97, 98, 255, 217]);
+  assert.equal(await t.reader.getSnapshot("a' OR 1=1"), null, 'unsafe ID never reaches SQL');
+  for (let i = 0; i < 20; i++) await t.reader.getSnapshot('image-' + i);
+  assert.equal(t.allocated.length - t.revoked.length, 16, 'object URL cache is bounded');
+  t.reader.clearPhotos();
+  assert.equal(t.allocated.length, t.revoked.length, 'service switch releases object URLs');
+  await t.reader.getSnapshot('a');
+  t.dispose();
+  assert.equal(t.allocated.length, t.revoked.length, 'navigation releases all object URLs');
+  const before = t.calls.length;
+  assert.equal(await t.reader.getSnapshot('a'), null);
+  assert.equal(t.calls.length, before);
+}
+
+async function testMissingInvalidAndCancelledPhotos() {
+  for (const row of [[], [['xx', 'image/jpeg', 1]], [['ffd86162ffd9', 'image/png', 6]], [['ffd86162ffd9', 'image/jpeg', 1048577]]]) {
+    const t = setup({ responses: call => /FROM tray_snapshot/.test(call.init.body || '')
+      ? { body: table(['jpeg', 'mime_type', 'byte_size'], row) } : happy(serviceTable([]), captureTable([]))(call) });
+    await settle();
+    assert.equal(await t.reader.getSnapshot('a'), null);
+    assert.equal(await t.reader.getSnapshot('a'), null);
+    assert.equal(queries(t.calls).filter(q => q.includes('tray_snapshot')).length, 1, 'missing/bad photos have a retry cooldown');
+    assert.equal(t.allocated.length, 0);
+    t.dispose();
+  }
+  const t = setup({ responses: call => /FROM tray_snapshot/.test(call.init.body || '') ? 'hang'
+    : happy(serviceTable([]), captureTable([]))(call) });
+  await settle();
+  const pending = t.reader.getSnapshot('a');
+  await settle();
+  t.dispose();
+  assert.equal(await pending, null);
+  assert.equal(t.calls.at(-1).aborted, true, 'navigation aborts a photo read');
+  assert.equal(t.allocated.length, 0);
+}
+
 (async () => {
   await testHappyPath();
   await testStoredTokenAndStorageFailures();
@@ -334,5 +384,7 @@ async function testCapAtOneThousand() {
   await testDeadlineAndDisposal();
   await testErrorBodiesAndBodyDeadline();
   await testCapAtOneThousand();
+  await testOnDemandPhotos();
+  await testMissingInvalidAndCancelledPhotos();
   console.log('PASS: cloud reader identity, SQL contract, validation, auth retry, polling, deadline, cancellation');
 })().catch(error => { console.error(error); process.exitCode = 1; });

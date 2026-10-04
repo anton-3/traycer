@@ -275,8 +275,8 @@ vlm:
 
 spacetimedb:
   # Mirror every tray observation change into the SpacetimeDB module (vision/spacetimedb) as a snapshot
-  # upsert; see traycer_vision/spacetime.py. Journal-first, write-behind: the camera pipeline never waits.
-  enabled: true                 # TRAYCER_SPACETIMEDB_ENABLED=0 turns the mirror off; the journal still runs
+  # upsert; disk commits precede asynchronous network writes. No network wait in the camera callback.
+  enabled: true                 # TRAYCER_SPACETIMEDB_ENABLED=0 disables mirror hooks/uploads
   url: https://maincloud.spacetimedb.com # live camera records on Maincloud; the local database is retained
   database: traycer-camera
   reducer: upsert_observation   # canonical reducer name; `spacetime describe traycer` lists it
@@ -285,3 +285,5 @@ spacetimedb:
   startup_budget_seconds: 5     # hydration gives up on SpacetimeDB after this and uses the journal
   token_file: .runtime/spacetimedb_cloud_token # separate from the local server's identity
   journal: .runtime/observations.jsonl
+  snapshots_enabled: true       # grant cached identity with scripts/stdb_snapshot_writer.py after publishing
+  snapshot_outbox: .runtime/snapshot_outbox/maincloud-traycer-camera

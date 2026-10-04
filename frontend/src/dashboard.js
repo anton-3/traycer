@@ -204,7 +204,9 @@
         const image = node.querySelector?.('img');
         node.innerHTML = entry.html;
         const replacement = node.querySelector?.('img');
-        if (image && replacement && image.getAttribute('src') === replacement.getAttribute('src')) {
+        if (image && replacement && ((image.dataset.snapshotId
+          && image.dataset.snapshotId === replacement.dataset.snapshotId)
+          || image.getAttribute('src') === replacement.getAttribute('src'))) {
           image.alt = replacement.alt; replacement.replaceWith(image);
         }
         node.dataset.content = entry.html;
@@ -403,12 +405,45 @@
     $('latestMeta').textContent = observations.length ? `${observations.length} this service` : '';
     const rows = list.map(o => {
       const foods = (o.foods || []).map(f => `${escape(f.display || f.cls)} ${Number.isFinite(foodGrams(f)) ? '~' + Math.round(foodGrams(f)) + ' g' : ''}`).join(' · ');
-      const img = state.fixture ? `<div class="ph" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="18" height="11" rx="4"/><circle cx="10" cy="12.5" r="2.5"/></svg></div>` : `<img loading="lazy" src="/observations/${encodeURIComponent(o.id)}/snapshot.jpg" alt="Tray ${escape(o.label)}">`;
+      const img = state.fixture ? `<div class="ph" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="7" width="18" height="11" rx="4"/><circle cx="10" cy="12.5" r="2.5"/></svg></div>` : `<img loading="lazy" data-snapshot-id="${escape(o.id)}" alt="Tray ${escape(o.label)}">`;
       const status = o.status === 'accepted' ? 'Accepted' : o.status === 'pending' ? 'Pending review' : 'Rejected';
       return { key: o.id, fresh: o._new,
         html: `${img}<div><div class="id">${escape(o.label)}</div><div class="foods ui-label">${foods || 'No food identified'}</div></div><div class="right"><span class="pill ${escape(o.status)}">${status}</span><time class="ui-label">${escape(hhmm(Date.parse(o.ts)))}</time></div>` };
     });
     reconcileRows($('trayList'), '.tray', rows);
+    mountSnapshotImages();
+  }
+
+  const visiblePhotos = new WeakSet();
+  const loadingPhotos = new WeakSet();
+  async function loadSnapshot(image) {
+    if (disposed || !cloudReader || loadingPhotos.has(image) || image.getAttribute('src')) return;
+    loadingPhotos.add(image);
+    const url = await cloudReader.getSnapshot(image.dataset.snapshotId);
+    loadingPhotos.delete(image);
+    if (!disposed && image.isConnected && url) image.src = url;
+  }
+  const photoObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) { visiblePhotos.add(entry.target); loadSnapshot(entry.target); }
+      else visiblePhotos.delete(entry.target);
+    });
+  }, { rootMargin: '100px' }) : null;
+  const watchedPhotos = new Set();
+  function mountSnapshotImages() {
+    if (!cloudReader) return;
+    watchedPhotos.forEach(image => {
+      if (!image.isConnected) { photoObserver?.unobserve(image); watchedPhotos.delete(image); }
+    });
+    $('trayList').querySelectorAll?.('img[data-snapshot-id]').forEach(image => {
+      if (!watchedPhotos.has(image)) {
+        watchedPhotos.add(image);
+        if (photoObserver) photoObserver.observe(image);
+        else visiblePhotos.add(image);
+      }
+      // Retry absent photos on later metadata polls, subject to the reader cooldown.
+      if (visiblePhotos.has(image)) loadSnapshot(image);
+    });
   }
 
   function renderImpact(s) {
@@ -558,6 +593,7 @@
     if (disposed) return;
     const serviceChanged = String(state.service?.id ?? '') !== String(service?.id ?? '');
     if (serviceChanged) {
+      cloudReader?.clearPhotos();
       state.observations.clear();
       insightsVersion++;
       clearTimeout(insightsTimer);
@@ -583,6 +619,9 @@
     render();
   }
   let cloudReader = null;
+  const disposePhotos = () => { photoObserver?.disconnect(); watchedPhotos.clear(); cloudReader?.dispose(); };
+  if (scope) scope.onDispose(disposePhotos);
+  else if (window.addEventListener) listen(window, 'pagehide', disposePhotos);
   if (location.protocol === 'file:') {
     state.fixture = true;
     fixtures().forEach(o => state.observations.set(o.id, o));

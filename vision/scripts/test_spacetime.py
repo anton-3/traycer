@@ -301,7 +301,7 @@ def test_observer_clear():
 def test_drain_journals_before_http_and_acks(env: Env):
     m = env.mirror
     m.on_change(mk("a"), 1)
-    assert env.lines() == []
+    assert [r['kind'] for r in env.lines()] == ['obs']  # committed before returning from callback
     m._drain(block_s=0)
     assert [r["kind"] for r in env.lines()] == ["obs"] and env.server.reducer_calls() == []
     assert env.lines("obs")[0]["rev"] == 1 and env.lines("obs")[0]["obs"]["id"] == "a"
@@ -550,7 +550,7 @@ def test_no_resync_without_failure(env: Env):
 def test_status_keys(env: Env):
     s = env.mirror.status()
     assert set(s) == {"enabled", "url", "database", "service_id", "service_name", "connected", "last_ok_ms",
-                      "pending", "sent", "failed", "hydrated", "last_error"}
+                      "pending", "sent", "failed", "hydrated", "last_error", "snapshots"}
     env.mirror.on_change(mk("a"), 1)
     assert env.mirror.status()["pending"] == 1          # queued counts
     env.mirror._drain(block_s=0)
