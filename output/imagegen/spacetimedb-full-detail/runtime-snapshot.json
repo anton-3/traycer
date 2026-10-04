@@ -1,0 +1,54 @@
+{
+  "observed_at_utc": "2026-10-04T08:17:56.123546+00:00",
+  "checkout": "657e107",
+  "method": "Read-only Maincloud describe and SQL; local camera GET /health; current source inspection",
+  "camera_health": {
+    "ok": true,
+    "source": "push",
+    "mode": "live",
+    "connected": false,
+    "fps": 0.0,
+    "fps_in": 0.0,
+    "detector": "yolo-world",
+    "frames": 25,
+    "camera_id": "phone-1",
+    "observations": 24,
+    "pending": 3,
+    "vlm": true,
+    "spacetimedb": {
+      "enabled": true,
+      "url": "https://maincloud.spacetimedb.com",
+      "database": "traycer-camera",
+      "service_id": 1791082687986,
+      "service_name": "Lunch",
+      "connected": true,
+      "last_ok_ms": 1791100895726,
+      "pending": 0,
+      "sent": 0,
+      "failed": 0,
+      "hydrated": 24,
+      "last_error": null,
+      "snapshots": {
+        "pending": 0,
+        "uploaded": 24,
+        "quarantined": 0,
+        "staging_failed": 0,
+        "last_error": null
+      }
+    }
+  },
+  "simulation_maincloud_runs": [
+    {
+      "run_id": "cafeteria",
+      "status": "paused",
+      "active": 20,
+      "target": 20
+    }
+  ],
+  "camera_maincloud_counts": {
+    "service": 1,
+    "tray_observation": 224,
+    "tray_snapshot": 24,
+    "open_service_observations": 224
+  }
+}

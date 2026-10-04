@@ -16,6 +16,31 @@ warm-paper visual system with small leaf marks wherever the sustainability threa
 
 Camera ingest, detection, and the vision API live separately in `../vision/`.
 
+## Public website
+
+The landing page is hosted on Vercel's Hobby plan in Alan Tai's account as
+`trayitforward`, with `trayitforward.tech` and `www.trayitforward.tech` attached.
+It needs no running laptop or vision service. The public export preserves the
+landing's assets and interactions; app links open a short live-demo notice.
+
+To rebuild and publish changes from the repository root:
+
+```sh
+python3 frontend/scripts/build_public.py
+cd frontend/public-dist
+npx vercel deploy --prod --scope alan-tais-projects-7881093d
+```
+
+The generated `public-dist/` is ignored by Git. Its `.vercel/` project link is
+preserved across rebuilds. On a fresh checkout, sign in with `npx vercel login`
+and run `npx vercel link --project trayitforward --scope alan-tais-projects-7881093d`
+in that directory before deploying. Deployments are manual; the private team
+repository is not connected for automatic deployments.
+
+Only the landing page, its static assets, and the demo notice are exported.
+Camera endpoints, capture records, the live dashboard, and environment files
+are not included.
+
 ## Develop
 
 From the repository root:
