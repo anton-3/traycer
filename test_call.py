@@ -126,6 +126,41 @@ class IceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('host', {candidate.type for candidate in gatherer.getLocalCandidates()})
 
 
+class CallerAudioTests(unittest.TestCase):
+    def packet(self, timestamp, data):
+        from aiortc.jitterbuffer import JitterFrame
+        return JitterFrame(data=data, timestamp=timestamp)
+
+    def voice(self):
+        import fractions
+        from aiortc.codecs.opus import OpusEncoder
+        from av import AudioFrame
+        frame = AudioFrame(format='s16', layout='stereo', samples=960)
+        frame.sample_rate = 48000
+        frame.pts = 0
+        frame.time_base = fractions.Fraction(1, 48000)
+        for plane in frame.planes:
+            plane.update(bytes(plane.buffer_size))
+        return OpusEncoder().encode(frame)[0][0]
+
+    def test_an_empty_audio_packet_does_not_deafen_the_character_for_the_rest_of_the_call(self):
+        from aiortc.codecs.opus import OpusDecoder
+        voice = self.voice()
+        decoder = OpusDecoder()
+        self.assertEqual(len(decoder.decode(self.packet(0, voice))), 1)
+        self.assertEqual(decoder.decode(self.packet(960, b'')), [])
+        self.assertEqual(len(decoder.decode(self.packet(1920, voice))), 1)
+
+    def test_a_packet_the_decoder_rejects_is_dropped_and_the_next_one_is_heard(self):
+        from aiortc.codecs.opus import OpusDecoder
+        voice = self.voice()
+        decoder = OpusDecoder()
+        decoder.codec.decode(None)  # the state an empty packet used to leave: every later packet raised EOFError
+        with self.assertLogs('traycer.call', level='WARNING'):
+            self.assertEqual(decoder.decode(self.packet(0, voice)), [])
+        self.assertEqual(len(decoder.decode(self.packet(960, voice))), 1)
+
+
 class BuildTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_pipeline_builds_offline(self):
         async with aiohttp.ClientSession() as session:
