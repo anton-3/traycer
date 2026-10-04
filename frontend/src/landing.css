@@ -226,7 +226,7 @@ html.landing-page { background: var(--lavender); }
   .landing .outro-person { height: 75%; justify-content: center; gap: 2%; }
   .landing .outro-person i { width: 82%; }
   .landing .outro-person > span { width: 87%; height: 45%; }
-  .landing .outro-circle { font-size: 24px; }
+  .landing .outro-circle { font-size: clamp(18px,4.5vw,24px); }
   .landing .landing-footer { border-radius: 28px; margin: 24px; padding: 24px; flex-wrap: wrap; gap: 24px 16px; }
   .landing .footer-brand { font-size: 34px; }
   .landing .landing-footer nav { order: 3; width: 100%; flex-wrap: wrap; gap: 16px; margin-left: 0; font-size: 12px; }

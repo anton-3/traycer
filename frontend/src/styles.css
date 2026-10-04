@@ -322,6 +322,8 @@ details.assumptions .body { margin-top: 12px; color: var(--sage); font-size: 13p
 .workspace-page h1 { font-size: clamp(48px,5.9vw,82px); letter-spacing: -.05em; }
 .workspace-companion { display: flex; align-items: center; gap: 4px; padding-right: 10px; }
 .workspace-companion img { display: block; width: 108px; height: 124px; object-fit: contain; }
+/* Normalize the wide illustration's visible height against the square mascots. */
+.workspace-companion .rice-companion { transform: scale(1.65); transform-origin: right center; }
 .classification .panel-heading h2 { font-size: clamp(26px,2.2vw,32px); }
 .feed-waiting { text-align: center; display: flex; flex-direction: column; align-items: center; }
 .feed-tray { display: grid; place-items: center; width: 96px; height: 96px; border: 1px solid #ffffff21; background: #ffffff08; border-radius: 28px; margin-bottom: 28px; transform: rotate(-5deg); box-shadow: 0 0 0 18px #ffffff03,0 0 0 19px #ffffff04; }
