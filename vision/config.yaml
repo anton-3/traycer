@@ -28,6 +28,8 @@ detector:
   classes:
     - black tray                 # far stronger than "tray" on dark cafeteria trays (0.3-0.9 vs <0.1)
     - tray                       # fallback for light-colored trays
+    - cardboard box              # pizza boxes and takeout boxes count as trays (a pizza box scored 0.59 here, "tray" 0.09)
+    - takeout container          # clamshells; hackathon food mostly arrives in these
     - plate
     - bowl
     - cup
@@ -55,7 +57,7 @@ detector:
     - apple
     - banana
     - orange
-    - broccoli
+    - lime                       # wedges left on plates; strict, green cups and limes look alike
     - carrots
     - soda can                   # drinks: exempt from containment (see always_keep)
     - water bottle
@@ -63,6 +65,8 @@ detector:
   # containment (a prompt displayed as tray/plate/bowl counts as a container) and dedup.
   display_names:
     black tray: tray
+    cardboard box: tray
+    takeout container: tray
     potato chips: chips
   # Non-container classes allowed outside a tray/plate/bowl (fork and cup are built in).
   always_keep:
@@ -75,6 +79,8 @@ detector:
   conf_per_class:
     black tray: 0.25
     tray: 0.25
+    cardboard box: 0.30          # boxes are everywhere at a hackathon; a bit stricter than trays
+    takeout container: 0.30
     plate: 0.35
     bowl: 0.20
     cup: 0.15
@@ -102,7 +108,7 @@ detector:
     apple: 0.30                  # lookalike-prone (red cups); stricter
     banana: 0.20
     orange: 0.30
-    broccoli: 0.18
+    lime: 0.30                   # lookalike-prone (green cups, lemons); stricter
     carrots: 0.18
     soda can: 0.20
     water bottle: 0.20
@@ -139,7 +145,8 @@ server:
 
 observations:
   # A tray track becomes an observation after it has been seen continuously
-  # for this long (seconds) and its box has stopped moving.
+  # for this long (seconds) and its box has stopped moving. Plates and bowls off a tray
+  # use plate_stable_seconds (see emit_plates below).
   stable_seconds: 2.0
   # Max box-center movement (fraction of frame) between frames to count as "still"
   max_motion: 0.01
@@ -151,8 +158,21 @@ observations:
   # A new tray track id appearing where a recently-lost tray was (IoU >= this) is treated
   # as a tracker id switch and inherits that tray's state (no duplicate observation)
   relink_iou: 0.5
-  # Ignore tray boxes smaller than this fraction of the frame (partial trays at the edge)
-  min_tray_area: 0.02
+  # Ignore tray boxes smaller than this fraction of the frame (partial trays at the edge). 0.02 let the
+  # corner of a pizza box at the frame edge (2.3% of the frame) count as a second, empty tray.
+  min_tray_area: 0.05
+  # Plates and bowls that are NOT on a tray become observations too (one per dish), so a single plate
+  # of food counts without a tray. A dish whose center sits inside any tray box (even a sliver too
+  # small to anchor) or inside a clearly larger dish is "covered": the outer container is the
+  # observation and the covered dish never emits. Covered is sticky for the life of the track, so a
+  # tray detection that flickers cannot let its plates slip through. If a plate was counted on its own
+  # and a tray then emits with that plate inside it, the plate's pending observation is rejected
+  # (superseded) so the dish is counted once. Set false to anchor on trays only (manual capture still works).
+  emit_plates: true
+  # Dishes wait a little longer than trays before emitting, so a slow tray detection can still claim them
+  plate_stable_seconds: 3.0
+  # Ignore plate/bowl boxes smaller than this fraction of the frame (a dish far from the camera)
+  min_plate_area: 0.02
   # Keep this many observations in memory (newest first). The counted cohort is the whole open service,
   # so this must exceed the trays one service produces (readers ask for /observations?limit=1000).
   keep: 1000
@@ -193,9 +213,40 @@ quantity:
     apple: 180
     banana: 120
     orange: 150
-    broccoli: 80
+    lime: 20                     # a wedge or two as garnish, not a whole fruit
     carrots: 70
     default: 120
+  # What ONE serving is, in units, per display name. The VLM judges leftover_fraction against this unit
+  # (an untouched slice of pizza = 1.0, half a slice = 0.5), so it cannot decide on its own that a
+  # serving of pizza is three slices. Keys match full_portion_grams; foods without an entry fall back
+  # to "one plated portion" at the default weight.
+  serving_units:
+    fries: one side of fries
+    rice: one scoop of rice
+    pasta: one plate of pasta
+    chicken: one piece of chicken (a breast, a thigh, or two tenders)
+    pizza: one slice of pizza
+    salad: one side salad
+    bread: one roll or two slices of bread
+    sandwich: one sandwich
+    cookie: one cookie
+    burger: one burger
+    hot dog: one hot dog
+    taco: one taco
+    burrito: one burrito
+    wrap: one wrap
+    noodles: one bowl of noodles
+    donut: one donut
+    bagel: one bagel
+    muffin: one muffin
+    brownie: one brownie
+    chips: one small bag of chips
+    apple: one apple
+    banana: one banana
+    orange: one orange
+    lime: one or two lime wedges
+    carrots: one handful of carrot sticks
+    default: one plated portion
 
 vlm:
   # Optional: one vision-model call per tray observation on the cropped snapshot.

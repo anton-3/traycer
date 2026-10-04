@@ -50,6 +50,9 @@ CONTAINER_CLASSES: frozenset[str] = frozenset({"tray", "plate", "bowl"})
 LeftoverLevel = Literal["none", "some", "most", "full"]
 ObservationStatus = Literal["pending", "accepted", "rejected"]
 Trigger = Literal["auto", "manual"]
+# What the observation is anchored on: a tray, a plate or bowl that is not on a tray, or the whole frame
+# (manual capture with no container in view).
+Anchor = Literal["tray", "plate", "bowl", "frame"]
 
 
 class FoodItem(BaseModel):
@@ -86,16 +89,17 @@ class VlmEstimate(BaseModel):
 
 
 class TrayObservation(BaseModel):
-    """Emitted once per tray track once it is stable (or on manual capture)."""
+    """Emitted once per anchor track (a tray, or a plate/bowl off any tray) once it is stable, or on manual capture."""
     id: str
-    tray_track_id: int | None
+    tray_track_id: int | None = Field(None, description="Tracker id of the anchor container (tray, plate or bowl)")
     ts: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="milliseconds"))
     camera_id: str = "phone-1"
     source: SourceKind = "live"
     frame_id: int
-    bbox: list[float] = Field(..., min_length=4, max_length=4, description="Tray box, normalized; whole frame if no tray")
+    bbox: list[float] = Field(..., min_length=4, max_length=4, description="Anchor box, normalized; whole frame if none")
     foods: list[FoodItem] = Field(default_factory=list)
     snapshot_path: str | None = Field(None, description="Local path of the JPEG crop; served at /observations/{id}/snapshot.jpg")
     trigger: Trigger = "auto"
+    anchor: Anchor = Field("tray", description="tray | plate | bowl (a dish off any tray) | frame (manual, no container)")
     status: ObservationStatus = "pending"
     vlm: VlmEstimate | None = Field(None, description="Filled asynchronously when the VLM is enabled")
