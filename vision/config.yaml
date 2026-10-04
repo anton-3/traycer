@@ -28,40 +28,17 @@ detector:
   classes:
     - black tray                 # far stronger than "tray" on dark cafeteria trays (0.3-0.9 vs <0.1)
     - tray                       # fallback for light-colored trays
-    - cardboard box              # pizza boxes and takeout boxes count as trays (a pizza box scored 0.59 here, "tray" 0.09)
-    - takeout container          # clamshells; hackathon food mostly arrives in these
+    - cardboard box              # pizza boxes and takeout boxes count as trays
+    - takeout container
     - plate
     - bowl
     - cup
     - fork
-    - fries
-    - rice
-    - pasta
-    - chicken
-    - pizza
-    - salad                      # beat "greens"/"leafy greens"/"lettuce salad" on the mockup
-    - bread
-    - sandwich                   # hackathon staples
-    - cookie
-    - burger
     - hot dog
-    - taco
-    - burrito
-    - wrap
-    - noodles
-    - donut
-    - bagel
-    - muffin
-    - brownie
+    - pizza
     - potato chips               # "chips" alone collides with fries
-    - apple
-    - banana
-    - orange
-    - lime                       # wedges left on plates; strict, green cups and limes look alike
-    - carrots
-    - soda can                   # drinks: exempt from containment (see always_keep)
-    - soda bottle                # plastic soft-drink bottles compete with water bottles
-    - water bottle
+    - salad
+    - rice
   # Short label shown on the box chip (prompt -> label). Also used for color lookup,
   # containment (a prompt displayed as tray/plate/bowl counts as a container) and dedup.
   display_names:
@@ -69,11 +46,8 @@ detector:
     cardboard box: tray
     takeout container: tray
     potato chips: chips
-  # Non-container classes allowed outside a tray/plate/bowl (fork and cup are built in).
-  always_keep:
-    - soda can
-    - soda bottle
-    - water bottle
+  # Optional non-container prompts allowed outside a tray/plate/bowl; fork and cup are built in.
+  always_keep: []
   # Global floor; per-class overrides below. YOLO-World open-vocab scores run low,
   # especially for food, so food floors are ~0.15-0.2 and containment does the cleanup.
   conf: 0.15
@@ -81,40 +55,17 @@ detector:
   conf_per_class:
     black tray: 0.25
     tray: 0.25
-    cardboard box: 0.30          # boxes are everywhere at a hackathon; a bit stricter than trays
+    cardboard box: 0.30
     takeout container: 0.30
     plate: 0.35
     bowl: 0.20
     cup: 0.15
     fork: 0.25
-    fries: 0.15
-    rice: 0.15
-    pasta: 0.15
-    chicken: 0.15
-    pizza: 0.20
-    salad: 0.12
-    bread: 0.20
-    sandwich: 0.20
-    cookie: 0.20
-    burger: 0.20
     hot dog: 0.20
-    taco: 0.30                   # lookalike-prone (salad/bowl); stricter
-    burrito: 0.35                # lookalike-prone (salad bowls); stricter
-    wrap: 0.30                   # collides with burrito/sandwich; slightly stricter
-    noodles: 0.18
-    donut: 0.20
-    bagel: 0.20
-    muffin: 0.28
-    brownie: 0.28                # collides with cookie; slightly stricter
+    pizza: 0.20
     potato chips: 0.20
-    apple: 0.30                  # lookalike-prone (red cups); stricter
-    banana: 0.20
-    orange: 0.30
-    lime: 0.30                   # lookalike-prone (green cups, lemons); stricter
-    carrots: 0.18
-    soda can: 0.20
-    soda bottle: 0.20
-    water bottle: 0.20
+    salad: 0.12
+    rice: 0.15
   # Drop food boxes whose center is not inside a tray/plate/bowl box
   containment: true
   # Hide a track until it has been seen this many consecutive frames

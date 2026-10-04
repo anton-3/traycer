@@ -1,0 +1,33 @@
+All captions are within the 140-character limit. Suggested upload order: 01, 07, 02, 03, 04, 05, 06, 08.
+
+1. Traycer
+File: 01-landing.png
+Turn leftovers into insights. Traycer helps kitchens track food waste and spot opportunities to waste less.
+
+2. Live camera
+File: 07-live-camera.png
+A live phone camera identifies hot dog, pizza, and salad with detection boxes and confidence scores.
+
+3. Capture review
+File: 02-capture-review.png
+Review AI-identified leftovers and estimated weights, then accept or reject each capture.
+
+4. Dashboard
+File: 03-dashboard-insights.png
+Track demo waste totals, estimated cost and emissions, and Gemini's suggestions for reducing leftovers.
+
+5. Environmental impact
+File: 04-environmental-impact.png
+Explore estimated carbon and water impacts of food waste, translated into everyday comparisons.
+
+6. Waste breakdown
+File: 05-waste-breakdown.png
+See which dishes leave the most leftovers and how waste changes over time to guide kitchen decisions.
+
+7. Dining simulation
+File: 06-agent-simulation.png
+Simulated diners choose meals and return leftovers, revealing per-dish waste trends before a real service.
+
+8. AI video calls
+File: 08-ai-video-calls.png
+Talk food waste and cooking over live video with Traycer's AI consultant and Gordon chef character, powered by Relay.
