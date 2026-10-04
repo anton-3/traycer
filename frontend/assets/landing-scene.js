@@ -82,7 +82,7 @@ function makePerson(color, scale = 1, withTray = false, pose = 'standing') {
   // object tell the character's story without adding a different mascot style.
   if (pose === 'curious') { body.rotation.z = -.14; head.position.x = -.09; }
   if (pose === 'proud') { body.rotation.z = .09; head.position.x = .045; }
-  if (pose === 'gardener') { body.rotation.x = .1; head.position.z = .06; }
+  if (pose === 'greens') { body.rotation.x = .1; head.position.z = .06; }
   const carried = new THREE.Group();
   body.add(carried);
   if (withTray) {
@@ -90,13 +90,15 @@ function makePerson(color, scale = 1, withTray = false, pose = 'standing') {
     box(carried, [.85, .025, .5], [0, .843, .51], PALETTE.trayInside, .06);
     const food = new THREE.Group();
     carried.add(food);
-    rice(food, [-.25, .87, .51], 28, .125);
-    for (let i = 0; i < 3; i++) sphere(food, [.075, .055, .065], [.12 + i * .06, .886, .48 + (i % 2) * .09], PALETTE.bean);
-    broccoli(food, [.015, .86, .48], .25);
+    if (pose === 'greens') {
+      broccoli(food, [-.19, .86, .51], .37);
+      broccoli(food, [.17, .86, .52], .32);
+    } else {
+      rice(food, [-.25, .87, .51], 28, .125);
+      for (let i = 0; i < 3; i++) sphere(food, [.075, .055, .065], [.12 + i * .06, .886, .48 + (i % 2) * .09], PALETTE.bean);
+      broccoli(food, [.015, .86, .48], .25);
+    }
     person.userData.food = food;
-  } else if (pose === 'gardener') {
-    box(carried, [.47,.36,.43],[0,.81,.43],'#f0e6d7',.06);
-    broccoli(carried,[0,1,.43],.7);
   } else if (pose === 'proud') {
     // A little empty tray, tipped towards us: the meal was enjoyed.
     box(carried,[.85,.06,.56],[0,.78,.45],PALETTE.tray,.07);
@@ -137,20 +139,55 @@ function broccoli(parent, center, size = 1) {
   const group = new THREE.Group();
   group.position.set(...center);
   group.scale.setScalar(size);
-  const stalk = cylinder(group, .105, .4, [0, .2, 0], '#a6c789');
-  stalk.rotation.z = -.15;
-  [[0,.53,0,.3],[-.23,.4,.02,.27],[.2,.41,.06,.26],[.04,.43,-.21,.24],[.04,.41,.23,.22]].forEach(([x,y,z,r], i) => {
-    const flower = sphere(group, [r, r * .87, r], [x,y,z], i % 2 ? PALETTE.green : PALETTE.leaf);
-    // Small round florets read as broccoli rather than a generic tree.
-    for (let k = 0; k < 4; k++) {
-      const angle = k * TAU / 4;
-      sphere(group, r * .38, [x + Math.cos(angle) * r * .62, y + r * .56, z + Math.sin(angle) * r * .57], i % 2 ? PALETTE.green : PALETTE.leaf);
-    }
-    flower.rotation.y = i;
+  // A cut food floret: short pale stalk, visible forks, and a tight crown.
+  // The fine buds share one draw call instead of reading as a few green balls.
+  mesh(geometry('broccoli-cut-stalk', () => new THREE.CylinderGeometry(.125, .10, .27, 14)), '#aacb8d', group, [0, .135, 0]);
+  const lobes = [
+    [-.21,.43,.01,.225,.145,.215], [.2,.44,.015,.225,.15,.22],
+    [-.075,.535,-.135,.24,.15,.22], [.13,.525,-.12,.205,.14,.21],
+    [.01,.43,.205,.225,.14,.19],
+  ];
+  const up = new THREE.Vector3(0, 1, 0);
+  lobes.forEach(([x,y,z,rx,ry,rz]) => {
+    const start = new THREE.Vector3(0, .19, 0);
+    const end = new THREE.Vector3(x, y-.04, z);
+    const direction = end.clone().sub(start);
+    const branch = mesh(geometry('broccoli-fork', () => new THREE.CylinderGeometry(.72, 1, 1, 10)), '#95b978', group, start.clone().add(end).multiplyScalar(.5).toArray());
+    branch.scale.set(.055, direction.length(), .055);
+    branch.quaternion.setFromUnitVectors(up, direction.normalize());
+    const crown = mesh(geometry('broccoli-crown', () => new THREE.IcosahedronGeometry(1, 2)), '#46864e', group, [x,y,z]);
+    crown.scale.set(rx,ry,rz);
   });
+  const perLobe = 42;
+  const buds = new THREE.InstancedMesh(
+    geometry('broccoli-bud', () => new THREE.IcosahedronGeometry(1, 1)),
+    material('#ffffff', .83), lobes.length * perLobe,
+  );
+  const transform = new THREE.Object3D(), random = rng(63);
+  const dark = new THREE.Color('#387a45'), light = new THREE.Color('#74ad63');
+  const color = new THREE.Color();
+  lobes.forEach(([x,y,z,rx,ry,rz], lobe) => {
+    for (let j=0;j<perLobe;j++) {
+      const height = 1 - j / (perLobe-1) * 1.18;
+      const radial = Math.sqrt(1-height*height);
+      const angle = j * 2.399963 + lobe * 1.13;
+      transform.position.set(x+Math.cos(angle)*radial*rx, y+height*ry, z+Math.sin(angle)*radial*rz);
+      const radius = .026 + random()*.012;
+      transform.scale.set(radius, radius*(.83+random()*.27), radius);
+      transform.rotation.set(random()*2,angle,random()*2);
+      transform.updateMatrix();
+      const index = lobe * perLobe + j;
+      buds.setMatrixAt(index, transform.matrix);
+      color.copy(dark).lerp(light, .2+random()*.65);
+      buds.setColorAt(index, color);
+    }
+  });
+  buds.castShadow = buds.receiveShadow = true;
+  group.add(buds);
   parent.add(group);
   return group;
 }
+
 function beans(parent, center, size = 1) {
   const random = rng(22);
   const group = new THREE.Group();
@@ -194,7 +231,7 @@ function makeHero() {
     { color: PALETTE.lavender, size: 3.6, x: 1.5, z: -.5, turn: .12, tray: true, pose: 'standing' },
     { color: PALETTE.yellow, size: 1.6, x: -3.65, z: .35, turn: .6, tray: true, pose: 'curious' },
     { color: PALETTE.coral, size: 1.35, x: 4.5, z: -.7, turn: -.25, tray: false, pose: 'proud' },
-    { color: PALETTE.green, size: 1.12, x: -1.55, z: .9, turn: .15, tray: false, pose: 'gardener' },
+    { color: PALETTE.green, size: 1.12, x: -1.55, z: .9, turn: .15, tray: true, pose: 'greens' },
   ];
   const people = specs.map((spec, i) => {
     const person = makePerson(spec.color, spec.size, spec.tray, spec.pose);
@@ -478,7 +515,8 @@ class Stage {
       let wantedSpan;
       if(this.kind==='hero') {
         wantedSpan = Math.max(10.6, (this.canvas.clientWidth < 700 ? 7.8 : 9.8) / this.aspect);
-        this.wantedTarget.set(this.aspect < .8 ? 0 : .35, this.aspect < .8 ? 4.05 : 4.7, 0);
+        // Frame the cast higher so the opening viewport has less empty space.
+        this.wantedTarget.set(this.aspect < .8 ? 0 : .35, this.aspect < .8 ? 3.5 : 3.45, 0);
         this.wantedOffset.set(4,6,17);
       } else {
         const scaled = this.storyProgress === null ? this.storyIndex : this.storyProgress * 4;
@@ -507,6 +545,8 @@ class Stage {
       this.camera.lookAt(this.viewTarget);
       this.hasFrame=true;
       this.renderer.render(this.scene,this.camera);
+      // Capture consumers must copy WebGL pixels before the drawing buffer clears.
+      if(this.kind==='hero')this.canvas.dispatchEvent(new CustomEvent('traycer:hero-frame'));
       if(!this.ready){
         this.ready=true;
         this.canvas.dataset.ready='true';

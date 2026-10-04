@@ -101,7 +101,7 @@ class WebsiteRoutes(unittest.TestCase):
         self.assertIn("getUserMedia", response.text)
 
     def test_landing_images_and_3d_module_are_self_hosted(self):
-        for asset in ("landing-scene.js", "cafeteria-routes.js", "vendor/three.module.min.js", "vendor/three.core.min.js",
+        for asset in ("landing-scene.js", "hero-bubble.js", "hero-bubble-capture.js", "cafeteria-routes.js", "vendor/canvas-ui-bubble.js", "vendor/three.module.min.js", "vendor/three.core.min.js",
                       "mascots/traycer-mascot.png", "cafeteria-preview.png"):
             with self.subTest(asset=asset):
                 response = self.proxy.get(f"/assets/{asset}")

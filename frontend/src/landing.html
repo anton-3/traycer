@@ -40,11 +40,22 @@
 
     <section class="split product-split layout-grid" data-reference="FirstRobots" aria-labelledby="observeTitle">
       <h2 class="tag-heading split-heading" id="observeTitle"><span class="tag-row"><span class="static-tag ink">Every tray</span></span><span class="tag-row"><i class="tag-dot yellow" aria-hidden="true"></i><span class="static-tag coral">tells a story.</span></span></h2>
-      <div class="split-copy"><p>See what’s left on every tray.</p><a class="quiet-link" href="/live">Live camera ↗</a></div>
+      <div class="split-copy">
+        <div class="waste-context">
+          <dl class="waste-stats" aria-label="Global food waste in 2022">
+            <div><dt>1.05B</dt><dd>tonnes of food waste globally</dd></div>
+            <div><dt>28%</dt><dd>of that waste came from food service</dd></div>
+          </dl>
+        </div>
+        <p>When leftovers end up in one bin, it’s hard to see which foods are going uneaten.</p>
+        <p>Traycer uses camera images to identify leftover foods and estimate what remains on each tray. Review captures and compare waste by food in the dashboard.</p>
+        <a class="quiet-link" href="/live">Live camera ↗</a>
+      </div>
       <figure class="split-media vision-panel" id="visionPreview" data-detections="on" aria-label="Example tray analysis">
         <div class="vision-frame"><img src="/assets/editorial/vision-tray.png" alt="Example cafeteria tray with rice, broccoli and beans highlighted by food-recognition boxes" width="1536" height="1024" loading="lazy"><div class="vision-overlays" aria-hidden="true"><div class="food-box rice-box"><span>Rice</span></div><div class="food-box broccoli-box"><span>Broccoli</span></div><div class="food-box beans-box"><span>Beans</span></div></div></div>
         <div class="vision-controls"><div class="preview-switch" role="group" aria-label="Tray image view"><button type="button" data-vision-view="off" aria-pressed="false">Original</button><button type="button" data-vision-view="on" aria-pressed="true">Analysis</button></div></div>
       </figure>
+      <p class="waste-source">2022 global estimates, including inedible parts. <a href="https://www.unep.org/resources/publication/food-waste-index-report-2024" target="_blank" rel="noopener noreferrer" aria-label="Source: UNEP Food Waste Index 2024 (opens in a new tab)">UNEP, 2024</a></p>
     </section>
 
     <section class="factory" id="how-it-works" data-reference="FactoryFloor" aria-labelledby="factoryTitle">
@@ -75,7 +86,11 @@
 
     <section class="split split-imagine product-split layout-grid" data-reference="WorkImagined" aria-labelledby="imagineTitle">
       <h2 class="tag-heading split-heading" id="imagineTitle"><span class="tag-row"><i class="tag-dot coral" aria-hidden="true"></i><span class="static-tag coral">A little less</span></span><span class="tag-row"><span class="static-tag ink">left behind.</span></span></h2>
-      <div class="split-copy"><p>Try your next menu before serving it.</p><a class="quiet-link" href="/simulation">Simulation ↗</a></div>
+      <div class="split-copy">
+        <p>Portion sizes are hard to get right. Trying a new menu in a real dining hall can mean discovering waste after the food is already served.</p>
+        <p>Traycer simulates diners choosing meals, eating, and returning trays. Compare menu and portion scenarios to explore how changes could affect leftovers before the next service.</p>
+        <a class="quiet-link" href="/simulation">Simulation ↗</a>
+      </div>
       <figure class="split-media planning-panel" id="planningVisual" data-scenario="baseline" aria-label="Example menu simulation">
         <div class="planning-model"><img id="planningFallback" src="/assets/cafeteria-preview.png" alt="Example cafeteria with colorful diners, tables, and a food-serving counter" width="1536" height="1024" loading="lazy"><canvas id="planningCanvas" aria-label="Example cafeteria with baseline portions"></canvas></div>
         <div class="planning-controls"><div class="preview-switch" role="group" aria-label="Preview a portion scenario"><button type="button" data-scenario-mode="baseline" aria-pressed="true">Baseline</button><button type="button" data-scenario-mode="adjusted" aria-pressed="false">Proposed</button></div></div>
@@ -96,6 +111,6 @@
     </section>
   </main>
   <footer class="landing-footer" data-reference="Footer"><a class="footer-brand" href="#top">traycer</a><nav aria-label="Footer navigation"><a href="/live">Live camera</a><a href="/dashboard">Dashboard</a><a href="/simulation">Simulation</a></nav><button id="motionToggle" type="button" aria-pressed="true"><span id="motionLabel">Pause motion</span><span class="motion-symbol" aria-hidden="true">Ⅱ</span></button></footer>
-  <script>/* BUILD:JS */</script><script type="module" src="/assets/landing-scene.js"></script><script type="module" src="/assets/planning-scene.js"></script>
+  <script>/* BUILD:JS */</script><script type="module" src="/assets/landing-scene.js"></script><script type="module" src="/assets/planning-scene.js"></script><script type="module" src="/assets/hero-bubble.js"></script>
 </body>
 </html>

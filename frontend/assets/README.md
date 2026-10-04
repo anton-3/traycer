@@ -9,7 +9,8 @@
 - `landing-scene.js`: original procedural Three.js hero and cafeteria. The large lavender character has distinct yellow, coral and green companions. Four camera stages progress through serving, dining, returns and overview. Events: `traycer:chapter` with `{index:0..3,progress?:0..1}`; `traycer:motion` with `{enabled}`. Static artwork survives WebGL failure.
 - `cafeteria-routes.js`: deterministic diner routes for the Reimagine chapter. The landing illustration cycles through serving, dining and tray return, with staggered movement and pauses; it is independent of the full simulation service.
 - `planning-scene.js`: compact cafeteria model for the menu-rehearsal split. Six capsule diners, two tables, and a serving counter. `traycer:scenario` with `{mode:'baseline'|'adjusted'}` adjusts tray portions; this is an illustrative input preview, not a prediction engine. Shares the motion preference and pauses offscreen.
-- `vendor/`: self-hosted Three.js browser modules and upstream license; no runtime CDN.
+- `hero-bubble.js`: hero-only glass droplet cursor effect, adapted from [Canvas UI Bubble](https://canvasui.dev/docs/components/bubble). `hero-bubble-capture.js` composites the actual hero lettering, shapes and live Three.js frames into its refraction texture without experimental browser APIs. The overlay ignores input and respects motion preferences, hover capability, and page visibility. If texture capture fails, the component uses its translucent glass fallback.
+- `vendor/`: self-hosted Three.js and Canvas UI Bubble modules, with their upstream license notices; no runtime CDN. Bubble's adaptation is distributed as part of this website under `CANVAS-UI-LICENSE.md` (MIT + Commons Clause).
 - `brand/`: existing Traycer tray mark and favicon.
 - `fonts/`: existing Aspekta and Roboto Mono.
 
