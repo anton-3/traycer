@@ -132,8 +132,21 @@ html.landing-page { background: var(--field); }
 .landing .blue-person { transform: translateY(4svh) rotate(9deg); }
 .landing .coral-person > * { background: radial-gradient(ellipse at 27% 15%,#ffc4b2,#ff927a 55%,#d67368); box-shadow: inset -12px -16px 24px #aa566d20,0 22px 20px #6e587918; }
 .landing .blue-person > * { background: radial-gradient(ellipse at 27% 15%,#a2dcff,#73b4f4 55%,#6696d7); box-shadow: inset -12px -16px 24px #5467b520,0 22px 20px #6e587918; }
-.landing .outro-circle { width: 32%; flex: 0 0 32%; aspect-ratio: 1; border-radius: 50%; background: var(--paper); display: grid; place-items: center; transition: background .4s,transform .4s; font-size: clamp(28px,4vw,64px); letter-spacing: -.05em; }
-.landing .outro-circle:hover { background: var(--yellow); transform: rotate(-8deg); }
+.landing .outro-circle { width: 32%; flex: 0 0 32%; aspect-ratio: 1; border-radius: 50%; background: var(--paper); display: grid; place-items: center; overflow: clip; isolation: isolate; font-size: clamp(28px,4vw,64px); letter-spacing: -.05em; }
+.landing .outro-circle > span { grid-area: 1 / 1; }
+/* Staggered color sweep, adapted from the reference's circular Play button. */
+.landing .outro-color { width: 100%; height: 100%; border-radius: inherit; background: var(--mint); transform: translateX(-102%); transition: transform .6s cubic-bezier(.65,0,.35,1); pointer-events: none; }
+.landing .outro-color:nth-child(2) { background: var(--coral); transition-delay: .05s; }
+.landing .outro-color:nth-child(3) { background: var(--yellow); transition-delay: .1s; }
+.landing .outro-color:nth-child(4) { background: var(--ink); transition-delay: .18s; }
+.landing .outro-label { position: relative; color: var(--ink); transition: color .2s .3s; }
+@media (hover: hover) {
+  .landing .outro-circle:hover .outro-color { transform: translateX(0); }
+  .landing .outro-circle:hover .outro-label { color: var(--paper); }
+}
+.landing .outro-circle:focus-visible .outro-color { transform: translateX(0); }
+.landing .outro-circle:focus-visible .outro-label { color: var(--paper); }
+.landing.motion-off .outro-color,.landing.motion-off .outro-label { transition: none; }
 .landing .outro-poster { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: .15em; padding: 32px; font-size: 18.75vw; line-height: .8; font-weight: 600; letter-spacing: -.075em; pointer-events: none; will-change: transform; }
 .landing .outro-poster span:nth-child(2) { align-self: flex-end; }
 .landing .outro-poster span { width: max-content; max-width: 100%; }
@@ -261,6 +274,7 @@ html.landing-page { background: var(--field); }
   .landing *, .landing *::before,.landing *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   .landing .hero-shapes > span { transform: none !important; }
   .landing .outro-poster { display: none; }
+  .landing .outro-color,.landing .outro-label { transition: none !important; }
 }
 
 /* Image-first product demonstrations, with one useful control beneath each. */
