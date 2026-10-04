@@ -1,6 +1,13 @@
-(() => {
+(mount => {
+  if (globalThis.TraycerNavigation) globalThis.TraycerNavigation.register('/simulation', mount);
+  else mount(null);
+})(scope => {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = id => scope ? scope.root.querySelector('#' + id) : document.getElementById(id);
+  const setTimeout = scope ? scope.timeout : globalThis.setTimeout;
+  const clearTimeout = scope ? scope.clearTimeout : globalThis.clearTimeout;
+  const fetch = scope ? scope.fetch : globalThis.fetch;
+  const listen = scope ? scope.listen : (target, type, callback) => target.addEventListener(type, callback);
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[ch]);
@@ -10,7 +17,7 @@
   const embed = $('simEmbed');
   const simUrl = new URLSearchParams(location.search).get('sim') || embed.dataset.simUrl;
   $('simHint').textContent = `The simulation runs as its own app at ${simUrl}. Start it, then load it here.`;
-  $('simLoad').addEventListener('click', () => {
+  listen($('simLoad'), 'click', () => {
     const frame = document.createElement('iframe');
     frame.src = simUrl;
     frame.title = 'Cafeteria simulation';
@@ -35,7 +42,7 @@
   function render(list, isNew) { $('recipes').innerHTML = list.map(r => card(r, isNew)).join(''); }
   render(fallback, false);
 
-  $('generate').addEventListener('click', async () => {
+  listen($('generate'), 'click', async () => {
     const button = $('generate');
     button.disabled = true;
     $('recipeMsg').textContent = 'Generating from this service\'s waste pattern…';
@@ -54,4 +61,4 @@
       button.disabled = false;
     }
   });
-})();
+});

@@ -1,6 +1,15 @@
-(() => {
+(mount => {
+  if (globalThis.TraycerNavigation) globalThis.TraycerNavigation.register('/', mount);
+  else mount(null);
+})(scope => {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = id => scope ? scope.root.querySelector('#' + id) : document.getElementById(id);
+  const setTimeout = scope ? scope.timeout : globalThis.setTimeout;
+  const clearTimeout = scope ? scope.clearTimeout : globalThis.clearTimeout;
+  const setInterval = scope ? scope.interval : globalThis.setInterval;
+  const fetch = scope ? scope.fetch : globalThis.fetch;
+  const WebSocket = scope ? scope.WebSocket : globalThis.WebSocket;
+  const listen = scope ? scope.listen : (target, type, callback) => target.addEventListener(type, callback);
   const state = { health: null, frame: null, offline: false, capturing: false, streamError: false };
   const observations = new Map();
   const cards = new Map();
@@ -34,13 +43,13 @@
     clearTimeout(streamTimer);
     $('stream').src = '/stream.mjpg?t=' + Date.now();
   }
-  $('stream').addEventListener('error', () => {
+  listen($('stream'), 'error', () => {
     state.streamError = true;
     renderState();
     clearTimeout(streamTimer);
     streamTimer = setTimeout(reloadStream, 2500);
   });
-  $('stream').addEventListener('load', () => { state.streamError = false; renderState(); });
+  listen($('stream'), 'load', () => { state.streamError = false; renderState(); });
 
   function renderState() {
     const active = fresh();
@@ -107,6 +116,7 @@
   }
 
   function upsertObservation(observation) {
+    if (observation?.reset) { observations.clear(); renderObservations(); loadObservations(); return; }  // service reset
     if (!observation?.id) return;
     observations.set(observation.id, observation);
     renderObservations();
@@ -151,7 +161,7 @@
       $('historyError').hidden = false;
     }
   }
-  $('obsList').addEventListener('click', async event => {
+  listen($('obsList'), 'click', async event => {
     const button = event.target.closest('button[data-act]');
     if (!button || button.disabled) return;
     const card = button.closest('.obs');
@@ -166,7 +176,7 @@
       $('historyError').hidden = false;
     } finally { buttons.forEach(b => { b.disabled = false; }); }
   });
-  $('captureBtn').addEventListener('click', async () => {
+  listen($('captureBtn'), 'click', async () => {
     if (!fresh() || state.capturing) return;
     state.capturing = true;
     renderState();
@@ -179,7 +189,7 @@
     } catch (error) { $('captureMsg').textContent = error.message; }
     finally { state.capturing = false; renderState(); }
   });
-  $('fullscreen').addEventListener('click', async () => {
+  listen($('fullscreen'), 'click', async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if ($('feed').requestFullscreen) await $('feed').requestFullscreen();
@@ -192,4 +202,4 @@
   renderObservations();
   pollHealth();
   setInterval(renderState, 1000);
-})();
+});

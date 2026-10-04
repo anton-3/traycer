@@ -6,7 +6,9 @@
     observer.list(), observer.get(id), observer.set_status(id, "accepted")
     observer.wait_for_new(last_seq, timeout)   # -> (changed observations, seq) | None
     observer.on_emit.append(fn)                # fn(TrayObservation) after each new observation
+    observer.on_change.append(fn)              # fn(TrayObservation, rev) after every change (new, status, VLM)
     observer.apply_vlm(id, VlmEstimate)        # async VLM result -> rewrites foods
+    observer.load([(obs, rev), ...])           # startup hydration (no callbacks); observer.clear() forgets all
 
 Emission rules (per tray track_id, see config.yaml `observations`):
   stable  - the tray box center stayed within max_motion of its anchor for >= stable_seconds -> emit
@@ -25,7 +27,7 @@ import threading
 import time
 import uuid
 from collections import deque
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -101,12 +103,16 @@ class TrayObserver:
         self.tableware = BASE_TABLEWARE | frozenset(str(k) for k in keep)
 
         self.on_emit: list[Callable[[TrayObservation], Any]] = []
+        # fn(snapshot, rev), called outside the lock after every change. rev is per observation and strictly
+        # increasing (1 on emit), so a downstream writer can order and dedup snapshots without clocks.
+        self.on_change: list[Callable[[TrayObservation, int], Any]] = []
 
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._tracks: dict[int, _TrayTrack] = {}
         self._items: deque[TrayObservation] = deque()
         self._by_id: dict[str, TrayObservation] = {}
+        self._rev: dict[str, int] = {}
         self._yolo_foods: dict[str, list[FoodItem]] = {}
         self._events: deque[tuple[int, str]] = deque(maxlen=EVENT_LOG_LEN)
         self._seq = 0
@@ -266,14 +272,20 @@ class TrayObserver:
         self._events.append((self._seq, oid))
         self._cond.notify_all()
 
+    def _evict_locked(self) -> None:
+        """Caller holds the lock."""
+        while len(self._items) > self.keep:
+            old = self._items.pop()
+            self._by_id.pop(old.id, None)
+            self._yolo_foods.pop(old.id, None)
+            self._rev.pop(old.id, None)
+
     def _add(self, o: TrayObservation) -> None:
         with self._lock:
             self._items.appendleft(o)
             self._by_id[o.id] = o
-            while len(self._items) > self.keep:
-                old = self._items.pop()
-                self._by_id.pop(old.id, None)
-                self._yolo_foods.pop(old.id, None)
+            rev = self._rev[o.id] = self._rev.get(o.id, 0) + 1
+            self._evict_locked()
             self._bump(o.id)
             snapshot = o.model_copy(deep=True)
         for fn in list(self.on_emit):
@@ -281,6 +293,55 @@ class TrayObserver:
                 fn(snapshot)
             except Exception:
                 log.exception("on_emit callback %r failed", fn)
+        self._notify_change(snapshot, rev)
+
+    def _notify_change(self, snapshot: TrayObservation, rev: int) -> None:
+        """Run on_change callbacks outside the lock; a failing callback never affects the pipeline."""
+        for fn in list(self.on_change):
+            try:
+                fn(snapshot, rev)
+            except Exception:
+                log.exception("on_change callback %r failed", fn)
+
+    def rev_of(self, oid: str) -> int:
+        """Current revision of an observation (0 if unknown)."""
+        with self._lock:
+            return self._rev.get(oid, 0)
+
+    def load(self, items: Iterable[tuple[TrayObservation, int]]) -> int:
+        """Prefill the store at startup from persisted rows: (observation, rev) pairs, any order.
+
+        Sorted by ts so the newest ends up first; replaces an existing id; keeps the higher rev;
+        trims to `keep`. No seq bump and no callbacks: nothing downstream sees hydration as a change.
+        Returns the number of items loaded."""
+        rows = sorted(items, key=lambda it: it[0].ts)
+        with self._lock:
+            for o, rev in rows:
+                old = self._by_id.get(o.id)
+                if old is not None:
+                    try:
+                        self._items.remove(old)
+                    except ValueError:
+                        pass
+                self._items.appendleft(o)
+                self._by_id[o.id] = o
+                self._rev[o.id] = max(int(rev), self._rev.get(o.id, 0))
+            self._evict_locked()
+        return len(rows)
+
+    def clear(self) -> int:
+        """Forget every stored observation (service reset). Live tray tracks keep their `emitted` flag, so a
+        tray still under the camera is not emitted again. Waiters wake with no changes; no callbacks run.
+        Returns the number of observations dropped."""
+        with self._lock:
+            n = len(self._items)
+            self._items.clear()
+            self._by_id.clear()
+            self._yolo_foods.clear()
+            self._events.clear()
+            self._seq += 1
+            self._cond.notify_all()
+        return n
 
     @property
     def seq(self) -> int:
@@ -317,8 +378,11 @@ class TrayObserver:
             if o is None:
                 return None
             o.status = status  # type: ignore[assignment]
+            rev = self._rev[oid] = self._rev.get(oid, 0) + 1
             self._bump(oid)
-            return o.model_copy(deep=True)
+            snapshot = o.model_copy(deep=True)
+        self._notify_change(snapshot, rev)
+        return snapshot
 
     def wait_for_new(self, last_seq: int, timeout: float | None = None) -> tuple[list[TrayObservation], int] | None:
         """Block until something changed after last_seq. Returns (changed observations, current seq)
@@ -346,8 +410,11 @@ class TrayObserver:
             if est.items:
                 yolo = self._yolo_foods.setdefault(oid, [f.model_copy(deep=True) for f in o.foods])
                 o.foods = self._vlm_foods(o, yolo, est)
+            rev = self._rev[oid] = self._rev.get(oid, 0) + 1
             self._bump(oid)
-            return o.model_copy(deep=True)
+            snapshot = o.model_copy(deep=True)
+        self._notify_change(snapshot, rev)
+        return snapshot
 
     def _vlm_foods(self, o: TrayObservation, yolo: list[FoodItem], est: VlmEstimate) -> list[FoodItem]:
         used: set[int] = set()
