@@ -20,6 +20,10 @@ Emission rules (per anchor track_id, see config.yaml `observations`):
             (IoU >= relink_iou) is treated as a ByteTrack id switch and inherits that anchor's state.
             An emitted id that expired and comes back (ByteTrack re-activates lost tracks for longer than
             track_timeout_seconds) is remembered for DONE_MEMORY_S and never counted again.
+  concurrent - overlapping track lifetimes and same-kind boxes (IoU >= 0.7) are reconciled before
+            emission unless common-frame evidence established separate returns. Aliases share that
+            evidence. A counted tray also claims contained dish tracks, even those expiring now,
+            so their older exit frames do not produce more observations of that return.
   exit frames use the sharpest crop the track produced (variance of the Laplacian), not the last frame,
             because an anchor that leaves the view is usually moving and the last frame is motion-blurred.
 Anchors are trays and, with `emit_plates`, plates/bowls that are not on a tray:
@@ -28,7 +32,10 @@ Anchors are trays and, with `emit_plates`, plates/bowls that are not on a tray:
             covered one never emits. Covered is sticky for the life of the track, so a tray detection that
             flickers cannot let its plates slip through.
   absorb  - if a plate was emitted on its own and a tray later emits with that plate inside it, the plate's
-            still-pending observation is rejected (superseded) so the dish is counted once.
+            pending or AI-accepted observation is rejected (superseded) so the dish is counted once.
+            Observing both together inside the tray overrides their earlier separation; stale tray
+            positions alone do not.
+            Staff-reviewed observations are preserved.
 Anchor boxes smaller than min_tray_area / min_plate_area (e.g. a sliver at the frame edge) never anchor.
 capture_now() counts every dish in the captured region once and stops their auto-emission.
 """
@@ -64,6 +71,7 @@ EVENT_LOG_LEN = 2000
 # `track_buffer` frames and re-activates the same id, which can outlive track_timeout_seconds; without this
 # memory the re-activated id would look new and the same tray would be counted twice.
 DONE_MEMORY_S = 60.0
+DUPLICATE_IOU = 0.7  # concurrent tracker boxes for the same physical return
 SHARPNESS_SIDE = 256  # crops are downscaled to this before measuring sharpness
 
 
@@ -123,6 +131,8 @@ class _TrayTrack:
     best_frame: np.ndarray | None = None
     best_det: Detection | None = None
     aliases: list[int] = field(default_factory=list)
+    distinct_ids: set[int] = field(default_factory=set)  # IDs observed separately in the same frame
+    identity_ids: set[int] = field(default_factory=set)  # shared with concurrently claimed aliases
 
 
 class TrayObserver:
@@ -163,7 +173,7 @@ class TrayObserver:
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._tracks: dict[int, _TrayTrack] = {}
-        self._done: dict[int, tuple[str, float]] = {}  # emitted track ids (and aliases) -> (kind, expired at)
+        self._done: dict[int, tuple[str, float, set[int], set[int]]] = {}  # kind, expired at, identity, conflicts
         self._items: deque[TrayObservation] = deque()
         self._by_id: dict[str, TrayObservation] = {}
         self._rev: dict[str, int] = {}
@@ -225,13 +235,15 @@ class TrayObserver:
                     if done is not None and now - done[1] < DONE_MEMORY_S and (done[0] == "tray") == (kind == "tray"):
                         # ByteTrack re-activated an id that was already counted (its buffer outlives track_timeout)
                         st = _TrayTrack(track_id=tid, first_seen=now, last_seen=now, anchor=c, still_since=now,
-                                        bbox=list(d.bbox), kind=kind, emitted=True)
+                                        bbox=list(d.bbox), kind=kind, emitted=True,
+                                        identity_ids=done[2], distinct_ids=done[3])
                         log.info("%s track %s came back after being counted: not emitted again", kind, tid)
                     else:
                         st = self._relink(d, kind, present, now) or _TrayTrack(
                             track_id=tid, first_seen=now, last_seen=now, anchor=c, still_since=now,
                             bbox=list(d.bbox), kind=kind)
                     self._tracks[tid] = st
+                st.identity_ids.add(tid)
                 if kind != "tray" and not st.covered and self._covered(d, tray_boxes, tracked):
                     st.covered = True
                     log.info("%s track %s sits in a tray or larger dish: covered, will not emit", kind, tid)
@@ -247,6 +259,13 @@ class TrayObserver:
                 if not st.emitted and not st.covered and now - st.still_since >= stable_s:
                     st.emitted = True
                     to_emit.append((st, obs, frame, d, "stable"))
+            current = [self._tracks[tid] for tid in present]
+            for i, a in enumerate(current):
+                for b in current[i + 1:]:
+                    if (a.identity_ids is not b.identity_ids and not self._same_anchor(a, b)
+                            and not self._contains_dish(a, b) and not self._contains_dish(b, a)):
+                        a.distinct_ids.update(b.identity_ids)
+                        b.distinct_ids.update(a.identity_ids)
             expired = [tid for tid, st in self._tracks.items()
                        if tid not in present and now - st.last_seen >= self.track_timeout]
             for tid in expired:
@@ -258,22 +277,15 @@ class TrayObserver:
                         to_emit.append((st, st.best_obs, st.best_frame, st.best_det, "exit"))  # type: ignore[arg-type]
                     else:
                         to_emit.append((st, st.obs, st.frame, st.det, "exit"))  # type: ignore[arg-type]
-            # A tray that emits absorbs dishes counted on their own earlier and now sitting inside it
-            # (plate observed alone, then placed on a tray; or the tray was detected late).
-            for st, _, _, det, _ in to_emit:
-                if st.kind != "tray":
-                    continue
-                for other in self._tracks.values():
-                    if (other.kind != "tray" and other.obs_id
-                            and now - other.last_seen < self.track_timeout
-                            and quantity.contains_point(det.bbox, quantity.center(other.bbox))):
-                        absorbed.append(other.obs_id)
-                        other.obs_id = None
+            # A tracker can keep multiple IDs for one container alive at once.
+            # Relinking only handles an absent ID, so reconcile both stable and
+            # exit candidates before expired tracks disappear from this map.
+            to_emit = self._reconcile_emissions(to_emit, absorbed)
             for tid in expired:
                 st = self._tracks.pop(tid)
                 if st.emitted:
                     for alias in (tid, *st.aliases):
-                        self._done[alias] = (st.kind, now)
+                        self._done[alias] = (st.kind, now, st.identity_ids, st.distinct_ids)
             if self._done:
                 self._done = {k: v for k, v in self._done.items() if now - v[1] < DONE_MEMORY_S}
         for st, f_obs, f_frame, det, why in to_emit:
@@ -296,6 +308,98 @@ class TrayObserver:
         area = quantity.box_area(d.bbox)
         return any(o.track_id != d.track_id and self.is_dish(o) and quantity.box_area(o.bbox) > 1.5 * area
                    and quantity.contains_point(o.bbox, c) for o in tracked)
+
+    @staticmethod
+    def _coexisted(a: _TrayTrack, b: _TrayTrack) -> bool:
+        # A later return at the same position must not inherit a previous
+        # return's count. Require overlapping detection lifetimes, not a cooldown.
+        return a.first_seen <= b.last_seen and b.first_seen <= a.last_seen
+
+    @staticmethod
+    def _known_distinct(a: _TrayTrack, b: _TrayTrack) -> bool:
+        return bool(a.distinct_ids.intersection(b.identity_ids)
+                    or b.distinct_ids.intersection(a.identity_ids))
+
+    @classmethod
+    def _same_anchor(cls, a: _TrayTrack, b: _TrayTrack) -> bool:
+        return (not cls._known_distinct(a, b) and (a.kind == "tray") == (b.kind == "tray")
+                and _iou(a.bbox, b.bbox) >= DUPLICATE_IOU)
+
+    @classmethod
+    def _contains_dish(cls, a: _TrayTrack, b: _TrayTrack) -> bool:
+        # A plate can legitimately move onto a tray after being scanned alone.
+        # Observed containment in one frame overrides earlier separation, while
+        # containment inferred from an absent tray's stale box must respect it.
+        return ((not cls._known_distinct(a, b) or (a.obs is not None and a.obs is b.obs))
+                and a.kind == "tray" and b.kind != "tray"
+                and quantity.contains_point(a.bbox, quantity.center(b.bbox)))
+
+    def _merge_identity(self, a: _TrayTrack, b: _TrayTrack) -> None:
+        """Aliases inherit all prior distinctions, including through retained IDs."""
+        if a.identity_ids is b.identity_ids:
+            return
+        ids = a.identity_ids | b.identity_ids
+        distinct = (a.distinct_ids | b.distinct_ids) - ids
+        for st in self._tracks.values():
+            if st.identity_ids.intersection(ids):
+                st.identity_ids, st.distinct_ids = ids, distinct
+        for tid, (kind, expired_at, group, conflicts) in self._done.items():
+            if group.intersection(ids):
+                self._done[tid] = (kind, expired_at, ids, distinct)
+
+    def _reconcile_emissions(self, candidates: list, absorbed: list[str]) -> list:
+        """Claim concurrent duplicate tracks when one return is counted. Lock held."""
+        remaining = {id(candidate[0]) for candidate in candidates}
+        claimed: set[int] = set()
+        chosen = []
+        # A tray includes its dishes. Within the same group, prefer a stable view.
+        candidates.sort(key=lambda entry: (entry[0].kind != "tray", entry[4] != "stable",
+                                           -quantity.box_area(entry[0].bbox), entry[0].first_seen))
+        # Claim late aliases while the counted track still exists, rather than
+        # waiting for the alias to become stable after its predecessor expires.
+        counted_tracks = [st for st in self._tracks.values() if st.emitted and id(st) not in remaining]
+        counted_tracks.sort(key=lambda st: (st.kind != "tray", st.first_seen))
+        for st in counted_tracks:
+            self._claim_tracks(st, remaining, claimed, absorbed)
+        for candidate in candidates:
+            st = candidate[0]
+            remaining.discard(id(st))
+            if id(st) in claimed:
+                continue
+            counted = next((other for other in self._tracks.values()
+                            if other is not st and other.emitted and id(other) not in remaining
+                            and self._coexisted(st, other)
+                            and (self._same_anchor(st, other)
+                                 or self._contains_dish(other, st))), None)
+            if counted is not None:
+                st.emitted = True
+                log.info("%s track %s duplicates counted %s track %s: no new observation",
+                         st.kind, st.track_id, counted.kind, counted.track_id)
+                continue
+            chosen.append(candidate)
+            self._claim_tracks(st, remaining, claimed, absorbed)
+        return chosen
+
+    def _claim_tracks(self, st: _TrayTrack, remaining: set[int], claimed: set[int], absorbed: list[str]) -> None:
+        """Record a claim on the alias itself so it survives the counted track's expiry."""
+        for other in self._tracks.values():
+            if other is st or not self._coexisted(st, other):
+                continue
+            same = self._same_anchor(st, other)
+            dish = self._contains_dish(st, other)
+            if not same and not dish:
+                continue
+            self._merge_identity(st, other)
+            if dish and other.obs_id:
+                absorbed.append(other.obs_id)
+                other.obs_id = None
+            if not other.emitted or id(other) in remaining:
+                other.emitted = True
+                claimed.add(id(other))
+                log.info("%s track %s claimed by counted %s track %s: no later exit observation",
+                         other.kind, other.track_id, st.kind, st.track_id)
+            if dish:
+                other.covered = True
 
     def _status_of(self, oid: str) -> str | None:
         with self._lock:

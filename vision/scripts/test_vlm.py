@@ -155,7 +155,8 @@ def test_vocabulary_and_prompt():
     sp = vlm.build_system_prompt(cfg)
     assert "leftover_fraction" in sp and "ONE SERVING means the unit listed here" in sp
     # servings are defined in units, with the weight beside them (config.yaml quantity.serving_units)
-    assert "pizza: one slice of pizza (~140 g)" in sp and "bagel: one bagel (~100 g)" in sp
+    assert "pizza: one slice of pizza (~140 g)" in sp
+    assert "bagel: one whole bagel (both horizontally sliced halves together) (~100 g)" in sp
     assert "fries: one side of fries (~120 g)" in sp and "anything else: one plated portion (~120 g)" in sp
     assert "a whole slice of pizza" in sp and "more than one serving left is still 1" in sp
     assert vlm.build_user_text(["Fries", "rice", "fries"]) .startswith("A detector suggested: fries, rice.")
