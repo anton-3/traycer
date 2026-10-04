@@ -58,6 +58,29 @@ export interface Layout {
   wasteStation: Rect & { height: number; standZ: number }
 }
 
+/** Include the post bases as well as the tape in the walking footprint. */
+export function stanchionFootprint(st: Layout['stanchions']): Rect {
+  return { minX: st.x - 0.22, maxX: st.x + 0.22, minZ: st.minZ - 0.22, maxZ: st.maxZ + 0.22 }
+}
+
+export function segmentIntersectsRect(from: Vec2, to: Vec2, rect: Rect): boolean {
+  let enter = 0, exit = 1
+  for (const [start, delta, min, max] of [
+    [from.x, to.x - from.x, rect.minX, rect.maxX],
+    [from.z, to.z - from.z, rect.minZ, rect.maxZ],
+  ]) {
+    if (delta === 0) {
+      if (start < min || start > max) return false
+    } else {
+      const a = (min - start) / delta, b = (max - start) / delta
+      enter = Math.max(enter, Math.min(a, b))
+      exit = Math.min(exit, Math.max(a, b))
+      if (enter > exit) return false
+    }
+  }
+  return true
+}
+
 export const LAYOUT: Layout = {
   room: { minX: -8, maxX: 8, minZ: -11, maxZ: 11, wallHeight: 3.2, lowWallHeight: 1, wallThickness: 0.4 },
   entrance: { x: -2.5, width: 3.2, spawn: { x: -2.5, z: 14.5 }, inside: { x: -2.5, z: 9.8 } },

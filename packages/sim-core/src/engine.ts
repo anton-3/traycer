@@ -1,5 +1,6 @@
 import { draw, validateConfig } from './config';
 import { distance, navigation, validateWorld, visible, worldFor } from './world';
+import { segmentIntersectsRect, stanchionFootprint } from './layout';
 import { VERSION, type State, type Student, type Action, type ActionKind, type DecisionContext, type Portion, type Vec2, type Config } from './types';
 
 const names=['Alex','Sam','Jordan','Taylor','Riley','Morgan','Casey','Avery','Jamie','Quinn','Drew','Robin'];
@@ -22,6 +23,16 @@ function route(s:State,a:Student,to:Vec2,phase:Student['phase']){
   cancelJob(s,a);change(s,a,phase,'walking');a.path=navigation(s.config).findPath(a.position,to);a.motionRevision++;
 }
 function walk(a:Student,dt:number,c:Config):boolean{
+  // Check persisted routes too: a running database may still hold waypoints
+  // planned before the serving barrier was added to navigation.
+  const barrier=stanchionFootprint(c.layout.stanchions);
+  let previous=a.position;
+  for(const point of a.path){
+    if(segmentIntersectsRect(previous,point,barrier)){
+      a.path=navigation(c).findPath(a.position,a.path[a.path.length-1]);a.motionRevision++;break;
+    }
+    previous=point;
+  }
   let budget=dt/1000*c.walkSpeed*(.9+a.persona.haste*.2);
   while(a.path.length&&budget>0){const p=a.path[0],d=distance(a.position,p);if(d>1e-6)a.heading=Math.atan2(p.x-a.position.x,p.z-a.position.z);
     if(d<=budget){a.position={...p};a.path.shift();budget-=d;}else{a.position={x:a.position.x+(p.x-a.position.x)/d*budget,z:a.position.z+(p.z-a.position.z)/d*budget};budget=0;}}

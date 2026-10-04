@@ -35,6 +35,7 @@ function Table({ table, seats }: { table: TableSpec; seats: Seat[] }) {
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
+    if (useSim.getState().selectedStudentId !== null) return
     selectTable(selected ? null : table.id)
   }
   const setCursor = (cursor: string) => () => {

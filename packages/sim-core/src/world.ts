@@ -1,5 +1,6 @@
 import type { Config, World, Vec2 } from './types';
 import { NavGrid } from './nav';
+import { stanchionFootprint } from './layout';
 const worldCache=new Map<string,World>();
 export function worldFor(c:Config):World {
   const key=JSON.stringify([c.layout,c.menu,c.population]);const cached=worldCache.get(key);if(cached)return cached;
@@ -17,7 +18,7 @@ const navCache=new Map<string,NavGrid>();
 export function navigation(c:Config):NavGrid {
   const key=JSON.stringify(c.layout);let nav=navCache.get(key);if(nav)return nav;
   const l=c.layout;
-  nav=new NavGrid(l.room,[l.counter,l.wasteStation,...l.tables.map(t=>({minX:t.x-t.width/2,maxX:t.x+t.width/2,minZ:t.z-t.depth/2,maxZ:t.z+t.depth/2})),...l.planters.map(p=>({minX:p.x-p.width/2,maxX:p.x+p.width/2,minZ:p.z-p.depth/2,maxZ:p.z+p.depth/2}))],.25,.18);
+  nav=new NavGrid(l.room,[l.counter,l.wasteStation,stanchionFootprint(l.stanchions),...l.tables.map(t=>({minX:t.x-t.width/2,maxX:t.x+t.width/2,minZ:t.z-t.depth/2,maxZ:t.z+t.depth/2})),...l.planters.map(p=>({minX:p.x-p.width/2,maxX:p.x+p.width/2,minZ:p.z-p.depth/2,maxZ:p.z+p.depth/2}))],.25,.18);
   if(navCache.size>4)navCache.clear();navCache.set(key,nav);return nav;
 }
 export function distance(a:Vec2,b:Vec2){return Math.hypot(a.x-b.x,a.z-b.z);}

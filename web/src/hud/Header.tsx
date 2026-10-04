@@ -13,6 +13,20 @@ export function Header() {
   const { togglePlaying, setSpeed, setSeed, restart } = useSim.getState()
   const [seedText, setSeedText] = useState(String(seed))
   useEffect(() => setSeedText(String(seed)), [seed])
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'p' || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return
+      const state = useSim.getState()
+      if (state.mode === 'remote' && !state.remoteAllowed) return
+      event.preventDefault()
+      if (state.hud.finished && state.mode === 'local') state.restart()
+      else state.togglePlaying()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   const applySeed = () => {
     const next = Number.parseInt(seedText, 10)

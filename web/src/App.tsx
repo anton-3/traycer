@@ -6,11 +6,21 @@ import { StatCards } from './hud/StatCards'
 import { WasteBreakdown } from './hud/WasteBreakdown'
 import { CafeteriaScene } from './scene/CafeteriaScene'
 import { LivePanel } from './hud/LivePanel'
-import { StudentPanel } from './hud/StudentPanel'
+import { useEffect } from 'react'
 import { useSim } from './store'
 
 export function App() {
   const mode=useSim(s=>s.mode)
+  const agentId = useSim((s) => s.selectedStudentId)
+  const leaveAgentView = useSim((s) => s.selectStudent)
+  useEffect(() => {
+    if (agentId === null) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') leaveAgentView(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [agentId, leaveAgentView])
   return (
     <div className="app">
       <div className="stage">
@@ -28,10 +38,10 @@ export function App() {
           <StatCards />
           <div className="spacer" />
           <ConversationPanel />
-          <StudentPanel />
         </div>
       </div>
       <AssumptionsDrawer />
+      {agentId !== null && <button className="panel panel-dark leave-agent-view" onClick={() => leaveAgentView(null)}>Leave Agent View</button>}
     </div>
   )
 }

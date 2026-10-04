@@ -6,6 +6,7 @@ import { SimEngine, runToCompletion, type SimConfig } from './engine'
 import { summarize } from './metrics'
 import { NavGrid } from './nav'
 import { buildWorld } from './world'
+import { segmentIntersectsRect, stanchionFootprint } from '../../../packages/sim-core/src/layout'
 
 const config = (menuId: string, seed: number): SimConfig => ({
   layout: LAYOUT,
@@ -100,6 +101,17 @@ describe('NavGrid', () => {
     for (const seat of world.seats) {
       const path = nav.findPath(world.linePositions[0], seat)
       for (const p of path.slice(0, -1)) expect(nav.isFree(p)).toBe(true)
+    }
+  })
+
+  it('routes around the tape and post bases on the way from salad to every seat', () => {
+    const barrier = stanchionFootprint(LAYOUT.stanchions)
+    for (const seat of world.seats) {
+      let previous = world.linePositions[0]
+      for (const point of nav.findPath(previous, seat)) {
+        expect(segmentIntersectsRect(previous, point, barrier)).toBe(false)
+        previous = point
+      }
     }
   })
 })
