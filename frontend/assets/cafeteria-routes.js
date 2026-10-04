@@ -1,13 +1,13 @@
 /** Deterministic, obstacle-aware paths for the illustrative cafeteria. */
 export const DINER_ROUTE_CONFIGS = [
-  { side: 'west', mealZ: .25, serveX: -3.8, phase: .035, mealSeconds: 5.2, leftover: .16 },
-  { side: 'east', mealZ: 1.05, serveX: -2.25, phase: .19, mealSeconds: 5.8, leftover: .28 },
-  { side: 'west', mealZ: .95, serveX: -.65, phase: .33, mealSeconds: 4.8, leftover: .22 },
-  { side: 'east', mealZ: 1.7, serveX: -3.8, phase: .46, mealSeconds: 5.4, leftover: .34 },
-  { side: 'west', mealZ: .25, serveX: -2.25, phase: .58, mealSeconds: 5.2, leftover: .16 },
-  { side: 'east', mealZ: 1.05, serveX: -.65, phase: .71, mealSeconds: 5.8, leftover: .28 },
-  { side: 'west', mealZ: .95, serveX: -3.8, phase: .83, mealSeconds: 4.8, leftover: .22 },
-  { side: 'east', mealZ: 1.7, serveX: -2.25, phase: .94, mealSeconds: 5.4, leftover: .34 },
+  { side: 'west', phase: .020, leftover: .16 },
+  { side: 'east', phase: .145, leftover: .28 },
+  { side: 'west', phase: .270, leftover: .22 },
+  { side: 'east', phase: .395, leftover: .34 },
+  { side: 'west', phase: .520, leftover: .16 },
+  { side: 'east', phase: .645, leftover: .28 },
+  { side: 'west', phase: .770, leftover: .22 },
+  { side: 'east', phase: .895, leftover: .34 },
 ];
 
 /** Returned segments are also useful for verifying routes against room geometry. */
@@ -58,7 +58,7 @@ export function sampleCafeteriaRoute(route, elapsed) {
   };
 }
 
-export const CAFETERIA_ROUTES = DINER_ROUTE_CONFIGS.map((config,index)=>createCafeteriaRoute({...config,phase:index/8+.02}));
+export const CAFETERIA_ROUTES = DINER_ROUTE_CONFIGS.map(config=>createCafeteriaRoute(config));
 
 
 export function createCafeteriaTraffic(routes = CAFETERIA_ROUTES) {

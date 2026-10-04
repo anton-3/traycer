@@ -1,6 +1,6 @@
 /** Traycer's little world. Original procedural geometry; Three.js is self-hosted. */
 import * as THREE from './vendor/three.module.min.js';
-import { CAFETERIA_ROUTES, sampleCafeteriaRoute } from './cafeteria-routes.js';
+import { CAFETERIA_ROUTES, sampleCafeteriaRoute, createCafeteriaTraffic, advanceCafeteriaTraffic } from './cafeteria-routes.js';
 
 const PALETTE = {
   ink: '#292b45', slate: '#4a5272', tray: '#404451', trayInside: '#54596b',
@@ -313,28 +313,21 @@ function makeStory() {
     root.add(p);return p;
   });
   let simulationTime=0;
+  let traffic=createCafeteriaTraffic();
   // This clock advances only while the overview is visible and motion is on.
   // Close-up chapters and pause/resume preserve every diner's exact route pose.
   return { root, update(_time,pointer,_scroll,animate,context={}) {
     const running=animate&&context.chapter===3;
     const delta=running?context.delta||0:0;
     simulationTime+=delta;
+    if(delta)traffic=advanceCafeteriaTraffic(traffic,delta);
     if(animate)root.rotation.y=-.025+pointer.x*.008;
     const turn=delta?1-Math.exp(-delta*9):0;
     people.forEach((p,i)=>{
       const d=p.userData;
       if(!delta&&d.initialized)return;
-      let pose=sampleCafeteriaRoute(d.route,d.clock+delta);
-      let blocked=false;
-      if(delta&&Math.hypot(pose.x-p.position.x,pose.z-p.position.z)>.0001){
-        blocked=people.some(other=>{
-          if(other===p)return false;
-          const distance=Math.hypot(pose.x-other.position.x,pose.z-other.position.z);
-          const previous=Math.hypot(p.position.x-other.position.x,p.position.z-other.position.z);
-          return distance<.47&&distance<previous-.0001;
-        });
-      }
-      if(blocked)pose=d.pose;else d.clock+=delta;
+      const actor=traffic[i],pose=actor.pose,blocked=actor.blocked;
+      d.clock=actor.clock;
       p.position.x=pose.x;p.position.z=pose.z;
       if(turn){
         const difference=Math.atan2(Math.sin(pose.heading-d.heading),Math.cos(pose.heading-d.heading));
