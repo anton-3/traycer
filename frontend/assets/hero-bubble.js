@@ -39,7 +39,7 @@ if (hero && sceneCanvas) {
       }, {
         nativeCapture: false, size: 28, trail: 20, blend: 18, follow: .48,
         refraction: 80, dispersion: .8, shine: .25, rim: .5,
-        colorA: [.44, .39, .62], colorB: [.41, .41, .44],
+        colorA: [.42, .62, .48], colorB: [.41, .44, .41],
         tintStrength: 0, intensity: .7, iridescence: .5, fallbackOpacity: .85,
       });
     } catch { instance = null; }

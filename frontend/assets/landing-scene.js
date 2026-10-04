@@ -4,7 +4,7 @@ import { CAFETERIA_ROUTES, sampleCafeteriaRoute, createCafeteriaTraffic, advance
 
 const PALETTE = {
   ink: '#292b45', slate: '#4a5272', tray: '#404451', trayInside: '#54596b',
-  lavender: '#b79be9', field: '#dedbea', platform: '#d2c8e5', cream: '#f1e7dc',
+  lavender: '#b79be9', field: '#dbeadf', platform: '#c6dfcb', cream: '#f1e7dc',
   rice: '#fff6de', green: '#72bd78', leaf: '#4c995e', coral: '#f58d75',
   yellow: '#f9ce60', bean: '#b9654d', wood: '#dcb98f', blue: '#7d9de0',
 };
@@ -314,7 +314,7 @@ function roomSign(parent, text, width, position) {
 }
 function makeStory() {
   const root = new THREE.Group();
-  box(root,[12.2,.28,8.6],[0,-.3,0],'#c4b9d4',.28);
+  box(root,[12.2,.28,8.6],[0,-.3,0],PALETTE.platform,.28);
   box(root,[12,.14,8.4],[0,-.06,0],PALETTE.cream,.24);
   const lines = new THREE.Group();
   const lineMat = new THREE.LineBasicMaterial({ color:'#e2d6c8', transparent:true, opacity:.6 });
@@ -341,7 +341,7 @@ function makeStory() {
     box(root,[.98,.095,.96],[3.16+i*1.07,1.16,-2.63],[PALETTE.bean,PALETTE.rice,PALETTE.green][i],.03);
   }
   [[-4.8,2.9],[5,3.25],[.75,-3.3]].forEach(([x,z])=>makePlanter(root,x,z,1.15));
-  const colors=[PALETTE.lavender,PALETTE.yellow,PALETTE.coral,PALETTE.blue,PALETTE.green,'#cf9be5','#e5b27c','#81bccc'];
+  const colors=[PALETTE.lavender,PALETTE.yellow,PALETTE.coral,PALETTE.blue,PALETTE.green,'#b9a6e3','#e5b27c','#81bccc'];
   const people=CAFETERIA_ROUTES.map((route,i)=>{
     const p=makePerson(colors[i],.66,true,i===7?'curious':'standing');
     const pose=sampleCafeteriaRoute(route,route.phase);
@@ -438,7 +438,7 @@ class Stage {
     this.renderer.toneMappingExposure=1.06;
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=THREE.PCFShadowMap;
-    this.scene.add(new THREE.HemisphereLight('#ffffff','#b5a1ca',1.9));
+    this.scene.add(new THREE.HemisphereLight('#ffffff','#a9c4b0',1.9));
     const sun=new THREE.DirectionalLight('#fff3de',2.8);
     sun.position.set(-7,15,9);
     sun.castShadow=true;
@@ -449,8 +449,8 @@ class Stage {
     sun.shadow.normalBias=.035;
     sun.shadow.radius=4;
     this.scene.add(sun);
-    const fill=new THREE.DirectionalLight('#e5dbff',.9);fill.position.set(7,5,-7);this.scene.add(fill);
-    const floor=mesh(geometry('shadow-floor',()=>new THREE.PlaneGeometry(100,100)),new THREE.ShadowMaterial({color:'#7b6696',opacity:.14}),this.scene,[0,-.435,0]);
+    const fill=new THREE.DirectionalLight('#e2f2e6',.9);fill.position.set(7,5,-7);this.scene.add(fill);
+    const floor=mesh(geometry('shadow-floor',()=>new THREE.PlaneGeometry(100,100)),new THREE.ShadowMaterial({color:'#5f7a66',opacity:.14}),this.scene,[0,-.435,0]);
     floor.rotation.x=-Math.PI/2;floor.castShadow=false;
     this.model=kind==='hero'?makeHero():makeStory();
     

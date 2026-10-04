@@ -2,10 +2,10 @@
 <html lang="en" class="landing-page">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#dedbea">
-  <meta name="description" content="Computer vision for what comes back. Simulation for what comes next. Traycer helps food teams understand food waste and explore better menus.">
+  <meta name="theme-color" content="#dbeadf">
+  <meta name="description" content="Traycer helps food operations see what gets wasted, estimate its carbon and water footprint, and plan menus that leave less behind. Computer vision for what comes back. Simulation for what comes next.">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/traycer-favicon.svg">
-  <title>Traycer — Good food. Less waste.</title>
+  <title>Traycer — Cut food waste and its carbon footprint</title>
   <style>/* BUILD:FONTS */
 /* BUILD:CSS */
 /* BUILD:LANDING_CSS */</style>
@@ -25,8 +25,18 @@
     </section>
 
     <section class="intro layout-grid" data-reference="Intro" aria-labelledby="introTitle">
-      <h2 class="reveal-headline intro-headline" id="introTitle"><span class="fan-tag lavender">Traycer</span> <span class="reveal-word">turns</span> <span class="fan-tag paper">what’s left</span> <span class="reveal-word">into</span> <span class="fan-tag coral">what’s next.</span></h2>
-      <p class="intro-copy">Computer vision for what comes back.<br> Simulation for what comes next.</p>
+      <h2 class="reveal-headline intro-headline" id="introTitle"><span class="fan-tag mint">Traycer</span> <span class="reveal-word">turns</span> <span class="fan-tag paper">what’s left</span> <span class="reveal-word">into</span> <span class="fan-tag coral">what’s next.</span></h2>
+      <p class="intro-copy"><strong class="climate-line">Food loss and waste drive 8–10% of global greenhouse gas emissions.</strong><br>Traycer helps every kitchen see what comes back, count its footprint, and change what comes next.</p>
+    </section>
+
+    <section class="climate-band layout-grid" data-reference="Climate" aria-labelledby="climateTitle">
+      <h2 class="climate-title ui-label" id="climateTitle">Why it matters</h2>
+      <dl class="climate-stats" aria-label="Global food waste and its climate impact">
+        <div><dt>1.05B</dt><dd>tonnes of food wasted worldwide in 2022</dd></div>
+        <div><dt>28%</dt><dd>of that waste came from food service</dd></div>
+        <div><dt>8–10%</dt><dd>of global greenhouse gas emissions come from food loss and waste</dd></div>
+      </dl>
+      <p class="waste-source">2022 global estimates, including inedible parts. <a href="https://www.unep.org/resources/publication/food-waste-index-report-2024" target="_blank" rel="noopener noreferrer" aria-label="Source: UNEP Food Waste Index 2024 (opens in a new tab)">UNEP Food Waste Index, 2024</a></p>
     </section>
 
     <section class="image-reel decorated" data-reference="CarouselOne" aria-roledescription="carousel" aria-label="At the table">
@@ -41,33 +51,35 @@
     <section class="split product-split layout-grid" data-reference="FirstRobots" aria-labelledby="observeTitle">
       <h2 class="tag-heading split-heading" id="observeTitle"><span class="tag-row"><span class="static-tag ink">Every tray</span></span><span class="tag-row"><i class="tag-dot yellow" aria-hidden="true"></i><span class="static-tag coral">tells a story.</span></span></h2>
       <div class="split-copy">
-        <div class="waste-context">
-          <dl class="waste-stats" aria-label="Global food waste in 2022">
-            <div><dt>1.05B</dt><dd>tonnes of food waste globally</dd></div>
-            <div><dt>28%</dt><dd>of that waste came from food service</dd></div>
+        <p>When leftovers end up in one bin, it’s hard to see which foods are going uneaten.</p>
+        <p>Traycer uses camera images to identify leftover foods and estimate what remains on each tray, then turns every gram into its estimated carbon and water footprint. Review captures and compare waste by food in the dashboard.</p>
+        <div class="impact-example" role="group" aria-labelledby="impactExampleLabel">
+          <p class="impact-example-label ui-label" id="impactExampleLabel">One example service, estimated</p>
+          <dl class="impact-figures">
+            <div><dt>33.5 kg CO<sub>2</sub>e</dt><dd>≈ 86 miles of driving</dd></div>
+            <div><dt>10,600 L water</dt><dd>≈ 140 showers</dd></div>
+            <div><dt>10.6 kg food</dt><dd>≈ 25 meals by weight</dd></div>
           </dl>
         </div>
-        <p>When leftovers end up in one bin, it’s hard to see which foods are going uneaten.</p>
-        <p>Traycer uses camera images to identify leftover foods and estimate what remains on each tray. Review captures and compare waste by food in the dashboard.</p>
         <a class="quiet-link" href="/live">Live camera ↗</a>
       </div>
       <figure class="split-media vision-panel" id="visionPreview" data-detections="on" aria-label="Example tray analysis">
         <div class="vision-frame"><img src="/assets/editorial/vision-tray.png" alt="Example cafeteria tray with rice, broccoli and beans highlighted by food-recognition boxes" width="1536" height="1024" loading="lazy"><div class="vision-overlays" aria-hidden="true"><div class="food-box rice-box"><span>Rice</span></div><div class="food-box broccoli-box"><span>Broccoli</span></div><div class="food-box beans-box"><span>Beans</span></div></div></div>
         <div class="vision-controls"><div class="preview-switch" role="group" aria-label="Tray image view"><button type="button" data-vision-view="off" aria-pressed="false">Original</button><button type="button" data-vision-view="on" aria-pressed="true">Analysis</button></div></div>
       </figure>
-      <p class="waste-source">2022 global estimates, including inedible parts. <a href="https://www.unep.org/resources/publication/food-waste-index-report-2024" target="_blank" rel="noopener noreferrer" aria-label="Source: UNEP Food Waste Index 2024 (opens in a new tab)">UNEP, 2024</a></p>
+      <p class="waste-source">Footprint estimates use the dashboard’s published factors: Agribalyse 3.1, Poore and Nemecek 2018, and EPA WARM for CO<sub>2</sub>e. Water uses a 1,000 L per kg average from the Water Footprint Network.</p>
     </section>
 
     <section class="factory" id="how-it-works" data-reference="FactoryFloor" aria-labelledby="factoryTitle">
       <div class="factory-sticky">
         <div class="factory-scene" id="storyVisual" data-stage="0"><img id="storyFallback" src="/assets/cafeteria-preview.png" alt="An isometric cafeteria with colorful diners, serving counters and tray returns" width="1536" height="1024" loading="lazy"><canvas id="storyCanvas" aria-hidden="true"></canvas></div>
         <div class="factory-overlay layout-grid">
-          <h2 class="tag-heading factory-heading" id="factoryTitle"><span class="tag-row"><span class="static-tag slate">Intelligence in</span></span><span class="tag-row"><i class="tag-dot paper" aria-hidden="true"></i><span class="static-tag paper">the dining hall.</span></span></h2>
+          <h2 class="tag-heading factory-heading" id="factoryTitle"><span class="tag-row"><span class="static-tag slate">Intelligence in</span></span><span class="tag-row"><i class="tag-dot paper" aria-hidden="true"></i><span class="static-tag paper">every kitchen.</span></span></h2>
           <div class="factory-card">
             <div class="factory-items">
               <div class="factory-item" id="chapter0" data-active="true"><h3>Serve.</h3><p>Start with the menu.</p></div>
               <div class="factory-item" id="chapter1" data-active="false"><h3>Observe.</h3><p>See what diners leave behind.</p></div>
-              <div class="factory-item" id="chapter2" data-active="false"><h3>Understand.</h3><p>Find the patterns in each return.</p></div>
+              <div class="factory-item" id="chapter2" data-active="false"><h3>Understand.</h3><p>Turn every gram left behind into CO<sub>2</sub>e, water, and meals.</p></div>
               <div class="factory-item" id="chapter3" data-active="false"><h3>Reimagine.</h3><p>Test the next service in simulation.</p></div>
             </div>
             <div class="progress-dots factory-dots" role="group" aria-label="Explore the cafeteria"><button data-chapter="0" aria-label="Serve" aria-pressed="true"><span></span></button><button data-chapter="1" aria-label="Observe" aria-pressed="false"><span></span></button><button data-chapter="2" aria-label="Understand" aria-pressed="false"><span></span></button><button data-chapter="3" aria-label="Reimagine" aria-pressed="false"><span></span></button></div>
@@ -87,7 +99,7 @@
     <section class="split split-imagine product-split layout-grid" data-reference="WorkImagined" aria-labelledby="imagineTitle">
       <h2 class="tag-heading split-heading" id="imagineTitle"><span class="tag-row"><i class="tag-dot coral" aria-hidden="true"></i><span class="static-tag coral">A little less</span></span><span class="tag-row"><span class="static-tag ink">left behind.</span></span></h2>
       <div class="split-copy">
-        <p>Portion sizes are hard to get right. Trying a new menu in a real dining hall can mean discovering waste after the food is already served.</p>
+        <p>Portion sizes are hard to get right. Trying a new menu on a real service can mean discovering waste after the food is already served.</p>
         <p>Traycer simulates diners choosing meals, eating, and returning trays. Compare menu and portion scenarios to explore how changes could affect leftovers before the next service.</p>
         <a class="quiet-link" href="/simulation">Simulation ↗</a>
       </div>
@@ -105,8 +117,8 @@
     </section>
 
     <section class="invitation layout-grid" data-reference="Careers" aria-labelledby="invitationTitle">
-      <h2 class="reveal-headline invitation-headline" id="invitationTitle"><span class="fan-tag yellow">Good food.</span><br><span class="reveal-word">Less</span> <span class="fan-tag lavender">waste.</span></h2>
-      <div class="invitation-card"><h3>Make the next<br>meal better.</h3><div><p>One service. A new starting point.</p><nav class="app-links" aria-label="Explore Traycer"><a href="/live">Live camera ↗</a><a href="/dashboard">Dashboard ↗</a><a href="/simulation">Simulation ↗</a></nav><a class="fan-button" href="/dashboard"><i></i><i></i><span>Open Traycer ↗</span></a></div></div>
+      <h2 class="reveal-headline invitation-headline" id="invitationTitle"><span class="fan-tag yellow">Good food.</span><br><span class="reveal-word">Less</span> <span class="fan-tag mint">waste.</span><br><span class="reveal-word">Lower</span> <span class="fan-tag coral">emissions.</span></h2>
+      <div class="invitation-card"><h3>Make the next<br>meal better.</h3><div><p>Every tray counted shows where carbon, water, and money can be saved.</p><nav class="app-links" aria-label="Explore Traycer"><a href="/live">Live camera ↗</a><a href="/dashboard">Dashboard ↗</a><a href="/simulation">Simulation ↗</a></nav><a class="fan-button" href="/dashboard"><i></i><i></i><span>Open Traycer ↗</span></a></div></div>
     </section>
 
     <section class="outro" data-reference="Outro" aria-label="Get to know Traycer">
