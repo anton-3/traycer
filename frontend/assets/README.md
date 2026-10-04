@@ -12,6 +12,7 @@
 - `hero-bubble.js`: hero-only glass droplet cursor effect, adapted from [Canvas UI Bubble](https://canvasui.dev/docs/components/bubble). `hero-bubble-capture.js` composites the actual hero lettering, shapes and live Three.js frames into its refraction texture without experimental browser APIs. The overlay ignores input and respects motion preferences, hover capability, and page visibility. If texture capture fails, the component uses its translucent glass fallback.
 - `vendor/`: self-hosted Three.js and Canvas UI Bubble modules, with their upstream license notices; no runtime CDN. Bubble's adaptation is distributed as part of this website under `CANVAS-UI-LICENSE.md` (MIT + Commons Clause).
 - `brand/`: existing Traycer tray mark and favicon.
+- `brand/gemini-wordmark.svg`: Google Gemini wordmark, copied from the header SVG on [Google's Gemini site](https://gemini.google/about/) on October 4, 2026. Used in the dashboard's Insights attribution and served locally.
 - `fonts/`: existing Aspekta and Roboto Mono.
 
 The landing follows the sequence and choreography of the user's `at350/mind-robotics` reference with food-specific art and short Traycer copy. Run `python3 frontend/scripts/build.py` after changing assets to copy them into `frontend/dist/assets`.
