@@ -4,8 +4,10 @@
 
 Use the supplied cafeteria screenshot for color and character design, and
 `at350/mind-robotics` for the landing's actual layout, section order, spacing,
-image transitions, and scroll choreography. Preserve Traycer's tray mark, Aspekta
-and Roboto Mono, and the existing operational behavior of its three workspaces.
+image transitions, and scroll choreography. Preserve Traycer's tray mark and the
+existing operational behavior of its three workspaces. Use the landing's Manrope
+throughout, including labels, timestamps and measurements; use tabular numerals
+for data without introducing a monospace font.
 
 The first implementation used too much explanatory copy and repeated a single
 purple mascot. The corrected direction is art-led: brief captions, six separately
@@ -23,6 +25,10 @@ reference's full sequence. Avoid extra numbered sections or a portion calculator
   one raster render at different sizes.
 - Workspaces use the same palette, rounded HUD-like panels and character family,
   with quieter composition than the expressive landing.
+- Workspace navigation and actions use sentence-case Manrope and capsule controls,
+  with the landing's layered coral/lavender hover on primary actions. Active,
+  pressed, disabled and focus states remain explicit. Cards use warm paper on a
+  lavender canvas; the embedded simulator shares the font, palette and controls.
 
 ## Reference sequence and implementation
 

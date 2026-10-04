@@ -41,7 +41,7 @@ export function App() {
         </div>
       </div>
       <AssumptionsDrawer />
-      {agentId !== null && <button className="panel panel-dark leave-agent-view" onClick={() => leaveAgentView(null)}>Leave Agent View</button>}
+      {agentId !== null && <button className="panel panel-dark leave-agent-view" onClick={() => leaveAgentView(null)}>Leave agent view</button>}
     </div>
   )
 }

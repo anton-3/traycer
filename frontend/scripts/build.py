@@ -25,9 +25,6 @@ def build() -> list[Path]:
     fonts = []
     for filename, family, weight in (
         ("Manrope-Latin.woff2", "Manrope", "200 800"),
-        ("Aspekta-400.woff2", "Aspekta", 400),
-        ("Aspekta-600.woff2", "Aspekta", 600),
-        ("RobotoMono-Regular.woff2", "Roboto Mono", 400),
     ):
         encoded = b64encode((ROOT / "assets" / "fonts" / filename).read_bytes()).decode("ascii")
         fonts.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-style:normal;"
