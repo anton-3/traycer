@@ -93,7 +93,14 @@
       </div>
       <figure class="split-media planning-panel" id="planningVisual" data-scenario="baseline" aria-label="Example menu simulation">
         <div class="planning-model"><img id="planningFallback" src="/assets/cafeteria-preview.png" alt="Example cafeteria with colorful diners, tables, and a food-serving counter" width="1536" height="1024" loading="lazy"><canvas id="planningCanvas" aria-label="Example cafeteria with baseline portions"></canvas></div>
-        <div class="planning-controls"><div class="preview-switch" role="group" aria-label="Preview a portion scenario"><button type="button" data-scenario-mode="baseline" aria-pressed="true">Baseline</button><button type="button" data-scenario-mode="adjusted" aria-pressed="false">Proposed</button></div></div>
+        <figcaption class="planning-summary">
+          <div class="planning-controls"><p>Example portions per tray</p><div class="preview-switch" role="group" aria-label="Preview a portion scenario"><button type="button" data-scenario-mode="baseline" aria-pressed="true">Baseline</button><button type="button" data-scenario-mode="adjusted" aria-pressed="false">Proposed</button></div></div>
+          <dl class="portion-comparison" aria-live="polite" aria-atomic="true">
+            <div data-portion="bean" data-baseline="150" data-proposed="110" style="--portion-color: var(--coral)"><dt>Beans</dt><dd><span class="portion-before">150 → </span><span class="portion-amount">150</span> g<span class="portion-track" aria-hidden="true"><span class="portion-fill"></span></span></dd></div>
+            <div data-portion="rice" data-baseline="200" data-proposed="180" style="--portion-color: var(--yellow)"><dt>Rice</dt><dd><span class="portion-before">200 → </span><span class="portion-amount">200</span> g<span class="portion-track" aria-hidden="true"><span class="portion-fill"></span></span></dd></div>
+            <div data-portion="salad" data-baseline="120" data-proposed="90" style="--portion-color: #8edbab"><dt>Salad</dt><dd><span class="portion-before">120 → </span><span class="portion-amount">120</span> g<span class="portion-track" aria-hidden="true"><span class="portion-fill"></span></span></dd></div>
+          </dl>
+        </figcaption>
       </figure>
     </section>
 
