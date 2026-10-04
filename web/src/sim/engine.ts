@@ -1,9 +1,11 @@
+import type { AgentAppearance, State, Message, Config, World as CoreWorld } from '../../../packages/sim-core/src/types'
+import { createState, advance, applyDecision, contextFor, scriptedDecision, worldFor } from '../../../packages/sim-core/src/index'
 import type { Layout, Vec2 } from '../config/layout'
 import type { Menu } from '../config/menus'
 import type { SimParams } from '../config/sim'
-import { NavGrid } from './nav'
-import { Rng } from './rng'
+import { foodById } from '../config/foods'
 import { buildWorld, type World } from './world'
+import { projectStudent, projectWorld, projectWaste, type StudentDetail } from '../data/projection'
 
 export interface SimConfig {
   layout: Layout
@@ -11,6 +13,7 @@ export interface SimConfig {
   params: SimParams
   agentColors: string[]
   seed: number
+  population?: number
 }
 
 export interface Serving {
@@ -25,6 +28,8 @@ export interface Serving {
 export type Phase = 'entering' | 'queue' | 'toSeat' | 'eating' | 'toReturn' | 'dumping' | 'exiting'
 
 export interface Agent {
+  characterId?: string|null
+  appearance?: AgentAppearance
   serverId?: string
   activity?: string
   explanation?: string
@@ -72,274 +77,76 @@ export interface WasteEvent {
   bin: Vec2
 }
 
-const ARRIVE_EPS = 1e-6
-
-/**
- * The cafeteria simulation. Pure logic with no rendering: construct it from a
- * config, call step() repeatedly, and read agents, stats, and wasteEvents.
- * A given config always produces the same run.
- */
+/** Offline adapter: the same authoritative rules as live mode, with scripted decisions. */
 export class SimEngine {
-  readonly world: World
-  readonly agents: Agent[] = []
-  readonly stats: SimStats
-  readonly wasteEvents: WasteEvent[] = []
-  time = 0
-  finished = false
+  readonly state:State
+  readonly world:World
+  readonly coreConfig:Config
+  agents:Agent[]=[]
+  seatOccupant:number[]=[]
+  stats:SimStats
+  wasteEvents:WasteEvent[]=[]
+  messages:Message[]=[]
+  details=new Map<string,StudentDetail>()
+  time=0
+  finished=false
+  private readonly coreWorld:CoreWorld
+  private stepIndex=0
+  private readonly seatIndex:Map<string,number>
 
-  private readonly rng: Rng
-  private readonly nav: NavGrid
-  private readonly arrivals: number[] = []
-  private nextArrival = 0
-  private nextAgentId = 0
-  /** Agent id holding each line slot, or -1. */
-  private readonly lineOccupant: number[]
-  /** Agent id holding each seat, or -1. */
-  readonly seatOccupant: number[]
-
-  constructor(readonly config: SimConfig) {
-    const { layout, menu, params, seed } = config
-    this.world = buildWorld(layout, menu)
-    this.nav = new NavGrid(layout.room, this.world.obstacles)
-    this.rng = new Rng(seed)
-    this.lineOccupant = this.world.linePositions.map(() => -1)
-    this.seatOccupant = this.world.seats.map(() => -1)
-    this.stats = {
-      dinersEntered: 0,
-      traysReturned: 0,
-      byFood: Object.fromEntries(menu.items.map((item) => [item.foodId, { servedGrams: 0, wastedGrams: 0 }])),
+  constructor(readonly config:SimConfig){
+    const menu=config.menu.items.map(item=>({id:item.foodId,name:foodById(item.foodId).name,description:foodById(item.foodId).name,maxGrams:item.portionGrams,tags:[]}))
+    this.state=createState('offline',{population:config.population??20,seed:config.seed,layout:config.layout,menu,
+      arrivalMs:config.params.meanInterarrivalSec*1000,walkSpeed:config.params.walkSpeed,serviceMs:config.params.stationServiceSec*1000})
+    this.coreConfig=this.state.config
+    const core=this.coreWorld=worldFor(this.coreConfig)
+    this.world=projectWorld(this.coreConfig,core,buildWorld(config.layout,config.menu).obstacles)
+    this.seatIndex=new Map(core.seats.map((p,i)=>[p.id,i]))
+    this.stats={dinersEntered:0,traysReturned:0,byFood:{}}
+    this.project()
+  }
+  get stationCount(){return this.coreConfig.menu.length}
+  get dinersRemaining(){return this.finished||this.state.status==='draining'?0:Math.max(0,this.coreConfig.population-this.agents.length)}
+  step(project=true){
+    if(this.finished)return
+    const target=++this.stepIndex*this.config.params.fixedDt*1000
+    const serviceEnd=this.config.params.serviceDurationSec*1000
+    // Cross the admission deadline exactly, independent of frame rate.
+    if(this.state.time<serviceEnd&&target>=serviceEnd){advance(this.state,serviceEnd-this.state.time);this.state.status='draining'}
+    if(target>=serviceEnd)this.state.status='draining'
+    advance(this.state,Math.max(0,target-this.state.time))
+    for(const job of Object.values(this.state.jobs)){
+      if(this.state.jobs[job.id])applyDecision(this.state,job.id,scriptedDecision(contextFor(this.state,this.state.students[job.studentId])),'scripted')
     }
-    for (let t = this.rng.exponential(params.meanInterarrivalSec); t < params.serviceDurationSec; ) {
-      this.arrivals.push(t)
-      t += this.rng.exponential(params.meanInterarrivalSec)
-    }
+    this.time=this.state.time/1000
+    this.finished=this.state.status==='draining'&&Object.keys(this.state.students).length===0
+    if(this.finished)this.state.status='stopped'
+    const core=this.coreWorld
+    this.wasteEvents.push(...this.state.waste.map(w=>projectWaste(w,core)))
+    this.messages.push(...this.state.messages)
+    // Match database persistence: consume emitted events without growing checkpoints.
+    this.state.waste=[];this.state.messages=[];this.state.events=[];this.state.completed=[]
+    if(project)this.project()
+    else this.updateStats()
   }
-
-  get stationCount(): number {
-    return this.world.stations.length
+  private project(){
+    this.details.clear()
+    const students=Object.values(this.state.students)
+    this.agents=students.map(s=>{this.details.set(s.id,{student:s,persona:s.persona,memory:s.memory});return projectStudent(s,this.seatIndex)})
+    this.seatOccupant=this.world.seats.map(()=>-1)
+    for(const a of this.agents)if(a.seatId>=0&&!['toReturn','dumping','exiting'].includes(a.phase))this.seatOccupant[a.seatId]=a.id
+    this.updateStats()
   }
-
-  /** Diners who have not arrived yet, including any waiting outside a full queue. */
-  get dinersRemaining(): number {
-    return this.arrivals.length - this.nextArrival
-  }
-
-  step(): void {
-    if (this.finished) return
-    const dt = this.config.params.fixedDt
-    this.time += dt
-
-    while (this.nextArrival < this.arrivals.length && this.arrivals[this.nextArrival] <= this.time) {
-      const slot = this.queueTail()
-      if (slot < 0) break
-      this.spawn(slot)
-      this.nextArrival++
-    }
-
-    for (let i = this.agents.length - 1; i >= 0; i--) {
-      if (this.update(this.agents[i], dt)) this.agents.splice(i, 1)
-    }
-
-    this.finished = this.nextArrival >= this.arrivals.length && this.agents.length === 0
-  }
-
-  /** The line slot directly behind the last occupied one, or -1 when the queue is full. */
-  private queueTail(): number {
-    let slot = this.lineOccupant.length
-    while (slot > 0 && this.lineOccupant[slot - 1] === -1) slot--
-    if (slot >= this.lineOccupant.length) return -1
-    // New arrivals join the queue, never a station directly.
-    return Math.max(slot, this.stationCount)
-  }
-
-  private spawn(slot: number): void {
-    const { entrance } = this.config.layout
-    const agent: Agent = {
-      id: this.nextAgentId++,
-      color: this.rng.pick(this.config.agentColors),
-      x: entrance.spawn.x,
-      z: entrance.spawn.z,
-      hx: 0,
-      hz: -1,
-      phase: 'entering',
-      path: [entrance.inside],
-      lineIndex: slot,
-      servedAt: -1,
-      timer: 0,
-      eatDuration: 0,
-      tray: [],
-      seatId: -1,
-    }
-    this.lineOccupant[slot] = agent.id
-    this.agents.push(agent)
-    this.stats.dinersEntered++
-  }
-
-  /** Walks the agent along its path. Returns true once the path is used up. */
-  private walk(agent: Agent, dt: number): boolean {
-    let budget = this.config.params.walkSpeed * dt
-    while (agent.path.length > 0 && budget > 0) {
-      const target = agent.path[0]
-      const dx = target.x - agent.x
-      const dz = target.z - agent.z
-      const dist = Math.hypot(dx, dz)
-      if (dist <= ARRIVE_EPS) {
-        agent.path.shift()
-        continue
-      }
-      agent.hx = dx / dist
-      agent.hz = dz / dist
-      if (dist <= budget) {
-        agent.x = target.x
-        agent.z = target.z
-        agent.path.shift()
-        budget -= dist
-      } else {
-        agent.x += agent.hx * budget
-        agent.z += agent.hz * budget
-        budget = 0
-      }
-    }
-    return agent.path.length === 0
-  }
-
-  /** Advances one agent. Returns true when the agent has left and should be removed. */
-  private update(agent: Agent, dt: number): boolean {
-    const { params, layout } = this.config
-    switch (agent.phase) {
-      case 'entering':
-        if (this.walk(agent, dt)) {
-          agent.phase = 'queue'
-          agent.path = [this.world.linePositions[agent.lineIndex]]
-        }
-        return false
-
-      case 'queue':
-        this.updateInLine(agent, dt)
-        return false
-
-      case 'toSeat':
-        if (this.walk(agent, dt)) {
-          agent.phase = 'eating'
-          agent.eatDuration = this.rng.range(params.eatSecRange[0], params.eatSecRange[1])
-          agent.timer = agent.eatDuration
-          agent.hx = 0
-          agent.hz = this.world.seats[agent.seatId].facing
-        }
-        return false
-
-      case 'eating':
-        agent.timer -= dt
-        if (agent.timer <= 0) {
-          agent.phase = 'toReturn'
-          this.seatOccupant[agent.seatId] = -1
-          agent.path = this.nav.findPath(this.world.seats[agent.seatId], this.rng.pick(this.world.standPoints))
-        }
-        return false
-
-      case 'toReturn':
-        if (this.walk(agent, dt)) {
-          agent.phase = 'dumping'
-          agent.timer = params.dumpSec
-          agent.hx = 0
-          agent.hz = -1
-        }
-        return false
-
-      case 'dumping':
-        agent.timer -= dt
-        if (agent.timer <= 0) {
-          this.returnTray(agent)
-          agent.phase = 'exiting'
-          agent.path = [...this.nav.findPath({ x: agent.x, z: agent.z }, layout.entrance.inside), layout.entrance.spawn]
-        }
-        return false
-
-      case 'exiting':
-        return this.walk(agent, dt)
-    }
-  }
-
-  private updateInLine(agent: Agent, dt: number): void {
-    if (!this.walk(agent, dt)) return
-    const atStation = agent.lineIndex < this.stationCount
-    if (atStation && agent.servedAt !== agent.lineIndex) {
-      // Face the counter while being served.
-      agent.hx = -1
-      agent.hz = 0
-      agent.timer -= dt
-      if (agent.timer > 0) return
-      this.serve(agent, this.stationCount - 1 - agent.lineIndex)
-      agent.servedAt = agent.lineIndex
-    }
-
-    if (agent.lineIndex === 0) {
-      const seatId = this.pickSeat()
-      if (seatId < 0) return
-      this.lineOccupant[0] = -1
-      agent.lineIndex = -1
-      agent.seatId = seatId
-      this.seatOccupant[seatId] = agent.id
-      agent.phase = 'toSeat'
-      agent.path = this.nav.findPath(this.world.linePositions[0], this.world.seats[seatId])
-      return
-    }
-
-    const ahead = agent.lineIndex - 1
-    if (this.lineOccupant[ahead] !== -1) return
-    this.lineOccupant[agent.lineIndex] = -1
-    this.lineOccupant[ahead] = agent.id
-    agent.lineIndex = ahead
-    agent.path = [this.world.linePositions[ahead]]
-    agent.timer = this.config.params.stationServiceSec
-  }
-
-  private serve(agent: Agent, stationIndex: number): void {
-    const item = this.config.menu.items[stationIndex]
-    if (this.rng.next() >= item.takeRate) return
-    // Leftovers are skewed: most diners leave little, a few leave a lot. An
-    // exponential keeps the average leftover at 1 - meanEaten (the cap at a
-    // full portion trims it by under half a point for these menus).
-    const leftover = Math.min(1, this.rng.exponential(1 - item.meanEaten))
-    agent.tray.push({ foodId: item.foodId, servedGrams: item.portionGrams, eatenFraction: 1 - leftover })
-  }
-
-  private pickSeat(): number {
-    const free: number[] = []
-    for (let i = 0; i < this.seatOccupant.length; i++) if (this.seatOccupant[i] === -1) free.push(i)
-    return free.length === 0 ? -1 : this.rng.pick(free)
-  }
-
-  private returnTray(agent: Agent): void {
-    const seat = this.world.seats[agent.seatId]
-    for (const serving of agent.tray) {
-      const wasted = serving.servedGrams * (1 - serving.eatenFraction)
-      const food = this.stats.byFood[serving.foodId]
-      food.servedGrams += serving.servedGrams
-      food.wastedGrams += wasted
-      if (wasted > 0) {
-        const bin = this.world.bins.find((b) => b.foodId === serving.foodId)!
-        this.wasteEvents.push({
-          time: this.time,
-          foodId: serving.foodId,
-          grams: wasted,
-          tableId: seat.tableId,
-          seat: { x: seat.x, z: seat.z },
-          bin: { x: bin.x, z: bin.z },
-        })
-      }
-    }
-    this.stats.traysReturned++
-    agent.tray = []
+  private updateStats(){
+    const metrics=this.state.metrics
+    this.stats={dinersEntered:metrics.entered,traysReturned:metrics.trays,byFood:Object.fromEntries(Object.entries(metrics.byFood).map(([id,m])=>[id,{servedGrams:m.served,wastedGrams:m.waste}]))}
   }
 }
 
-/** Runs a whole service without rendering and returns the final totals. */
-export function runToCompletion(config: SimConfig): SimStats {
-  const engine = new SimEngine(config)
-  // Generous cap: the service window plus an hour of sim time for stragglers.
-  const maxSteps = Math.ceil((config.params.serviceDurationSec + 3600) / config.params.fixedDt)
-  for (let i = 0; i < maxSteps && !engine.finished; i++) engine.step()
-  if (!engine.finished) throw new Error('Simulation did not finish: diners are stuck')
+export function runToCompletion(config:SimConfig):SimStats {
+  const engine=new SimEngine(config)
+  const limit=Math.ceil((config.params.serviceDurationSec+3600)/config.params.fixedDt)
+  for(let i=0;i<limit&&!engine.finished;i++)engine.step(false)
+  if(!engine.finished)throw Error('Simulation did not finish: diners are stuck')
   return engine.stats
 }

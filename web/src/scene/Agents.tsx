@@ -1,17 +1,16 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
-import { RemoteSimulationSource } from '../data/remote'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { AgentClothing } from './AgentClothing'
+import { agentLift, walkingBob, MAX_AGENTS } from './agentPose'
 import { foodById } from '../config/foods'
 import type { Agent } from '../sim/engine'
 import { useSim } from '../store'
 import { THEME } from './theme'
 import { localThought, showConversationWords, studentThought } from './bubbleText'
 
-const MAX_AGENTS = 128
 const MAX_FOODS_PER_TRAY = 12
-const SEATED_DROP = 0.2
 const TABLE_TOP = 0.82
 
 const matrix = new THREE.Matrix4()
@@ -52,8 +51,6 @@ function useHaloTexture() {
   }, [])
 }
 
-const isWalking = (a: Agent) => (!a.serverId || a.activity === 'walking') && a.phase !== 'eating' && a.phase !== 'dumping' && a.path.length > 0
-
 /** Fraction of a serving still on the tray. Shrinks while the diner eats. */
 function remaining(agent: Agent, eatenFraction: number): number {
   if (agent.phase === 'eating') {
@@ -70,7 +67,6 @@ function remaining(agent: Agent, eatenFraction: number): number {
  * movement never goes through React state.
  */
 export function Agents() {
-  const bodies = useRef<THREE.InstancedMesh>(null)
   const heads = useRef<THREE.InstancedMesh>(null)
   const halos = useRef<THREE.InstancedMesh>(null)
   const trays = useRef<THREE.InstancedMesh>(null)
@@ -78,7 +74,6 @@ export function Agents() {
   const glow = useGlowMaterial()
   const haloTexture = useHaloTexture()
   const haloGeometry = useMemo(() => new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), [])
-
   useFrame(({ clock }) => {
     const { source } = useSim.getState()
     const agents = source.agents
@@ -89,13 +84,10 @@ export function Agents() {
     for (let i = 0; i < count; i++) {
       const a = agents[i]
       const seated = a.phase === 'eating'
-      const bob = isWalking(a) ? Math.abs(Math.sin(clock.elapsedTime * 9 + a.id)) * 0.06 : 0
-      const lift = (seated ? -SEATED_DROP : 0) + bob
+      const bob = walkingBob(a, clock.elapsedTime)
+      const lift = agentLift(a, clock.elapsedTime)
       color.set(a.color)
 
-      matrix.makeTranslation(a.x, 0.5 + lift, a.z)
-      bodies.current!.setMatrixAt(i, matrix)
-      bodies.current!.setColorAt(i, color)
       matrix.makeTranslation(a.x, 1.16 + lift, a.z)
       heads.current!.setMatrixAt(i, matrix)
       heads.current!.setColorAt(i, color)
@@ -131,14 +123,13 @@ export function Agents() {
       }
     }
 
-    for (const mesh of [bodies.current!, heads.current!, halos.current!]) {
+    for (const mesh of [heads.current!, halos.current!]) {
       mesh.count = count
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
     // Raycasting caches these bounds, including when no agents have arrived yet.
     // Keep them current as instances spawn, move, and leave so hover/clicks hit.
-    bodies.current!.computeBoundingSphere()
     heads.current!.computeBoundingSphere()
     trays.current!.count = trayCount
     trays.current!.instanceMatrix.needsUpdate = true
@@ -158,9 +149,7 @@ export function Agents() {
   return (
     <group>
       <SpeechBubbles />
-      <instancedMesh onPointerOver={onPointerOver} onPointerOut={onPointerOut} onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={bodies} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
-        <capsuleGeometry args={[0.26, 0.42, 6, 14]} />
-      </instancedMesh>
+      <AgentClothing />
       <instancedMesh onPointerOver={onPointerOver} onPointerOut={onPointerOut} onClick={e => { if(e.delta > 4 || e.instanceId === undefined) return; e.stopPropagation(); selectStudent(useSim.getState().source.agents[e.instanceId]?.id ?? null) }} ref={heads} args={[undefined, undefined, MAX_AGENTS]} material={glow} frustumCulled={false} castShadow>
         <sphereGeometry args={[0.25, 18, 14]} />
       </instancedMesh>
@@ -183,17 +172,16 @@ function SpeechBubbles() {
   const source = useSim(s => s.source)
   const selectedId = useSim(s => s.selectedStudentId)
   useSim(s => s.hud)
-  const remote = source instanceof RemoteSimulationSource ? source : null
   const selected = source.agents.find(a => a.id === selectedId)
-  const student = selected?.serverId ? remote?.details.get(selected.serverId)?.student : undefined
-  const active = remote?.messages.filter(m => source.time * 1000 >= m.started && source.time * 1000 < m.ends) ?? []
+  const student = selected?.serverId ? source.details.get(selected.serverId)?.student : undefined
+  const active = source.messages.filter(m => source.time * 1000 >= m.started && source.time * 1000 < m.ends) ?? []
   // One current utterance per speaker; other conversations remain clickable.
   const speaking = new Map(active.map(message => [message.speaker, message]))
   return <group>{source.agents.filter(a => a.id === selectedId || a.serverId && speaking.has(a.serverId)).map(a => {
     const message = a.serverId ? speaking.get(a.serverId) : undefined
     const words = message && showConversationWords(message, student)
     const thought = a.id === selectedId ? student
-      ? studentThought(student, source.time * 1000, id => foodById(id).name, remote?.config?.menu[student.station]?.id, !!message)
+      ? studentThought(student, source.time * 1000, id => foodById(id).name, source.config?.menu[student.station]?.id, !!message)
       : localThought(a) : undefined
     return <AgentBubbles key={a.serverId ?? a.id} agentId={a.id} thought={thought} speech={message ? words ? message.text : '…' : undefined} name={a.name ?? `Student ${a.id}`} expanded={!!words} />
   })}</group>
@@ -212,7 +200,10 @@ function AgentBubbles({ agentId, thought, speech, name, expanded }: {
     {/* Omit distanceFactor: bubbles stay in screen pixels in both camera modes. */}
     <Html center style={{ pointerEvents: 'none' }}>
       <div className="agent-bubbles">
-        {thought && <div className="thought-bubble" role="status" aria-label={`${name}: ${thought}`}>{thought}</div>}
+        {thought && <div className="thought-bubble" role="status" aria-label={`${name}: ${thought}`}>
+          <strong className="bubble-name">{name}:</strong>
+          {thought}
+        </div>}
         {speech && <button
           className={`speech-bubble${expanded ? ' speech-bubble-words' : ' speech-bubble-preview'}`}
           aria-label={expanded ? `${name}: ${speech}` : `Follow ${name}'s conversation`}
@@ -221,7 +212,10 @@ function AgentBubbles({ agentId, thought, speech, name, expanded }: {
           onPointerUp={event => event.stopPropagation()}
           onWheel={event => event.stopPropagation()}
           onClick={event => { event.stopPropagation(); selectStudent(agentId) }}
-        >{speech}</button>}
+        >
+          <strong className="bubble-name">{name}:</strong>
+          {speech}
+        </button>}
       </div>
     </Html>
   </group>

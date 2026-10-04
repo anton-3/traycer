@@ -1,9 +1,9 @@
 export interface MenuItem {
   foodId: string
   portionGrams: number
-  /** Probability that a diner takes this item at all. */
+  /** @deprecated Legacy demo assumption; shared rules now choose actual portions. */
   takeRate: number
-  /** Mean fraction of the portion a diner eats. Individual leftovers are exponentially distributed. */
+  /** @deprecated Legacy demo assumption; shared rules account for actual consumption. */
   meanEaten: number
   /** What changed versus the baseline menu, shown in the assumptions drawer. */
   note?: string
@@ -16,10 +16,8 @@ export interface Menu {
   items: MenuItem[]
 }
 
-/**
- * Illustrative assumptions, not measurements. Once camera observations exist,
- * meanEaten should be fitted from them and the proposed menu should come from
- * the recipe recommendations.
+/** Illustrative menu ceilings. Consumption is determined by shared character rules.
+ * Legacy takeRate/meanEaten fields remain for compatibility with older demo data.
  */
 export const MENUS: Menu[] = [
   {

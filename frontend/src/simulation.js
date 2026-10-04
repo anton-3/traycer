@@ -68,7 +68,7 @@
       const response = await fetch(simulationUrl.href, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: controller.signal });
       if (!response.ok || response.type === 'opaque') throw new Error('Simulation service did not respond successfully.');
       const html = await response.text();
-      if (!/<title>\s*Traycer\s*[-–—]\s*Food Waste Simulation\s*<\/title>/i.test(html)) {
+      if (!/<title>\s*Traycer Agent Sim\s*<\/title>/i.test(html)) {
         throw new Error('This address did not return the Traycer simulation.');
       }
       if (currentAttempt !== attempt) return;

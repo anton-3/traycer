@@ -1,3 +1,5 @@
+import { DEFAULT_APPEARANCE, nextCharacter, personaForCharacter, normalizeCharacters, validateCharacterSpeech } from './characters';
+import { scriptedDecision } from './scripted';
 import { draw, validateConfig } from './config';
 import { distance, navigation, validateWorld, visible, worldFor } from './world';
 import { segmentIntersectsRect, stanchionFootprint } from './layout';
@@ -7,7 +9,7 @@ const names=['Alex','Sam','Jordan','Taylor','Riley','Morgan','Casey','Avery','Ja
 const colors=['#4da3ff','#ff5fa8','#ffc83d','#4fe38b','#b58cff','#ff7a59'];
 export function createState(runId:string,input:Partial<Config>={}):State {
   const config=validateConfig(input);validateWorld(config);
-  return {version:VERSION,runId,config,status:'running',time:0,speed:1,sequence:0,visitSequence:0,nextAdmission:0,admissionTarget:0,
+  return {version:VERSION,runId,config,castCursor:0,status:'running',time:0,speed:1,sequence:0,visitSequence:0,nextAdmission:0,admissionTarget:0,
     students:{},jobs:{},conversations:{},invitations:{},pairs:{},seats:{},events:[],messages:[],waste:[],completed:[],
     metrics:{entered:0,exited:0,trays:0,modelDecisions:0,fallbackDecisions:0,tokens:0,byFood:Object.fromEntries(config.menu.map(f=>[f.id,{served:0,consumed:0,waste:0}]))}};
 }
@@ -42,12 +44,13 @@ function spawn(s:State):boolean {
   const center=s.config.layout.entrance.inside;
   const inside=Array.from({length:9},(_,i)=>({x:center.x+(i%3-1)*.7,z:center.z-Math.floor(i/3)*.7})).find(p=>navigation(s.config).isFree(p)&&!Object.values(s.students).some(a=>distance(a.position,p)<.6));
   if(!inside)return false;
+  const character=nextCharacter(s);
   const seq=++s.visitSequence,seed=s.config.seed,studentId=`${s.runId}:student:${seq}`;
   const r=(purpose:string)=>draw(seed,`${seq}:${purpose}`),hunger=r('hunger'),haste=r('haste'),preferences=Object.fromEntries(s.config.menu.map(f=>[f.id,r(`food:${f.id}`)]));
-  const a:Student={id:studentId,name:`${names[Math.floor(r('name')*names.length)]} ${seq}`,color:colors[Math.floor(r('color')*colors.length)],
+  const a:Student={characterId:character?.id??null,appearance:{...(character?.appearance??DEFAULT_APPEARANCE)},id:studentId,name:character?.name??`${names[Math.floor(r('name')*names.length)]} ${seq}`,color:colors[Math.floor(r('color')*colors.length)],
     phase:'entering',activity:'walking',position:{...inside},heading:Math.PI,path:[],motionRevision:0,phaseStarted:s.time,activityStarted:s.time,activityEnds:0,
     entered:s.time,seated:null,seatId:null,queueId:null,station:0,
-    persona:{hunger,sociability:r('social'),sustainability:r('sustainability'),peerSusceptibility:r('peer'),haste,capacity:Math.min(s.config.maxTrayGrams,Math.round(250+hunger*400)),eatRate:s.config.eatRate[0]+r('rate')*(s.config.eatRate[1]-s.config.eatRate[0]),preferences,description:`A fictional student ${haste>.65?'in a hurry':'with time for lunch'}, ${r('social')>.6?'comfortable approaching others':'more reserved'}, with individual food preferences.`},
+    persona:character?personaForCharacter(character,s.config.menu):{hunger,sociability:r('social'),sustainability:r('sustainability'),peerSusceptibility:r('peer'),haste,capacity:Math.min(s.config.maxTrayGrams,Math.round(250+hunger*400)),eatRate:s.config.eatRate[0]+r('rate')*(s.config.eatRate[1]-s.config.eatRate[0]),preferences,description:`A fictional student ${haste>.65?'in a hurry':'with time for lunch'}, ${r('social')>.6?'comfortable approaching others':'more reserved'}, with individual food preferences.`},
     tray:s.config.menu.map(f=>({foodId:f.id,chosen:0,served:0,consumed:0,remaining:0,deposited:false})),memory:[],revision:0,decisionSeq:0,jobId:null,
     decisions:0,tokens:0,fallbacks:0,nonprogress:0,socialAt:s.time+s.config.socialIntervalMs*r('first-social'),cooldownUntil:0,
     conversationId:null,invitationId:null,eating:null,explanation:'Entering for lunch',source:'engine',forcedReason:null};
@@ -71,7 +74,7 @@ export function legalActions(s:State,a:Student):ActionKind[]{
 export function contextFor(s:State,a:Student):DecisionContext {
   const c=a.conversationId?s.conversations[a.conversationId]:null,i=a.invitationId?s.invitations[a.invitationId]:null;
   return JSON.parse(JSON.stringify({version:VERSION,time:s.time,config:{menu:s.config.menu,maxTrayGrams:Math.min(s.config.maxTrayGrams,a.persona.capacity),mealMs:s.config.mealMs,visitMs:s.config.visitMs,maxGroup:s.config.maxGroup},
-    student:{id:a.id,name:a.name,phase:a.phase,activity:a.activity,entered:a.entered,seated:a.seated,persona:a.persona,tray:a.tray,memory:a.memory,tokens:a.tokens,decisions:a.decisions},
+    student:{characterId:a.characterId,id:a.id,name:a.name,phase:a.phase,activity:a.activity,entered:a.entered,seated:a.seated,persona:a.persona,tray:a.tray,memory:a.memory,tokens:a.tokens,decisions:a.decisions},
     nearby:nearby(s,a).map(b=>({id:b.id,name:b.name,activity:b.activity,distance:distance(a.position,b.position)})),
     conversation:c?{id:c.id,members:c.members.map(id=>({id,name:s.students[id]?.name??id})),turn:c.turn,remainingMs:c.deadline-s.time}:null,
     invitation:i?{id:i.id,from:s.students[i.inviter]?.name??i.inviter,topic:i.topic}:null,legal:legalActions(s,a)}));
@@ -142,6 +145,7 @@ export function applyDecision(s:State,jobId:string,action:Action,source='model')
   if(action.kind==='invite_nearby'&&(!action.targets||action.targets.length!==1||!nearby(s,a).some(b=>b.id===action.targets![0])))throw Error('Choose one eligible nearby student');
   if(action.kind==='respond_to_invitation'&&(action.invitationId!==a.invitationId||typeof action.join!=='boolean'))throw Error('Invalid invitation response');
   if(action.kind==='speak'&&(typeof action.message!=='string'||!action.message.trim()||action.message.length>240))throw Error('Speech must be 1–240 characters');
+  if(action.kind==='speak')validateCharacterSpeech(a.characterId,action.message!);
   if(action.kind==='speak'&&(action.targets?.length??0)>1)throw Error('Invite at most one student per turn');
   if(action.kind==='speak'&&action.targets?.length){const c=s.conversations[a.conversationId!];if(c.members.length+Object.values(s.invitations).filter(i=>i.group===c.id).length>=s.config.maxGroup||!nearby(s,a).some(b=>b.id===action.targets![0]))throw Error('Invite target is not eligible');}
   delete s.jobs[jobId];a.jobId=null;a.decisions++;a.explanation=action.explanation;a.source=source;
@@ -162,6 +166,7 @@ export function applyDecision(s:State,jobId:string,action:Action,source='model')
   if(s.students[a.id]&&!a.forcedReason&&(a.decisions>=s.config.maxDecisions||a.tokens>=s.config.tokenLimit))forceComplete(s,a,'visit decision/token limit');
 }
 export function fallback(context:DecisionContext,forcedKind?:ActionKind):Action {
+  if(!forcedKind)return scriptedDecision(context,{allowInvitations:false});
   const a=context.student,k=forcedKind??(context.legal.includes('respond_to_invitation')?'respond_to_invitation':context.legal.includes('choose_food')?'choose_food':context.legal.includes('leave_conversation')?'leave_conversation':context.legal.includes('continue_journey')?'continue_journey':context.legal.includes('finish_meal')&&a.tray.reduce((n,p)=>n+p.consumed,0)>=a.persona.capacity*.7?'finish_meal':'eat');
   const result:Action={kind:k,explanation:'Deterministic fallback: continuing a legal lunch trajectory.'};
   if(k==='choose_food'){let left=Math.min(context.config.maxTrayGrams,Math.round(a.persona.capacity*.85));result.portions=context.config.menu.map(f=>({foodId:f.id,grams:0}));const foods=[...context.config.menu].sort((b,c)=>(a.persona.preferences[c.id]??.5)-(a.persona.preferences[b.id]??.5));for(const f of foods){const amount=Math.min(f.maxGrams,left);result.portions.find(p=>p.foodId===f.id)!.grams=amount;left-=amount;}}
@@ -216,6 +221,7 @@ function updateStudent(s:State,a:Student,dt:number){
   }
 }
 export function advance(s:State,milliseconds:number):void{
+  normalizeCharacters(s);
   if(s.status!=='running'&&s.status!=='draining')return;
   if(!Number.isFinite(milliseconds)||milliseconds<0)throw Error('Invalid delta');
   const end=s.time+milliseconds;
@@ -241,5 +247,7 @@ export function assertInvariants(s:State):void{
   if(Object.keys(s.students).length!==s.metrics.entered-s.metrics.exited)throw Error('Population accounting mismatch');
   for(const a of Object.values(s.students)){for(const p of a.tray)if(!Number.isSafeInteger(p.consumed)||p.consumed<0||p.remaining<0||p.served!==p.consumed+p.remaining)throw Error('Mass not conserved');if(a.conversationId&&(a.eating||a.activity==='walking'))throw Error('Conversation movement/eating');if(a.jobId&&!s.jobs[a.jobId])throw Error('Lost job');}
   for(const [seat,student]of Object.entries(s.seats))if(s.students[student]?.seatId!==seat)throw Error('Leaked seat');
+  const characterIds=Object.values(s.students).map(a=>a.characterId).filter(Boolean);
+  if(new Set(characterIds).size!==characterIds.length)throw Error('Duplicate active special character');
   const members=new Set<string>();for(const c of Object.values(s.conversations)){if(c.members.length<2||c.members.length>s.config.maxGroup)throw Error('Invalid group');for(const id of c.members){if(members.has(id)||s.students[id]?.conversationId!==c.id)throw Error('Double conversation');members.add(id);}}
 }

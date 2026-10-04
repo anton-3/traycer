@@ -14,7 +14,7 @@ export function Header() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'p' || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
+      if ((event.key.toLowerCase() !== 'p' && event.code !== 'Space') || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
       const target = event.target
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, button'))) return
       const state = useSim.getState()

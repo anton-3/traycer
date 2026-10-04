@@ -13,6 +13,29 @@ Defaults: 20 active students, rice/pizza/bagels, eight concurrent requests, and 
 
 The worker renews a 15-second lease. If it disappears, the database changes the run to `awaiting_worker`. Ctrl-C checkpoints and pauses the run. Completed visits are exported to `sim/archives/<run>/` before database retention removes old records.
 
+## Character cast
+
+New runs use thirteen specials (Spacetime Fan, MHacks Organizer, Clyde, Relay Fan,
+Sustainability Sally, Hungry Hal, Social Sam, Picky Pam, Persuadable Penny,
+Hasty Hannah, Bottomless Ben, Fast Finn, and MHacks Competitor) and random students for remaining
+places. The default population gives one of each special and seven random students.
+Special names are exact; visit IDs stay unique. Every special has a complete fixed
+persona and outfit, while all body colors remain independently seeded.
+
+Runs below fourteen places rotate specials without concurrent duplicates and reserve
+one random place. A single-place run alternates a random visit and a rotating special.
+The cursor, character IDs, outfits, and personas survive checkpoints and archives.
+Old checkpoints are normalized additively without resetting active visits.
+
+The shared catalog is `packages/sim-core/src/characters.ts`. Fan talking points are
+curated from official SpacetimeDB and Relay docs, with URLs and a review date; no
+runtime browsing occurs. Model prompts include only the selected character's facts.
+Speech rules are validated by the worker and authoritative engine: Clyde begins each
+spoken sentence with "Back in 'nam", and fans mention their product every response.
+Invalid responses get the existing repair attempt and then a compliant scripted
+fallback. Failure fallbacks do not initiate new invitations from potentially stale
+peer context. Offline mode shares the rules with a richer scripted decision policy.
+
 ## Setup
 
 From the repository root:

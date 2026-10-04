@@ -1,3 +1,5 @@
+import type { Config, Message } from '../../../packages/sim-core/src/types'
+import type { StudentDetail } from './projection'
 import { SimEngine, type Agent, type SimConfig, type SimStats, type WasteEvent } from '../sim/engine'
 import type { World } from '../sim/world'
 
@@ -8,6 +10,9 @@ import type { World } from '../sim/world'
  */
 export interface SimulationSource {
   readonly remote?: boolean
+  readonly config: Config|null
+  readonly details: ReadonlyMap<string,StudentDetail>
+  readonly messages: readonly Message[]
   readonly world: World
   readonly agents: readonly Agent[]
   /** Agent id per seat, or -1. Indexed like world.seats. */
@@ -28,9 +33,13 @@ export class LocalSimulationSource implements SimulationSource {
   private readonly engine: SimEngine
   private pending = 0
 
-  constructor(private readonly config: SimConfig) {
-    this.engine = new SimEngine(config)
+  constructor(private readonly simConfig: SimConfig) {
+    this.engine = new SimEngine(simConfig)
   }
+
+  get config() { return this.engine.coreConfig }
+  get details() { return this.engine.details }
+  get messages() { return this.engine.messages }
 
   get world() {
     return this.engine.world
@@ -58,7 +67,7 @@ export class LocalSimulationSource implements SimulationSource {
   }
 
   advance(simSeconds: number): void {
-    const dt = this.config.params.fixedDt
+    const dt = this.simConfig.params.fixedDt
     // After a stall (a background tab), catch up by at most a second of sim time.
     this.pending = Math.min(this.pending + simSeconds, 1)
     while (this.pending >= dt) {

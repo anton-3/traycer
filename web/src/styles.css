@@ -101,6 +101,7 @@ th, .muted, .note { color: var(--muted); }
 
 .agent-bubbles { display: flex; flex-direction: column; align-items: center; gap: 16px; transform: translateY(-50%); }
 .speech-bubble, .thought-bubble { position: relative; width: max-content; max-width: 240px; padding: 9px 13px; color: #192033; font: 12px/1.5 Manrope, sans-serif; overflow-wrap: anywhere; }
+.bubble-name { display: block; font-size: 12px; line-height: 1.5; font-weight: 700; }
 .speech-bubble { border-radius: 14px; background: var(--paper); border: 1px solid var(--line); pointer-events: auto; text-align: left; }
 .speech-bubble::after { content: ''; position: absolute; left: calc(50% - 5px); bottom: -6px; width: 10px; height: 10px; background: var(--paper); border-right: 1px solid #c4c8d8; border-bottom: 1px solid #c4c8d8; transform: rotate(45deg); }
 .speech-bubble:hover, .speech-bubble:focus-visible { border-color: #3e4668; outline: 2px solid #3e4668; outline-offset: 2px; }

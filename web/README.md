@@ -2,7 +2,7 @@
 
 React and Three.js dashboard for the cafeteria simulation. It shows students moving, collecting food, eating, talking, and returning trays, with live waste totals and student inspection.
 
-Live mode reads SpacetimeDB state by default. The browser interpolates movement for rendering; the database and Node worker control behavior. An offline demo uses a separate deterministic browser engine with fixed dialogue and assumed consumption.
+Live mode reads SpacetimeDB state by default. The browser interpolates movement for rendering; the database and Node worker control behavior. The offline demo runs the same shared rules with deterministic scripted decisions and dialogue, without network calls.
 
 ## Setup
 
@@ -49,6 +49,41 @@ This needs neither SpacetimeDB nor OpenAI. Its menu comparison and emissions fac
 - `src/config/` and `src/sim/`: offline demo configuration and rules.
 
 Camera observations, recipes, supplier search, Relay calls, and conversation audio are not connected to this dashboard.
+
+## Characters and clothing
+
+The default 20-person cast contains thirteen unique specials and seven random students.
+`packages/sim-core/src/characters.ts` defines the exact names, complete fixed trait
+profiles, appearance IDs, speech rules, scripted lines, and documentation-backed fan
+facts. Other students have seeded random traits and wear no shirts or hats. The
+MHacks Competitor wears the Michigan shirt and snapback. Every student's body color is seeded independently.
+
+Small populations reserve one random student and rotate the other places through
+specials. A one-person run alternates random and special visits. The rotation cursor
+and resolved outfits are persisted with the simulation. Old students keep their
+existing identities, traits, trays and memories; new admissions gradually fill the
+special roster. Named characters start fresh memories on each replacement visit.
+
+`src/config/wardrobe.ts` contains named shirt and hat assets. Add a character by
+adding a shared catalog entry referencing existing wardrobe IDs. Add clothing by
+registering a shirt/hat definition. Shirts support solid colors, fabric patterns,
+polygon or image chest graphics, print placement, and hem height. Snapbacks support
+surface-printed graphics; new hat silhouettes need a geometry factory in
+`src/scene/clothing.ts` and a `HatDefinition` shape entry. All prints are part of the
+curved material, and body color remains below the hem. Supplied fan logos live in
+`public/wardrobe/`. Clothing is batched by style, not rendered individually per student.
+
+An agent's saved `appearance` selects catalog IDs, for example
+`{ shirt: 'mhacks', hat: 'michigan-snapback' }`; `hat: null` removes the hat.
+Unknown appearance IDs fall back to the bare body. Random students are always
+bare, including old saved random visits that previously had Michigan outfits. There is no wardrobe editor.
+
+Offline mode uses the same queues, movement, invitations, conversations, eating,
+and waste accounting as live mode. Scripted choices use each persona and personally
+heard food opinions. Menu portion values are ceilings; old take-rate/mean-consumption
+fields do not drive the new engine. Menu comparisons run the shared engine in a
+worker to keep the UI responsive. Totals are illustrative and no longer match the
+previous browser engine. The offline service drains after 600 simulation seconds.
 
 ## Checks
 
