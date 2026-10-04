@@ -1,4 +1,4 @@
-"""Relay calls for Gordon Ramsay: one Pipecat pipeline per call.
+"""Relay calls for a Traycer character: one Pipecat pipeline per call.
 
 caller's voice -> ElevenLabs Scribe (speech to text) -> OpenAI Responses -> ElevenLabs
 (text to speech, eleven_v4_turbo) -> caller, with the talking loop on camera while the
@@ -12,7 +12,6 @@ import contextlib
 import logging
 import os
 import shutil
-from pathlib import Path
 
 import aiohttp
 from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
@@ -56,25 +55,20 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 from relaymessenger_pipecat import RelayParams, RelayTransport
 
-ROOT = Path(__file__).resolve().parent
-VIDEO = ROOT / 'output' / 'video'
-TALKING = VIDEO / 'talking-loop.mp4'
-LISTENING = VIDEO / 'listening-loop.mp4'
 WIDTH, HEIGHT, FPS = 720, 1280, 15  # 9:16 fills a phone
 TTS_MODEL = 'eleven_v4_turbo'
 # When the end-of-turn model keeps judging a pause as mid-sentence, the turn closes after
 # this much silence anyway. Pipecat's default of 3 s left the caller waiting 8 s for a
 # recipe (call 01a10349, 2026-10-03).
 TURN_SILENCE_SECS = 2.0
-DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb'  # "George", a British premade voice on every plan
 FFMPEG = os.environ.get('FFMPEG', shutil.which('ffmpeg') or 'ffmpeg')
-LOG = logging.getLogger('gordon.call')
+LOG = logging.getLogger('traycer.call')
 
 CALL_ADDENDUM = (
     'You are now on a live Relay voice or video call, and the caller hears you spoken '
     'aloud by a text-to-speech voice. Answer in one or two short spoken sentences. No '
     'lists, headings, emoji, markdown, stage directions or capitals for emphasis. Keep '
-    'the fire and the humour in the words themselves. If the caller is silent, wait.'
+    'your personality in the words themselves. If the caller is silent, wait.'
 )
 # The cue joins the context as a developer message so the persona stays the one system
 # instruction and the model greets in its own words.
@@ -265,7 +259,7 @@ class LoopCamera(FrameProcessor):
     reads a frame from both so the clips stay in step and switching is instant.
     """
 
-    def __init__(self, talking=TALKING, listening=LISTENING, width=WIDTH, height=HEIGHT, fps=FPS):
+    def __init__(self, talking, listening, width=WIDTH, height=HEIGHT, fps=FPS):
         super().__init__()
         self._files = (str(talking), str(listening))
         self._size = (width, height)
@@ -323,8 +317,11 @@ class LoopCamera(FrameProcessor):
 
 
 def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model,
-          voice=DEFAULT_VOICE, base_url='https://api.relayapp.im'):
-    """The transport, pipeline worker and context for one Call. Nothing connects until the worker runs."""
+          profile, base_url='https://api.relayapp.im'):
+    """The transport, pipeline worker and context for one Call. Nothing connects until the worker runs.
+
+    ``profile`` is the character's CallProfile: its voice, voice settings and camera clips.
+    """
     transport = RelayTransport(
         api_key=token,
         call_id=call_id,
@@ -348,13 +345,13 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
         api_key=elevenlabs_key,
         aiohttp_session=session,
         settings=ElevenLabsHttpTTSService.Settings(
-            voice=voice,
+            voice=profile.voice,
             model=TTS_MODEL,
-            stability=0.3,
+            stability=profile.stability,
             similarity_boost=0.75,
             style=0.0,
             use_speaker_boost=True,
-            speed=1.1,
+            speed=profile.speed,
         ),
     )
     context = LLMContext()
@@ -374,7 +371,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
             ),
         ))
     worker = PipelineWorker(
-        Pipeline([transport.input(), stt, aggregators.user(), llm, tts, LoopCamera(),
+        Pipeline([transport.input(), stt, aggregators.user(), llm, tts, LoopCamera(profile.talking, profile.listening),
                   CallTrace(call_id), transport.output(), aggregators.assistant()]),
         params=PipelineParams(audio_in_sample_rate=16_000, audio_out_sample_rate=24_000),
         cancel_on_idle_timeout=False,
@@ -395,7 +392,7 @@ def build(call_id, *, token, openai_key, elevenlabs_key, session, persona, model
 
 
 async def run_call(call_id, *, token, openai_key, elevenlabs_key, persona, model,
-                   voice=DEFAULT_VOICE, base_url='https://api.relayapp.im', ended=None):
+                   profile, base_url='https://api.relayapp.im', ended=None):
     """Answer one Call and run its pipeline until the Call ends.
 
     ``ended`` is set by the agent when Relay's ``call.ended`` event arrives; the
@@ -404,7 +401,7 @@ async def run_call(call_id, *, token, openai_key, elevenlabs_key, persona, model
     async with aiohttp.ClientSession() as session:
         transport, worker, _ = build(call_id, token=token, openai_key=openai_key,
                                      elevenlabs_key=elevenlabs_key, session=session, persona=persona,
-                                     model=model, voice=voice, base_url=base_url)
+                                     model=model, profile=profile, base_url=base_url)
         runner = WorkerRunner(handle_sigint=False)
         await runner.add_workers(worker)
 

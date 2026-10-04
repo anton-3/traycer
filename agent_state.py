@@ -51,13 +51,15 @@ class StateStore:
         self.db.close()
 
 
-def inbound_text(data, handle):
+def inbound_text(data, handle, aliases=()):
+    """The text of an inbound message meant for the agent; in a group it must be addressed to it."""
     if data.get('direction') != 'inbound':
         return None
     parts = data.get('parts', [])
     text = '\n'.join(p['value'] for p in parts if p.get('type') == 'text').strip()
     if data.get('chat', {}).get('is_group'):
         mentioned = any(p.get('mention') == handle for p in parts)
-        if not mentioned and f'@{handle}'.lower() not in text.lower() and 'gordon' not in text.lower():
+        lowered = text.lower()
+        if not mentioned and f'@{handle}'.lower() not in lowered and not any(a in lowered for a in aliases):
             return None
     return text or None

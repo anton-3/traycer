@@ -1,6 +1,10 @@
-"""Gordon Ramsay's Relay runtime: texts and calls. Credentials stay in the project .env."""
+"""A Traycer character's Relay runtime: texts and calls. Credentials stay in the project .env.
+
+Usage: agent.py <character>, one process per character (see characters.py).
+"""
 import asyncio
 import contextlib
+import dataclasses
 import fcntl
 import json
 import logging
@@ -14,18 +18,17 @@ from relaymessenger import Relay
 from relaymessenger.websocket import run_websocket
 
 from agent_state import StateStore, inbound_text
-from call import DEFAULT_VOICE, CallAnswerer, run_call
+from call import CallAnswerer, run_call
+from characters import CHARACTERS
 
 ROOT = Path(__file__).resolve().parent
-RUNTIME = ROOT / '.runtime'
-PERSONA = (ROOT / 'persona.txt').read_text()
-LOG = logging.getLogger('gordon')
+LOG = logging.getLogger('traycer.agent')
 
 
-async def model_reply(client, text, history=()):
+async def model_reply(client, model, persona, text, history=()):
     response = await client.responses.create(
-        model=os.environ.get('OPENAI_MODEL', 'gpt-4.1-mini'),
-        instructions=PERSONA,
+        model=model,
+        instructions=persona,
         input=[*history, {'role': 'user', 'content': text}],
         max_output_tokens=900,
         store=False,
@@ -36,8 +39,8 @@ async def model_reply(client, text, history=()):
     return reply
 
 
-async def send_hello(relay, client, state, me):
-    owner_file = RUNTIME / 'owner.json'
+async def send_hello(relay, reply_to, state, me, character):
+    owner_file = character.runtime / 'owner.json'
     if owner_file.exists():
         return
     owners = me.get('owner_people', [])
@@ -48,12 +51,8 @@ async def send_hello(relay, client, state, me):
     hello_id = f"hello-{me['handle']}"
     hello = state.reply(hello_id)
     if hello is None:
-        prompt = ('Write your first greeting to the owner in two or three punchy sentences. '
-                  'Introduce yourself as their Gordon Ramsay AI chef character, say you are '
-                  'ready to chat, and invite them to bring a cooking question or a food-waste '
-                  'problem. Make it fiery and funny. No fake measurements or actions.')
-        hello = await model_reply(client, prompt)
-        state.prepare(hello_id, '__greeting__', prompt, hello)
+        hello = await reply_to(character.greeting)
+        state.prepare(hello_id, '__greeting__', character.greeting, hello)
     sent = await relay.messages.create(
         to=[owner],
         message={'parts': [{'type': 'text', 'value': hello}], 'idempotency_key': hello_id},
@@ -62,41 +61,58 @@ async def send_hello(relay, client, state, me):
     LOG.info('Owner greeting sent chat_id=%s', sent['chat_id'])
 
 
-async def main():
+async def main(character):
     load_dotenv(ROOT / '.env')
-    for key in ('OPENAI_API_KEY', 'RELAY_AGENT_TOKEN', 'ELEVENLABS_API_KEY'):
+    required = ['OPENAI_API_KEY', character.token_env]
+    if character.calls:
+        required.append('ELEVENLABS_API_KEY')
+    for key in required:
         if not os.environ.get(key):
             raise RuntimeError(f'Missing {key} in .env')
-    RUNTIME.mkdir(mode=0o700, exist_ok=True)
-    lock = (RUNTIME / 'agent.lock').open('w')
+    runtime = character.runtime
+    runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock = (runtime / 'agent.lock').open('w')
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        raise SystemExit('Gordon Ramsay is already running')
-    (RUNTIME / 'agent.pid').write_text(str(os.getpid()))
-    token = os.environ['RELAY_AGENT_TOKEN']
+        raise SystemExit(f'{character.name} is already running')
+    (runtime / 'agent.pid').write_text(str(os.getpid()))
+    token = os.environ[character.token_env]
+    persona = character.persona()
     origin = os.environ.get('RELAY_API_URL', 'https://api.relayapp.im')
     # Keep the credential bound to the production origin used at provisioning.
     if origin != 'https://api.relayapp.im':
         raise RuntimeError('Unexpected Relay API origin')
     relay = Relay(token, base_url=origin)
     client = AsyncOpenAI(timeout=45.0, max_retries=2)
-    state = StateStore(RUNTIME / 'state.sqlite')
+    state = StateStore(runtime / 'state.sqlite')
     me = await relay.me.retrieve()
-    if me['handle'] != 'gordon_ramsay':
+    if me['handle'] != character.handle:
         raise RuntimeError('The Relay token belongs to a different agent')
     if (await relay.webhook_subscriptions.list())['subscriptions']:
         raise RuntimeError('This agent has webhooks; WebSocket delivery is unavailable')
-    call_model = os.environ.get('OPENAI_CALL_MODEL') or os.environ.get('OPENAI_MODEL', 'gpt-4.1-mini')
-    LOG.info('Authenticated handle=%s model=%s call_model=%s calls_enabled=%s',
-             me['handle'], os.environ['OPENAI_MODEL'], call_model, me.get('calls_enabled'))
+    model = os.environ.get('OPENAI_MODEL', 'gpt-4.1-mini')
+    call_model = os.environ.get('OPENAI_CALL_MODEL') or model
+    LOG.info('Authenticated handle=%s model=%s call_model=%s calls_enabled=%s takes_calls=%s',
+             me['handle'], model, call_model, me.get('calls_enabled'), bool(character.calls))
     wake = asyncio.Event()
 
+    async def reply_to(text, history=()):
+        return await model_reply(client, model, persona, text, history)
+
     async def answer_call(call_id, ended):
+        profile = character.calls
+        if profile is None:
+            # Ending a Call while it rings declines it, so the caller is not left ringing out.
+            await relay.calls.end(call_id)
+            LOG.info('Declined call_id=%s: %s does not take calls', call_id, character.name)
+            return
+        voice = os.environ.get(character.voice_env)
+        if voice:
+            profile = dataclasses.replace(profile, voice=voice)
         await run_call(call_id, token=token, openai_key=os.environ['OPENAI_API_KEY'],
-                       elevenlabs_key=os.environ['ELEVENLABS_API_KEY'], persona=PERSONA,
-                       model=call_model, voice=os.environ.get('ELEVENLABS_VOICE_ID', DEFAULT_VOICE),
-                       base_url=origin, ended=ended)
+                       elevenlabs_key=os.environ['ELEVENLABS_API_KEY'], persona=persona,
+                       model=call_model, profile=profile, base_url=origin, ended=ended)
 
     answerer = CallAnswerer(answer_call)
 
@@ -142,14 +158,14 @@ async def main():
             event = events[0]
             event_id = event['event_id']
             try:
-                text = inbound_text(event.get('data', {}), me['handle']) if event['event_type'] == 'message.received' else None
+                text = inbound_text(event.get('data', {}), me['handle'], character.aliases) if event['event_type'] == 'message.received' else None
                 if text:
                     chat_id = event['data']['chat']['id']
                     await relay.chats.start_typing(chat_id)
                     try:
                         reply = state.reply(event_id)
                         if reply is None:
-                            reply = await model_reply(client, text, state.history(chat_id))
+                            reply = await reply_to(text, state.history(chat_id))
                             state.prepare(event_id, chat_id, text, reply)
                         await relay.chats.messages.send(chat_id, {'message': {
                             'parts': [{'type': 'text', 'value': reply}],
@@ -167,10 +183,10 @@ async def main():
                 await asyncio.sleep(10)
 
     def on_ready(frame):
-        (RUNTIME / 'ready.json').write_text(json.dumps({
+        (runtime / 'ready.json').write_text(json.dumps({
             'handle': me['handle'], 'pid': os.getpid(), 'connected': True,
         }))
-        LOG.info('WebSocket ready: Gordon Ramsay is receiving events')
+        LOG.info('WebSocket ready: %s is receiving events', character.name)
 
     def on_error(exc):
         LOG.warning('WebSocket error=%s', type(exc).__name__)
@@ -178,7 +194,7 @@ async def main():
     worker = asyncio.create_task(work())
     wake.set()
     try:
-        await send_hello(relay, client, state, me)
+        await send_hello(relay, reply_to, state, me, character)
         await run_websocket(origin, token, on_event=on_event,
                             on_full_sync=on_full_sync, on_ready=on_ready, on_error=on_error)
     finally:
@@ -188,11 +204,13 @@ async def main():
         await answerer.close()
         await client.close()
         state.close()
-        (RUNTIME / 'ready.json').unlink(missing_ok=True)
+        (runtime / 'ready.json').unlink(missing_ok=True)
         lock.close()
 
 
 if __name__ == '__main__':
+    if len(sys.argv) != 2 or sys.argv[1] not in CHARACTERS:
+        raise SystemExit(f'Usage: agent.py <{"|".join(CHARACTERS)}>')
     os.umask(0o077)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     from loguru import logger as pipecat_logger  # Pipecat logs through loguru at DEBUG by default
@@ -205,9 +223,11 @@ if __name__ == '__main__':
     # undecodable packet. Only that is noise: a sender that dies warns through aiortc too.
     for handler in logging.getLogger().handlers:
         handler.addFilter(lambda record: not (record.name == 'aiortc.codecs.h264' and record.levelno < logging.ERROR))
-    logging.getLogger('aioice').setLevel(logging.WARNING)
+    # aioice says at INFO which candidate pair carries a call and when consent to send expires,
+    # which CallMonitor's summary does not show.
+    logging.getLogger('aioice').setLevel(os.environ.get('AIOICE_LOG_LEVEL', 'INFO'))
     try:
-        asyncio.run(main())
+        asyncio.run(main(CHARACTERS[sys.argv[1]]))
     except KeyboardInterrupt:
         pass
     except Exception as exc:

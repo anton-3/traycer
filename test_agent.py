@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from agent_state import StateStore, inbound_text
+from characters import CHARACTERS, GORDON, LEBRON
 
 
 class StateTests(unittest.TestCase):
@@ -44,6 +45,28 @@ class StateTests(unittest.TestCase):
         self.assertEqual(inbound_text(data, 'gordon.agent'), '@gordon.agent my sauce split')
         data['direction'] = 'outbound'
         self.assertIsNone(inbound_text(data, 'gordon.agent'))
+
+    def test_a_group_message_naming_a_character_reaches_only_that_character(self):
+        data = {'direction': 'inbound', 'chat': {'id': 'c', 'is_group': True},
+                'parts': [{'type': 'text', 'value': 'Lebron, why is so much rice coming back?'}]}
+        self.assertEqual(inbound_text(data, LEBRON.handle, LEBRON.aliases),
+                         'Lebron, why is so much rice coming back?')
+        self.assertIsNone(inbound_text(data, GORDON.handle, GORDON.aliases))
+
+
+class CharacterTests(unittest.TestCase):
+    def test_characters_do_not_share_a_token_a_handle_or_a_runtime(self):
+        characters = list(CHARACTERS.values())
+        for field in ('token_env', 'voice_env', 'handle', 'runtime'):
+            values = [getattr(c, field) for c in characters]
+            self.assertEqual(len(set(values)), len(characters), field)
+
+    def test_every_character_has_a_persona_and_callers_have_their_clips(self):
+        for character in CHARACTERS.values():
+            self.assertIn(character.name.split()[0], character.persona())
+            if character.calls:
+                self.assertTrue(character.calls.talking.is_file(), character.calls.talking)
+                self.assertTrue(character.calls.listening.is_file(), character.calls.listening)
 
 
 if __name__ == '__main__':
