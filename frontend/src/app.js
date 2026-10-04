@@ -116,6 +116,7 @@
   }
 
   function upsertObservation(observation) {
+    if (observation?.reset) { observations.clear(); renderObservations(); loadObservations(); return; }  // service reset
     if (!observation?.id) return;
     observations.set(observation.id, observation);
     renderObservations();

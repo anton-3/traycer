@@ -33,6 +33,8 @@ const s = summarize(obs, { now: Date.UTC(2026, 9, 3, 12, 12), serviceStart: Date
 assert.equal(s.trays, 2, 'rejected trays are not counted');
 assert.equal(s.pending, 1);
 assert.equal(foodGrams(obs[1].foods[0]), 0.6 * 150, 'leftover level falls back to the portion table');
+assert.equal(foodGrams({ display: 'Chicken', leftover_frac: 0.6 }), 0.6 * 150, 'portion lookup ignores label case (the SpacetimeDB module does too)');
+assert.equal(foodGrams({ display: 'rice', est_mass_g: -5 }), 0, 'negative masses clamp to zero');
 assert.equal(Math.round(s.grams), 240);
 assert.ok(Math.abs(s.co2e - (0.1 * 1.3 + 0.05 * 1.5 + 0.09 * 7.5)) < 1e-9, 'CO2e uses per-food factors');
 assert.ok(Math.abs(s.landfill - 0.24 * 0.55) < 1e-9);
