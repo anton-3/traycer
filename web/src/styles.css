@@ -643,7 +643,17 @@ th.num {
   }
 }
 
-.speech-bubble { max-width: 200px; min-width: 110px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.95); color: #192033; font: 13px/1.35 system-ui; pointer-events: none; }
+.agent-bubbles { display: flex; flex-direction: column; align-items: center; gap: 16px; transform: translateY(-50%); }
+.speech-bubble, .thought-bubble { position: relative; width: max-content; max-width: 240px; padding: 9px 13px; color: #192033; font: 13px/1.4 system-ui; overflow-wrap: anywhere; }
+.speech-bubble { border-radius: 14px; background: rgba(255,255,255,.97); border: 1px solid #c4c8d8; pointer-events: auto; text-align: left; }
+.speech-bubble::after { content: ''; position: absolute; left: calc(50% - 5px); bottom: -6px; width: 10px; height: 10px; background: #fff; border-right: 1px solid #c4c8d8; border-bottom: 1px solid #c4c8d8; transform: rotate(45deg); }
+.speech-bubble:hover, .speech-bubble:focus-visible { border-color: #3e4668; outline: 2px solid #3e4668; outline-offset: 2px; }
+.speech-bubble-preview { min-width: 42px; padding: 2px 12px 8px; text-align: center; font-size: 24px; line-height: 1; }
+.speech-bubble-words { min-width: 120px; }
+.thought-bubble { max-width: 210px; border: 1px solid #c9c7d8; border-radius: 24px; background: #f2effa; text-align: center; font-size: 12px; pointer-events: none; }
+.thought-bubble::before, .thought-bubble::after { content: ''; position: absolute; left: calc(50% - 4px); background: #f2effa; border: 1px solid #c9c7d8; border-radius: 50%; }
+.thought-bubble::before { width: 7px; height: 7px; bottom: -8px; }
+.thought-bubble::after { width: 4px; height: 4px; bottom: -14px; left: calc(50% - 2px); }
 .student-inspection { max-height: 55vh; overflow: auto; }
 .memory-log { max-height: 230px; overflow: auto; font-size: 11px; overflow-wrap: anywhere; padding-left: 22px; }
 .memory-log li { margin-bottom: 8px; }
