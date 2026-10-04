@@ -30,6 +30,7 @@ from starlette.staticfiles import StaticFiles
 
 from traycer_vision.capture import FrameSource, PushSource, make_source
 from traycer_vision.config import PROJECT_DIR, Config, load_config
+from traycer_vision.insights import GeminiInsights
 from traycer_vision.observations import TrayObserver
 from traycer_vision.pipeline import AnnotateFn, Pipeline
 
@@ -56,6 +57,7 @@ class ServiceState:
     mirror: Any | None = None                                 # traycer_vision.spacetime.SpacetimeMirror
     ws_clients: set[WebSocket] = field(default_factory=set)   # open /ws/observations sockets (reset broadcast)
     lock_file: Any | None = None
+    insights: GeminiInsights | None = None
 
 
 def setup_logging() -> None:
@@ -414,6 +416,16 @@ async def list_observations(conn: Request, limit: int = Query(50, ge=1, le=1000)
     return Response(body, media_type="application/json", headers=NO_CACHE)
 
 
+@app.get("/insights")
+async def service_insights(conn: Request) -> Response:
+    svc = svc_of(conn)
+    if svc.insights is None:
+        svc.insights = GeminiInsights(svc.cfg.get("insights", {}))
+    # Exactly the same newest 1,000 captures requested by the dashboard.
+    result = await svc.insights.get(svc.observer.list(limit=1000))
+    return JSONResponse(result, headers=NO_CACHE)
+
+
 @app.post("/capture")
 async def capture(conn: Request) -> Response:
     o = await asyncio.to_thread(svc_of(conn).observer.capture_now)
@@ -501,6 +513,7 @@ async def service_start(conn: Request, name: str = Query("Lunch", min_length=1, 
     else:
         service_id = int(time.time() * 1000)
     cleared = svc.observer.clear()
+    svc.insights = None
     notified = await _broadcast(svc, {"reset": True, "service_id": service_id, "name": name})
     log.info("service started: %s (%d) cleared %d observation(s), notified %d client(s)", name, service_id,
              cleared, notified)

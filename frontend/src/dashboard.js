@@ -227,7 +227,7 @@
   }
   if (motion.addEventListener) listen(motion, 'change', () => { if (motion.matches) settleMotion(); });
   if (document.addEventListener) listen(document, 'visibilitychange', () => { if (document.hidden) settleMotion(); });
-  const disposeMotion = () => { disposed = true; settleMotion(); };
+  const disposeMotion = () => { disposed = true; clearTimeout(insightsTimer); insightsVersion++; settleMotion(); };
   if (scope) scope.onDispose(disposeMotion);
   else if (window.addEventListener) listen(window, 'pagehide', disposeMotion);
   const fmtKg = g => g >= 1000 ? (g / 1000).toFixed(2) + ' kg' : Math.round(g) + ' g';
@@ -449,11 +449,91 @@
   });
 
   let lastSummary = summarize([]);
+  let insightsKey = null, insightsGeneratedKey = null, insightsVersion = 0, insightsTimer = null;
+  let insightsInFlight = false, insightsShown = false, insightsDue = 0;
+  function setInsightsLoading(loading) {
+    $('insightsLoading').hidden = !loading;
+    $('insightsSummary').hidden = loading;
+    $('insightsOutput').setAttribute('aria-busy', String(loading));
+    if (loading) $('insightsOutput').setAttribute('aria-label', 'Generating insights');
+    else $('insightsOutput').removeAttribute('aria-label');
+  }
+  function queueInsights() {
+    if (disposed || insightsInFlight || insightsTimer !== null || state.fixture || !lastSummary.trays
+      || insightsKey === insightsGeneratedKey) return;
+    // The first change starts a bounded timer. Further arrivals join that batch
+    // without moving its deadline, so continuous traffic cannot starve generation.
+    insightsTimer = setTimeout(refreshInsights, Math.max(800, insightsDue - Date.now()));
+  }
+  async function refreshInsights() {
+    insightsTimer = null;
+    if (disposed || state.fixture || !lastSummary.trays) return;
+    const version = insightsVersion, requestedKey = insightsKey;
+    insightsInFlight = true;
+    setInsightsLoading(true);
+    try {
+      const result = await request('/insights', {}, 25000);
+      if (disposed || version !== insightsVersion) return;
+      insightsDue = Date.now() + Math.max(1000, (result.retry_after || result.refresh_after || 15) * 1000);
+      if (result.status === 'ready' && typeof result.summary === 'string') {
+        $('insightsSummary').textContent = result.summary;
+        insightsShown = true;
+        insightsGeneratedKey = requestedKey;
+        setInsightsLoading(false);
+      } else if (result.status === 'waiting') {
+        // Keep the last completed summary during the cooldown; only the next
+        // actual generation replaces it with shimmer bars.
+        setInsightsLoading(!insightsShown);
+      } else {
+        $('insightsSummary').textContent = result.status === 'empty'
+          ? 'Waiting for tray captures.' : 'Insights are temporarily unavailable.';
+        setInsightsLoading(false);
+      }
+    } catch {
+      if (disposed || version !== insightsVersion) return;
+      insightsDue = Date.now() + 15000;
+      if (!insightsShown) $('insightsSummary').textContent = 'Insights are temporarily unavailable.';
+      setInsightsLoading(false);
+    } finally {
+      insightsInFlight = false;
+      // If data arrived during generation, show the completed snapshot and
+      // schedule one follow-up from the latest totals after the cooldown.
+      queueInsights();
+    }
+  }
+  function renderInsights(s) {
+    const foods = [...s.foods].sort((a, b) => b.grams - a.grams || a.name.localeCompare(b.name));
+    const top = foods[0];
+    $('insightsGlance').innerHTML = s.trays ? [
+      `<li><strong class="num">${fmtKg(s.grams)}</strong> of food left</li>`,
+      top && s.grams > 0
+        ? `<li><strong>${escape(top.name)}</strong> leads with <strong class="num">${Math.round(top.grams / s.grams * 100)}%</strong> of leftovers</li>`
+        : '<li>No food left on these trays</li>',
+      `<li><strong class="num">${Math.round(s.perTray)} g</strong> per tray</li>`,
+    ].join('') : '<li>Waiting for tray captures.</li>';
+    const key = JSON.stringify([state.fixture, s.trays, s.pending, s.grams, foods.map(f => [f.name, f.grams])]);
+    if (key === insightsKey) return;
+    insightsKey = key;
+    if (state.fixture || !s.trays) {
+      insightsVersion++;
+      clearTimeout(insightsTimer);
+      insightsTimer = null;
+      insightsGeneratedKey = null;
+      insightsShown = false;
+      insightsDue = 0;
+      setInsightsLoading(false);
+      $('insightsSummary').textContent = state.fixture ? 'Connect the camera service for insights.' : 'Waiting for tray captures.';
+      return;
+    }
+    if (!insightsShown) setInsightsLoading(true);
+    queueInsights();
+  }
   function render() {
     const observations = [...state.observations.values()].sort((a, b) => a.ts.localeCompare(b.ts));
     observations.forEach((o, i) => { o.label = `T-${String(i + 1).padStart(3, '0')}`; });
     const s = summarize(observations);
     lastSummary = s;
+    renderInsights(s);
     renderFoods(s); renderTimeline(s, observations); renderTrays(observations); renderChanges(s);
     animateSummary(s);
     observations.forEach(o => { o._new = false; });
@@ -462,9 +542,9 @@
     $('sourceTag').hidden = !state.fixture;
   }
 
-  async function request(path, options = {}) {
+  async function request(path, options = {}, timeoutMs = 8000) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(path, { cache: 'no-store', ...options, signal: controller.signal });
       const data = await response.json();
