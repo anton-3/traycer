@@ -119,7 +119,9 @@ async function main() {
   deliver();
   await h.settle();
   assert.equal(node('serviceMeta').textContent, 'Lunch service · Cloud connected');
-  assert.equal(node('insightsTitle').textContent, 'Insights (powered by Gemini)');
+  // The Gemini attribution is a wordmark image, so its name lives in the alt text, not the heading text.
+  assert.equal(node('insightsTitle').textContent, 'Insights (powered by )');
+  assert.equal(node('insightsTitle').querySelector('img').getAttribute('alt'), 'Gemini', 'the wordmark names Gemini');
   assert.equal(node('insightsNote'), null, 'metadata line is removed');
   assert.match(node('insightsGlance').textContent, /150 g/);
   assert.match(node('insightsGlance').textContent, /67%/);

@@ -107,8 +107,8 @@ unrelated forwarding rules are preserved. The helper also finds ADB under
 mobile data on the phone, and confirm that the local `/live` feed and **Capture
 tray** still work. Unplug the cable, confirm the disconnected state, reconnect,
 rerun the helper, and confirm recovery. Camera streaming, cached local YOLO
-detection, and local capture review work without Internet. Gemini estimates,
-Gemini summaries, and the cloud dashboard still need Internet; captures are
+detection, and local capture review work without Internet. Vision-model
+estimates, Gemini summaries, and the cloud dashboard still need Internet; captures are
 journaled locally for later cloud sync. This fallback does not make those cloud
 features available offline.
 
